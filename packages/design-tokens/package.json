@@ -1,0 +1,9 @@
+{
+  "name": "@sb/design-tokens",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    "./aurora.css": "./aurora.css",
+    "./tokens.json": "./tokens.json"
+  }
+}
