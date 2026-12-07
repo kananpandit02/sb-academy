@@ -1,4 +1,5 @@
 import 'server-only';
+import CmsStudio from './cms-studio';
 import {privilegedAccount} from '../../../lib/auth/privileged-access';
 type Role='admin'|'developer'|'super_admin';
 type Locale='en'|'bn'|'hi';
@@ -11,5 +12,5 @@ export default async function OperationsWorkspace({locale,role}:{locale:Locale;r
  const a=await privilegedAccount([role]);
  if(!a)return null;
  const t=copy[locale], [title,...modules]=t.roles[role];
- return <section aria-label={title} style={{display:'grid',gap:18,marginBlock:20}}><header className="info-panel"><p className="eyebrow">SΣB ACADEMY</p><h2>{title}</h2><p>{t.intro}</p><p>{t.verified}</p></header><section className="info-panel"><h2>{t.modules}</h2><p className="note">{t.limited}</p><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,220px),1fr))',gap:12}}>{modules.map(name=><article key={name} style={{border:'1px solid currentColor',borderRadius:16,padding:16}}><h3>{name}</h3></article>)}</div></section></section>;
+ return <section aria-label={title} style={{display:'grid',gap:18,marginBlock:20}}><header className="info-panel"><p className="eyebrow">SΣB ACADEMY</p><h2>{title}</h2><p>{t.intro}</p><p>{t.verified}</p></header>{(role==='admin'||role==='super_admin')&&<CmsStudio locale={locale}/>}<section className="info-panel"><h2>{t.modules}</h2><p className="note">{t.limited}</p><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,220px),1fr))',gap:12}}>{modules.map(name=><article key={name} style={{border:'1px solid currentColor',borderRadius:16,padding:16}}><h3>{name}</h3></article>)}</div></section></section>;
 }
