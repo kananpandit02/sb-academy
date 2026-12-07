@@ -3,7 +3,7 @@ export const sectionKinds=['hero','learning_paths','featured_courses','test_seri
 export type SectionKind=typeof sectionKinds[number];
 export type SiteLocale='en'|'bn'|'hi';
 export type HomepageSection={id:string;kind:SectionKind;enabled:boolean;order:number;title:string;description:string;ctaLabel?:string;ctaHref?:string;startsAt?:string;endsAt?:string};
-export type HomepageContent={schemaVersion:1;sections:HomepageSection[]};
+export type HomepageContent={schemaVersion:1;sections:HomepageSection[];seo?:{title:string;description:string}};
 const idPattern=/^[a-z][a-z0-9_-]{0,63}$/;
 const timestampPattern=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const safeText=(v:unknown,max:number):v is string=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
@@ -30,6 +30,8 @@ export function parseHomepageContent(raw:unknown):HomepageContent|null{
   ids.add(s.id);
   sections.push({id:s.id,kind:s.kind as SectionKind,enabled:s.enabled,order:s.order,title:s.title.trim(),description:s.description.trim(),...(typeof s.ctaLabel==='string'&&typeof s.ctaHref==='string'?{ctaLabel:s.ctaLabel.trim(),ctaHref:s.ctaHref}:{}),...(typeof s.startsAt==='string'?{startsAt:s.startsAt}:{}),...(typeof s.endsAt==='string'?{endsAt:s.endsAt}:{})});
  }
+ const seo=source.seo;
+ if(seo!==undefined){if(!seo||typeof seo!=='object')return null;const s=seo as Record<string,unknown>;if(!safeText(s.title,120)||!safeText(s.description,320))return null;return {schemaVersion:1,sections,seo:{title:s.title.trim(),description:s.description.trim()}};}
  return {schemaVersion:1,sections};
 }
 export function visibleHomepageSections(content:HomepageContent,now=new Date()):HomepageSection[]{
