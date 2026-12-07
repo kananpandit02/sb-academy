@@ -1,4 +1,5 @@
 import 'server-only';
+import {passwordValid} from './password-policy';
 import {createClient} from '@supabase/supabase-js';
 import {parseRegistration,validateRegistration} from './registration-validation';
 import {reserveOtp,reserveVerification,closeVerification,trustedAuthBackend,otpEmailKey} from './otp-server';
@@ -54,7 +55,7 @@ export async function beginRecovery(email:string,ip:string,captchaToken:string){
 export async function finishRecovery(email:string,challengeId:string,code:string,password:string,confirm:string){
  assertPilot();
  const normalized=email.trim().toLowerCase();
- if(!/^\d{6}$/.test(code)||password.length<12||password.length>128||password!==confirm)return false;
+ if(!/^\d{6}$/.test(code)||!passwordValid(password)||password!==confirm)return false;
  if(!await reserveVerification(challengeId,'recovery',normalized))return false;
  const client=provider();
  const {data,error}=await client.auth.verifyOtp({email:normalized,token:code,type:'recovery'});
