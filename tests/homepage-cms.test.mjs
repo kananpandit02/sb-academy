@@ -27,3 +27,9 @@ test('visibility is deterministic with inclusive start and exclusive end',()=>{
  assert.deepEqual(visibleHomepageSections(content,new Date('2027-01-01T00:00:00Z')).map(s=>s.id),['a','b','hero']);
  assert.deepEqual(visibleHomepageSections(content,new Date('invalid')),[]);
 });
+
+test('optional SEO metadata is preserved and validated',()=>{
+ const seo={title:' Mathematics academy ',description:' Learn mathematics '};
+ assert.deepEqual(parseHomepageContent({...wrap(section),seo}).seo,{title:'Mathematics academy',description:'Learn mathematics'});
+ for(const invalid of [null,{}, {title:'',description:'Valid'},{title:'x'.repeat(121),description:'Valid'},{title:'Valid',description:'x'.repeat(321)}])assert.equal(parseHomepageContent({...wrap(section),seo:invalid}),null);
+});
