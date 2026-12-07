@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import ts from 'typescript';
+import {readFile} from 'node:fs/promises';
+const src=await readFile(new URL('../apps/web/lib/learning/performance.ts',import.meta.url),'utf8');
+const {summarizeReleasedResults}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64'));
+const r={assessment_id:'a',title:'Test A',score:9,total:10,released_at:'2027-01-01T00:00:00Z'};
+test('weighted percentage is based on earned and possible marks',()=>{const s=summarizeReleasedResults([r,{...r,assessment_id:'b',score:10,total:90}]);assert.equal(s.completed,2);assert.equal(s.weightedPercentage,19);assert.equal(s.bestPercentage,90);});
+test('missing release dates, invalid totals and duplicate records are excluded',()=>{const s=summarizeReleasedResults([r,r,{...r,assessment_id:'b',released_at:null},{...r,assessment_id:'c',total:0},{...r,assessment_id:'d',score:11}]);assert.equal(s.completed,1);assert.equal(s.weightedPercentage,90);});
+test('empty results are not represented as zero achievement',()=>{assert.equal(summarizeReleasedResults([]).weightedPercentage,null);assert.equal(summarizeReleasedResults(null).bestPercentage,null);});
