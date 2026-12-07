@@ -1,4 +1,5 @@
 import 'server-only';
+import AcademicForms from './academic-forms';
 import {privilegedAccount} from '../../../lib/auth/privileged-access';
 const copy={
  en:{title:'Teacher Studio',intro:'Your assigned courses and teaching batches.',courses:'Assigned courses',batches:'Teaching batches',empty:'No courses assigned yet.',noBatches:'No batches assigned yet.',error:'Teaching information is temporarily unavailable.',capacity:'Capacity',unlimited:'Not specified',draft:'Draft',published:'Published',archived:'Archived'},
@@ -16,5 +17,5 @@ export default async function TeacherStudio({locale}:{locale:keyof typeof copy})
  ]):[null,null];
  const error=Boolean(assigned.error||courses?.error||batches?.error);
  const status:Record<string,string>={draft:t.draft,published:t.published,archived:t.archived};
- return <section aria-label={t.title} style={{display:'grid',gap:18,marginBlock:20}}><header className="info-panel"><p className="eyebrow">SΣB ACADEMY</p><h2>{t.title}</h2><p>{t.intro}</p></header>{error?<p role="alert">{t.error}</p>:<><section className="info-panel"><h2>{t.courses}</h2>{!courses?.data?.length?<p>{t.empty}</p>:<ul>{courses.data.map(c=><li key={c.id}>{c.title} — {status[c.status]??c.status}</li>)}</ul>}</section><section className="info-panel"><h2>{t.batches}</h2>{!batches?.data?.length?<p>{t.noBatches}</p>:<ul>{batches.data.map(b=><li key={b.id}>{b.title} — {t.capacity}: {b.capacity??t.unlimited}</li>)}</ul>}</section></>}</section>;
+ return <section aria-label={t.title} style={{display:'grid',gap:18,marginBlock:20}}><header className="info-panel"><p className="eyebrow">SΣB ACADEMY</p><h2>{t.title}</h2><p>{t.intro}</p></header>{error?<p role="alert">{t.error}</p>:<><section className="info-panel"><h2>{t.courses}</h2>{!courses?.data?.length?<p>{t.empty}</p>:<ul>{courses.data.map(c=><li key={c.id}>{c.title} — {status[c.status]??c.status}</li>)}</ul>}</section><section className="info-panel"><h2>{t.batches}</h2>{!batches?.data?.length?<p>{t.noBatches}</p>:<ul>{batches.data.map(b=><li key={b.id}>{b.title} — {t.capacity}: {b.capacity??t.unlimited}</li>)}</ul>}</section><AcademicForms locale={locale} courses={(courses?.data??[]).filter(c=>c.status==='draft').map(c=>({id:c.id,title:c.title}))}/></>}</section>;
 }
