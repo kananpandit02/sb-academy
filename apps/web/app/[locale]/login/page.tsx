@@ -25,7 +25,7 @@ export default async function Login({params,searchParams}:{params:Promise<{local
  <form className="auth-form" action={login.bind(null,locale)}>
  <label>{t.email}<input name="email" type="email" autoComplete="username" required maxLength={254}/></label>
  <PasswordField label={t.password} show={e.show} hide={e.hide}/>
- <SubmitButton pending={e.pending}>{t.submit}</SubmitButton>
+ <SubmitButton locale={locale} pending={e.pending}>{t.submit}</SubmitButton>
  </form><a className="card-link" href={'/'+locale+'/forgot-password'}>{{en:'Forgot password? (preview)',bn:'পাসওয়ার্ড ভুলে গেছেন? (প্রিভিউ)',hi:'पासवर्ड भूल गए? (पूर्वावलोकन)'}[locale]}</a></>}
  <p className="login-status" role="status">{t.closed}</p><p className="auth-security">{e.security}</p>
  </section></main>;
