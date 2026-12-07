@@ -17,3 +17,6 @@ Five steps: personal/contact information, academic profile, learning preferences
 Proposed OTP limits: six digits, five-minute expiry, 60-second cooldown, three sends per 15 minutes and five per rolling 24 hours per normalized email and purpose, five verification attempts per challenge. Additional shared IP and provider quota controls; direct Auth API bypass prevention is a release gate. No plaintext OTP/password persistence. Recovery must be purpose-bound. All limits require configuration and adversarial tests; not active merely because documented.
 
 Feedback: accessible inline errors, pending controls, status messages, confirmation dialogs and success animation with reduced-motion support. Do not show successful registration until backend confirms activation. No new paid service without owner approval.
+
+## Approved password policy V2.0
+Minimum eight characters, uppercase and lowercase ASCII letters, digit and ASCII punctuation required; no mandatory first character. Maximum 72 UTF-8 bytes to avoid provider bcrypt truncation; encourage longer unique passwords. Live local checklist and confirmation in registration and recovery; matching server checks. Provider configuration and compromised-password checks remain release gates. Existing login unchanged.
