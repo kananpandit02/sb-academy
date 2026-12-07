@@ -3,6 +3,7 @@ import {notFound,redirect} from 'next/navigation';
 import {isLocale} from '@sb/i18n';
 import PublicPage from '../../../components/public-page';
 import {currentAccount} from '../../../lib/auth/server';
+import OperationsWorkspace from './operations-workspace';
 import TeacherStudio from './teacher-studio';
 import StudentDashboard from './student-dashboard';
 import MfaPanel from './mfa-panel';
@@ -16,5 +17,5 @@ export default async function Account({params}:{params:Promise<{locale:string}>}
  const staff=p.status==='active'&&['educator','admin','developer','super_admin'].includes(p.role);
  const factors=staff?await account.client.auth.mfa.listFactors():null;
  const assurance=staff?await account.client.auth.mfa.getAuthenticatorAssuranceLevel():null;
- return <PublicPage label="SΣB Academy" title={t.title}><div className="info-panel">{student&&<StudentDashboard locale={locale} account={account}/>} {!(student||(staff&&factors&&!factors.error&&assurance&&!assurance.error))&&<p>{p.status!=='active'?t.pending:p.role==='student'?t.active:t.privileged}</p>}{staff&&factors&&!factors.error&&assurance&&!assurance.error&&<MfaPanel locale={locale} factors={factors.data.all.map(f=>({id:f.id,status:f.status,factor_type:f.factor_type}))} assured={assurance.data.currentLevel==='aal2'}/>}{staff&&p.role==='educator'&&assurance&&!assurance.error&&assurance.data.currentLevel==='aal2'&&<TeacherStudio locale={locale}/>}<form action={logout.bind(null,locale)}><FormActionButton type="submit" pendingLabel={{en:'Signing out securely…',bn:'নিরাপদে লগ আউট হচ্ছে…',hi:'सुरक्षित रूप से साइन आउट हो रहा है…'}[locale]}>{t.logout}</FormActionButton></form></div></PublicPage>;
+ return <PublicPage label="SΣB Academy" title={t.title}><div className="info-panel">{student&&<StudentDashboard locale={locale} account={account}/>} {!(student||(staff&&factors&&!factors.error&&assurance&&!assurance.error))&&<p>{p.status!=='active'?t.pending:p.role==='student'?t.active:t.privileged}</p>}{staff&&factors&&!factors.error&&assurance&&!assurance.error&&<MfaPanel locale={locale} factors={factors.data.all.map(f=>({id:f.id,status:f.status,factor_type:f.factor_type}))} assured={assurance.data.currentLevel==='aal2'}/>}{staff&&p.role==='educator'&&assurance&&!assurance.error&&assurance.data.currentLevel==='aal2'&&<TeacherStudio locale={locale}/>}{staff&&assurance&&!assurance.error&&assurance.data.currentLevel==='aal2'&&(p.role==='admin'||p.role==='developer'||p.role==='super_admin')&&<OperationsWorkspace locale={locale} role={p.role}/>}<form action={logout.bind(null,locale)}><FormActionButton type="submit" pendingLabel={{en:'Signing out securely…',bn:'নিরাপদে লগ আউট হচ্ছে…',hi:'सुरक्षित रूप से साइन आउट हो रहा है…'}[locale]}>{t.logout}</FormActionButton></form></div></PublicPage>;
 }
