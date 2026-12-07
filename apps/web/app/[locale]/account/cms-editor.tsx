@@ -8,20 +8,22 @@ type Version={id:string;content:HomepageContent;createdAt:string};
 export default function CmsEditor({locale,versions,publishedId,initial}:{locale:SiteLocale;versions:Version[];publishedId:string|null;initial:HomepageContent}){
  const router=useRouter();
  const [sections,setSections]=useState(initial.sections);
+ const [seoTitle,setSeoTitle]=useState(initial.seo?.title??''),[seoDescription,setSeoDescription]=useState(initial.seo?.description??'');
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[preview,setPreview]=useState(false);
  const [savedId,setSavedId]=useState<string|null>(null);
  const [selected,setSelected]=useState('');
  const change=(id:string,patch:Partial<HomepageSection>)=>{setSections(old=>old.map(s=>s.id===id?{...s,...patch}:s));setSavedId(null);setMessage('');};
  function add(){if(sections.length>=40)return;setSections(old=>[...old,{id:'section-'+crypto.randomUUID(),kind:'campaign',enabled:true,order:Math.min(1000,(old.at(-1)?.order??0)+10),title:'New section',description:'Enter content'}]);setSavedId(null);}
  function remove(id:string){setSections(old=>old.filter(s=>s.id!==id));setSavedId(null);}
- function load(id:string){const v=versions.find(x=>x.id===id);if(!v)return;setSections(v.content.sections);setSavedId(v.id);setMessage('Version loaded. Changes will create a new draft.');}
- const normalized=()=>parseHomepageContent({schemaVersion:1,sections:sections.map(s=>{const {ctaLabel,ctaHref,startsAt,endsAt,...rest}=s;return {...rest,...(ctaLabel||ctaHref?{ctaLabel:ctaLabel??'',ctaHref:ctaHref??''}:{}),...(startsAt?{startsAt}:{}),...(endsAt?{endsAt}:{})};})});
+ function load(id:string){const v=versions.find(x=>x.id===id);if(!v)return;setSections(v.content.sections);setSeoTitle(v.content.seo?.title??'');setSeoDescription(v.content.seo?.description??'');setSavedId(v.id);setMessage('Version loaded. Changes will create a new draft.');}
+ const normalized=()=>parseHomepageContent({schemaVersion:1,...(seoTitle||seoDescription?{seo:{title:seoTitle,description:seoDescription}}:{}),sections:sections.map(s=>{const {ctaLabel,ctaHref,startsAt,endsAt,...rest}=s;return {...rest,...(ctaLabel||ctaHref?{ctaLabel:ctaLabel??'',ctaHref:ctaHref??''}:{}),...(startsAt?{startsAt}:{}),...(endsAt?{endsAt}:{})};})});
  async function save(){const content=normalized();if(!content){setMessage('Check section fields, links and UTC dates.');return;}setBusy(true);try{const id=await saveCmsDraft(locale,content);setSavedId(id);setMessage(id?'Draft saved.':'Draft could not be saved.');if(id)router.refresh();}catch{setMessage('Draft could not be saved.');}finally{setBusy(false);}}
  async function publish(){if(!savedId||!window.confirm('Publish this saved version? This replaces the current pilot homepage.'))return;setBusy(true);try{const ok=await publishCmsVersion(locale,savedId,publishedId);setMessage(ok?'Version published.':'Publication failed or another administrator published first. Refresh and review.');if(ok)router.refresh();}catch{setMessage('Publication failed.');}finally{setBusy(false);}}
  const valid=normalized();
  return <section className="info-panel" aria-labelledby="cms-heading" style={{display:'grid',gap:16}}>
  <header><p className="eyebrow">SΣB ACADEMY · CMS PILOT</p><h2 id="cms-heading">Homepage Content Studio</h2><p>Content locale: {locale.toUpperCase()}. Save an immutable draft before publishing.</p></header>
  <label>Version history<select value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);load(e.target.value);}}><option value="">Choose a version</option>{versions.map(v=><option key={v.id} value={v.id}>{new Date(v.createdAt).toLocaleString()} {v.id===publishedId?'(Published)':v.id.slice(0,8)}</option>)}</select></label>
+ <fieldset disabled={busy} style={{display:'grid',gap:10,minWidth:0}}><legend>Search and social metadata</legend><label>SEO title<input maxLength={120} value={seoTitle} onChange={e=>{setSeoTitle(e.target.value);setSavedId(null);}}/></label><label>SEO description<textarea maxLength={320} rows={3} value={seoDescription} onChange={e=>{setSeoDescription(e.target.value);setSavedId(null);}}/></label><p className="note">Leave both blank to use default metadata. Search indexing remains disabled during the pilot.</p></fieldset>
  {sections.map(s=><fieldset key={s.id} disabled={busy} style={{display:'grid',gap:10,minWidth:0,border:'1px solid currentColor',borderRadius:12,padding:14}}><legend>{s.kind} · {s.id.slice(0,18)}</legend>
  <label>Section type<select value={s.kind} onChange={e=>change(s.id,{kind:e.target.value as HomepageSection['kind']})}>{sectionKinds.map(k=><option key={k}>{k}</option>)}</select></label>
  <label>Title<input maxLength={180} value={s.title} onChange={e=>change(s.id,{title:e.target.value})}/></label>
