@@ -21,3 +21,6 @@ Configure six digits and five-minute validity; confirm actual delivery in local 
 - Rotate exposed credentials; provision server-only service role and independent random HMAC secret.
 - Connect real registration and recovery UI only after gates are verified. Keep production disabled.
 - Review privacy and terms; confirm owner approval before public launch.
+
+## Deployment configuration checkpoint
+Owner reports configuring provider CAPTCHA, the public Turnstile site key, server-only Supabase secret key and HMAC secret, and AUTH_CAPTCHA_REQUIRED=true. Redeploy trusted branch only; verify runtime configuration without exposing secrets. Do not enable AUTH_INTEGRATION_TEST_ONLY on Netlify. Public signup and recovery remain closed. Confirm preview deployment and test valid and rejected CAPTCHA requests before further release work.
