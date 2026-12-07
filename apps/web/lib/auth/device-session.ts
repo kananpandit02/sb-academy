@@ -32,3 +32,36 @@ export async function validateCurrentDevice():Promise<boolean>{
   return !error&&data===true;
  }catch{return false;}
 }
+
+export type RegisteredDevice={id:string;label:string;createdAt:string;lastSeenAt:string;current:boolean;activeSessions:number};
+// Keep management unavailable until admission is enforced throughout the application.
+function managementEnabled(){return process.env.NODE_ENV!=='production'&&process.env.AUTH_DEVICE_MANAGEMENT_PILOT==='true';}
+export async function listCurrentDevices():Promise<RegisteredDevice[]|null>{
+ if(!managementEnabled())return null;
+ try{
+  const identity=await verifiedIdentity(),digest=await readDeviceCredential();
+  if(!identity||!digest)return null;
+  const backend=trustedAuthBackend();
+  const args={p_user:identity.user,p_session:identity.session,p_digest:digest};
+  const check=await backend.rpc('sb_validate_device',args);
+  if(check.error||check.data!==true)return null;
+  const {data,error}=await backend.rpc('sb_list_devices',args);
+  if(error||!Array.isArray(data))return null;
+  const devices:RegisteredDevice[]=[];
+  for(const row of data){
+   const count=Number(row.active_sessions);
+   if(typeof row.device_id!=='string'||!uuid.test(row.device_id)||typeof row.display_label!=='string'||typeof row.created_at!=='string'||typeof row.last_seen_at!=='string'||typeof row.is_current!=='boolean'||!Number.isSafeInteger(count)||count<0)return null;
+   devices.push({id:row.device_id,label:row.display_label,createdAt:row.created_at,lastSeenAt:row.last_seen_at,current:row.is_current,activeSessions:count});
+  }
+  return devices;
+ }catch{return null;}
+}
+export async function removeCurrentAccountDevice(deviceId:unknown):Promise<boolean>{
+ if(!managementEnabled()||typeof deviceId!=='string'||!uuid.test(deviceId))return false;
+ try{
+  const identity=await verifiedIdentity(),digest=await readDeviceCredential();
+  if(!identity||!digest)return false;
+  const {data,error}=await trustedAuthBackend().rpc('sb_remove_device',{p_user:identity.user,p_session:identity.session,p_digest:digest,p_device:deviceId});
+  return !error&&data===true;
+ }catch{return false;}
+}
