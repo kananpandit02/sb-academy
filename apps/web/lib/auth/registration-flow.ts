@@ -1,0 +1,71 @@
+import 'server-only';
+import {createClient} from '@supabase/supabase-js';
+import {parseRegistration,validateRegistration} from './registration-validation';
+import {reserveOtp,reserveVerification,closeVerification,trustedAuthBackend} from './otp-server';
+
+// Intentionally not exposed as a route or server action. Release requires tested
+// provider-side bypass controls, CAPTCHA, trusted proxy IP and approved consent.
+function assertPilot(){
+ if(process.env.AUTH_INTEGRATION_TEST_ONLY!=='true'||process.env.NODE_ENV==='production')throw new Error('Registration integration is closed');
+}
+function provider(){
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+ if(!url||!key)throw new Error('Auth unavailable');
+ return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+}
+export async function beginRegistration(raw:unknown,ip:string,captchaToken:string){
+ assertPilot();
+ const input=parseRegistration(raw);
+ if(!input||!captchaToken)return {ok:false,reason:'invalid'} as const;
+ const checked=validateRegistration(input);
+ if(!checked.ok)return checked;
+ const quota=await reserveOtp('registration',checked.email,ip);
+ if(!quota.allowed)return {ok:false,reason:'limited',retryAfter:quota.retryAfter} as const;
+ const {data,error}=await provider().auth.signUp({email:checked.email,password:input.password,options:{captchaToken}});
+ // Never expose provider errors, identities or existence of an account.
+ // A session at signup indicates unsafe confirmation configuration.
+ if(data.session)throw new Error('Email confirmation required');
+ return {ok:true,challengeId:quota.challengeId,deliveryAccepted:!error} as const;
+}
+// Internal pilot method: caller must supply the original validated input from
+// a trusted pending workflow. Do not persist its password or log the payload.
+export async function finishRegistration(raw:unknown,challengeId:string,code:string,termsVersion:string,privacyVersion:string){
+ assertPilot();
+ const input=parseRegistration(raw);
+ if(!input||!/^\d{6}$/.test(code))return false;
+ const checked=validateRegistration(input);
+ if(!checked.ok||!await reserveVerification(challengeId,'registration',checked.email))return false;
+ const client=provider();
+ const {data,error}=await client.auth.verifyOtp({email:checked.email,token:code,type:'signup'});
+ if(error||!data.user?.email_confirmed_at||!data.session||data.user.email?.toLowerCase()!==checked.email)return false;
+ try{
+  if(!await closeVerification(challengeId,'registration',checked.email))return false;
+  const result=await trustedAuthBackend().rpc('activate_verified_student',{p_user_id:data.user.id,p_email:checked.email,p_profile:checked.profile,p_terms_version:termsVersion,p_privacy_version:privacyVersion,p_marketing:checked.marketing});
+  return !result.error&&result.data===true;
+ }finally{await client.auth.signOut({scope:'local'});}
+}
+export async function beginRecovery(email:string,ip:string,captchaToken:string){
+ assertPilot();
+ const normalized=email.trim().toLowerCase();
+ if(!captchaToken)return {ok:false,reason:'invalid'} as const;
+ const quota=await reserveOtp('recovery',normalized,ip);
+ if(!quota.allowed)return {ok:false,reason:'limited',retryAfter:quota.retryAfter} as const;
+ await provider().auth.resetPasswordForEmail(normalized,{captchaToken});
+ return {ok:true,challengeId:quota.challengeId} as const;
+}
+export async function finishRecovery(email:string,challengeId:string,code:string,password:string,confirm:string){
+ assertPilot();
+ const normalized=email.trim().toLowerCase();
+ if(!/^\d{6}$/.test(code)||password.length<12||password.length>128||password!==confirm)return false;
+ if(!await reserveVerification(challengeId,'recovery',normalized))return false;
+ const client=provider();
+ const {data,error}=await client.auth.verifyOtp({email:normalized,token:code,type:'recovery'});
+ if(error||!data.user||!data.session||data.user.email?.toLowerCase()!==normalized)return false;
+ try{
+  if(!await closeVerification(challengeId,'recovery',normalized))return false;
+  const result=await client.auth.updateUser({password});
+  if(result.error)return false;
+  const revoked=await client.auth.signOut({scope:'global'});
+  return !revoked.error;
+ }finally{await client.auth.signOut({scope:'local'});}
+}
