@@ -22,3 +22,6 @@
 
 .mobile-nav{display:none}.mobile-nav summary{cursor:pointer;min-height:44px;padding:10px 14px;border:1px solid #64748b;border-radius:10px}.mobile-nav summary:focus-visible{outline:2px solid #c4b5fd;outline-offset:3px}
 @media(max-width:1050px){.nav .desktop-nav{display:none}.mobile-nav{display:block}.mobile-nav[open]{flex-basis:100%;order:3}.mobile-nav nav{display:flex;flex-direction:column;align-items:stretch;padding-block:8px}.mobile-nav nav a{justify-content:start}.mobile-nav:not([open]){margin-inline-start:auto}}
+
+/* Compact shared footer on account routes; retain developer attribution. */
+body:has(.account-workspace) .academy-footer{padding-block:12px}body:has(.account-workspace) .academy-footer nav,body:has(.account-workspace) .academy-footer-brand small{display:none}body:has(.account-workspace) .academy-footer-inner{gap:12px}body:has(.account-workspace) .academy-footer-credit{font-size:12px}
