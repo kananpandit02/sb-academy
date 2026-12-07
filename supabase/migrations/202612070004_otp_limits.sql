@@ -64,7 +64,7 @@ begin
  from private.otp_requests where requested_at>t-interval '24 hours';
  -- Shared IP/global limits are conservative pilot limits; provider totals include other mail.
  -- Return a generic retry interval for these shared quotas; not an exact reset guarantee.
- if n_ip>=20 or n_global>=240 or n_purpose>=case when p_purpose='registration' then 150 else 90 end then
+ if n_ip>=20 or n_global>=240 or n_purpose >= (case when p_purpose='registration' then 150 else 90 end) then
   wait_seconds:=greatest(wait_seconds,900);
  end if;
  if wait_seconds>0 then return query select false,null::uuid,wait_seconds;return;end if;
