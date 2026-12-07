@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateAdvancedQuestion,publicQuestion} from '../apps/web/lib/learning/advanced-question.ts';
+const base={version:1,prompt:'Solve',marks:2,negativeMarks:0};
+const cases=[{kind:'single',options:['A','B'],answerKey:1},{kind:'multiple',options:['A','B','C'],answerKey:[0,2],partialCredit:true},{kind:'boolean',answerKey:true},{kind:'numeric',answerKey:{value:3.14,tolerance:0.01}},{kind:'blank',answerKey:['pi','π']},{kind:'matching',options:['A','B'],answerKey:{right:['X','Y'],pairs:[1,0]}},{kind:'written',math:true}];
+test('all seven supported types validate and never project answer keys',()=>{for(const c of cases){const q={...base,...c};assert.deepEqual(validateAdvancedQuestion(q),[]);const p=publicQuestion(q);assert.equal('answerKey' in p,false);assert.equal('pairs' in p,false);if(c.kind==='matching')assert.deepEqual(p.right,['X','Y']);}});
+test('invalid keys and marking policies rejected',()=>{for(const c of [{kind:'multiple',options:['A','B'],answerKey:[0,0]},{kind:'numeric',answerKey:{value:NaN,tolerance:0}},{kind:'numeric',answerKey:{value:1,tolerance:-1}},{kind:'matching',options:['A','B'],answerKey:{right:['X','Y'],pairs:[0,0]}},{kind:'written',negativeMarks:1},{kind:'boolean',answerKey:'true'},{kind:'boolean',answerKey:true,negativeMarks:3}])assert.ok(validateAdvancedQuestion({...base,...c}).length);});
