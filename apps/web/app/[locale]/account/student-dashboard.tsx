@@ -4,6 +4,7 @@ import AssignmentList from './assignment-list';
 import AnnouncementList from './announcement-list';
 import MaterialList from './material-list';
 import LiveClassList from './live-class-list';
+import StudentAgenda from './student-agenda';
 import StudentPerformance from './student-performance';
 import PurchaseHistory from './purchase-history';
 import EntitlementSummary from './entitlement-summary';
@@ -33,6 +34,7 @@ export default async function StudentDashboard({locale,account}:{locale:keyof ty
  <header className="info-panel"><p className="eyebrow">SΣB ACADEMY</p><h2>{t.title}</h2><p>{t.welcome}{account.profile.display_name?' — '+account.profile.display_name:''}.</p></header>
  <section className="info-panel"><h2>{overview.heading}</h2><div className="student-metrics">{metrics.map(m=><article key={m.label}><strong>{m.value===null?'—':m.value}</strong><span>{m.label}</span></article>)}</div><p className="note">{overview.limited}</p></section>
  <EntitlementSummary locale={locale} account={account}/>
+ <StudentAgenda locale={locale} account={account}/>
  <StudentPerformance locale={locale} account={account}/>
  <PurchaseHistory locale={locale} account={account}/>
  <nav className="student-resource-nav" aria-label={overview.nav}>{([['enrollments',t.enrollments],['catalog',t.courses],['classes',overview.classes],['materials',overview.materials],['assignments',overview.assignments],['assessments',overview.assessments],['announcements',overview.announcements]]).map(([id,label])=><a key={id} href={'#student-'+id}>{label}</a>)}</nav>
