@@ -1,5 +1,6 @@
 'use server';
 import {currentAccount} from '../../../lib/auth/server';
+import {admitCurrentDevice} from '../../../lib/auth/device-session';
 const roles=['educator','admin','developer','super_admin'];
 async function staff(){
  const a=await currentAccount();
@@ -22,7 +23,11 @@ export async function verifyStaffAuthenticator(id:unknown,code:unknown){
  const factors=await a.client.auth.mfa.listFactors();
  if(factors.error||!factors.data.all.some(f=>f.id===id&&f.factor_type==='totp'))return false;
  const {error}=await a.client.auth.mfa.challengeAndVerify({factorId:id,code});
- return !error;
+ if(error)return false;
+ // MFA success remains distinct from device admission; the account page blocks
+ // workspace access on denial and offers the pilot registration fallback.
+ if(process.env.NODE_ENV!=='production'&&process.env.AUTH_DEVICE_MANAGEMENT_PILOT==='true')await admitCurrentDevice();
+ return true;
  }catch{return false;}
 }
 // Only discard an unverified TOTP enrollment. Never remove a verified factor.
