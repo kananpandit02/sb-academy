@@ -35,3 +35,5 @@ body:has(.account-workspace) .academy-footer{padding-block:12px}body:has(.accoun
 .student-profile-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}.student-profile-fields div{border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}.student-profile-fields dt{font-size:.85rem;color:var(--muted)}.student-profile-fields dd{margin:6px 0 0;font-weight:600;overflow-wrap:anywhere}
 
 .teacher-workspace [id^='teacher-']{scroll-margin-top:100px}.teacher-course-list{display:grid;gap:12px}.teacher-course-list>article{border:1px solid var(--line);padding:16px;border-radius:14px;min-width:0;overflow-wrap:anywhere}.teacher-course-list>article h3{margin-block:6px}.teacher-workspace>div[id^='teacher-']{display:grid;gap:16px;min-width:0}
+
+.teacher-course-filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}.teacher-course-filter label{display:grid;gap:6px;min-width:0}.teacher-course-filter input,.teacher-course-filter select{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:transparent;color:inherit}
