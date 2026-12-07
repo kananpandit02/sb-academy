@@ -3,6 +3,7 @@ import type {currentAccount} from '../../../lib/auth/server';
 import AssessmentForm from './assessment-form';
 import ExamAttempt from './exam-attempt';
 import AssessmentBuilder from './assessment-builder';
+import AdvancedQuestionBuilder from './advanced-question-builder';
 import QuestionBankWorkspace from './question-bank-workspace';
 type Account=NonNullable<Awaited<ReturnType<typeof currentAccount>>>;
 export default async function AssessmentList({locale,account,batches=[]}:{locale:string;account:Account;batches?:{id:string;title:string}[]}){
@@ -15,7 +16,7 @@ export default async function AssessmentList({locale,account,batches=[]}:{locale
  const scoreMap=new Map<string,number|null>((scores.data??[]).map((x:{attempt_id:string;score:number|null})=>[x.attempt_id,x.score]));
  const markMap=new Map<string,number|null>((marks.data??[]).map((x:{attempt_id:string;question_id:string;marks:number|null})=>[x.attempt_id+':'+x.question_id,x.marks]));
  const fmt=(v:string)=>new Date(v).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST';
- return <section className="info-panel"><h2>Assessments &amp; test series</h2>{teacher&&process.env.NODE_ENV!=='production'&&process.env.QUESTION_BANK_MANAGEMENT_PILOT==='true'&&<QuestionBankWorkspace locale={locale}/>}{teacher&&<AssessmentBuilder locale={locale} batches={batches} series={series.data??[]} bank={bank?.data??[]}/>}
+ return <section className="info-panel"><h2>Assessments &amp; test series</h2>{teacher&&process.env.NODE_ENV!=='production'&&process.env.QUESTION_BANK_MANAGEMENT_PILOT==='true'&&<QuestionBankWorkspace locale={locale}/>}{teacher&&process.env.NODE_ENV!=='production'&&process.env.ADVANCED_QUESTION_PILOT==='true'&&<AdvancedQuestionBuilder locale={locale}/>}{teacher&&<AssessmentBuilder locale={locale} batches={batches} series={series.data??[]} bank={bank?.data??[]}/>}
  {scores.error||marks.error||performance?.error||bank?.error||assessments.error||series.error||attempts.error||questions?.error||answers?.error?<p role="alert">Assessment information unavailable.</p>:(assessments.data??[]).map(a=>{
  const qs=(questions?.data??[]).filter(q=>q.assessment_id===a.id),ts=(attempts.data??[]).filter(t=>t.assessment_id===a.id),t=ts[0];
  const total=qs.reduce((n,q)=>n+q.marks,0);
