@@ -7,9 +7,11 @@ export default async function StudentAgenda({account,locale}:{account:Account;lo
  const t=labels[locale],now=new Date(),start=now.toISOString(),end=new Date(now.getTime()+7*86400000).toISOString(),c=account.client;
  const classQuery=c.from('live_classes').select('id,title,starts_at').gte('starts_at',start).lt('starts_at',end);
  const pilot=process.env.NODE_ENV!=='production'&&process.env.LIVE_CLASS_PILOT==='true';
+ const assignmentQuery=c.from('assignments').select('id,title,due_at').gte('due_at',start).lt('due_at',end);
+ const assignmentPilot=process.env.NODE_ENV!=='production'&&process.env.ASSIGNMENT_LIFECYCLE_PILOT==='true';
  const [classes,assignments,exams]=await Promise.all([
  (pilot?classQuery.is('cancelled_at',null):classQuery).order('starts_at').limit(20),
- c.from('assignments').select('id,title,due_at').gte('due_at',start).lt('due_at',end).order('due_at').limit(20),
+ (assignmentPilot?assignmentQuery.eq('lifecycle','published'):assignmentQuery).order('due_at').limit(20),
  c.from('assessments').select('id,title,opens_at').eq('published',true).gte('opens_at',start).lt('opens_at',end).order('opens_at').limit(20)
  ]);
  const activities=[...(classes.data??[]).map(r=>({id:'class-'+r.id,title:r.title,at:r.starts_at,label:t.class,href:'#student-classes'})),...(assignments.data??[]).map(r=>({id:'assignment-'+r.id,title:r.title,at:r.due_at,label:t.assignment,href:'#student-assignments'})),...(exams.data??[]).map(r=>({id:'exam-'+r.id,title:r.title,at:r.opens_at,label:t.exam,href:'#student-assessments'}))].filter(r=>Number.isFinite(Date.parse(r.at))).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)).slice(0,10);
