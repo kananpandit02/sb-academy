@@ -1,4 +1,5 @@
 import 'server-only';
+import {authClient} from './server';
 import {passwordValid} from './password-policy';
 import {createClient} from '@supabase/supabase-js';
 import {parseRegistration,validateRegistration} from './registration-validation';
@@ -38,10 +39,16 @@ export async function finishRegistration(email:string,challengeId:string,code:st
  const client=provider();
  const {data,error}=await client.auth.verifyOtp({email:normalized,token:code,type:'signup'});
  if(error||!data.user?.email_confirmed_at||!data.session||data.user.email?.toLowerCase()!==normalized)return false;
+ let sessionTransferred=false;
  try{
   const result=await trustedAuthBackend().rpc('complete_student_registration',{p_id:challengeId,p_email_key:otpEmailKey(normalized),p_user_id:data.user.id,p_email:normalized});
-  return !result.error&&result.data===true;
- }finally{await client.auth.signOut({scope:'local'});}
+  if(result.error||result.data!==true)return false;
+  const browser=await authClient();
+  const established=await browser.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
+  if(established.error||established.data.user?.id!==data.user.id||!established.data.session)return false;
+  sessionTransferred=true;
+  return true;
+ }finally{if(!sessionTransferred)await client.auth.signOut({scope:'local'});}
 }
 export async function beginRecovery(email:string,ip:string,captchaToken:string){
  assertPilot();
