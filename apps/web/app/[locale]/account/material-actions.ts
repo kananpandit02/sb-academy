@@ -19,8 +19,13 @@ export async function finishMaterial(locale:string,path:string):Promise<boolean>
 export async function materialDownload(id:string):Promise<string|null>{
  if(typeof id!=='string'||!uuid.test(id))return null;
  try{const a=await currentAccount();if(!a||a.profile.status!=='active')return null;
- const {data:m,error}=await a.client.from('study_materials').select('object_path').eq('id',id).eq('ready',true).single();
+ const pilot=process.env.NODE_ENV!=='production'&&process.env.MATERIAL_MANAGEMENT_PILOT==='true'&&process.env.MATERIAL_FORMATS_PILOT==='true';
+ const query=a.client.from('study_materials').select(pilot?'object_path,storage_bucket':'object_path').eq('id',id).eq('ready',true);
+ const {data:raw,error}=await (pilot?query.is('archived_at',null):query).single();
+ const m=raw as {object_path:string;storage_bucket?:string}|null;
  if(error||!m)return null;
- const {data,error:storageError}=await a.client.storage.from('study-materials').createSignedUrl(m.object_path,60,{download:true});
+ const bucket=pilot?m.storage_bucket:'study-materials';
+ if(bucket!=='study-materials'&&bucket!=='study-materials-v2')return null;
+ const {data,error:storageError}=await a.client.storage.from(bucket).createSignedUrl(m.object_path,60,{download:true});
  return storageError?null:data?.signedUrl??null;}catch{return null;}
 }
