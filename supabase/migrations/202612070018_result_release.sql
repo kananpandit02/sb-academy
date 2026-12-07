@@ -51,7 +51,7 @@ language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function public.visible_assessment_scores(),public.visible_answer_marks(),public.release_assessment_results(uuid),public.student_performance() from public,anon,authenticated;
 grant execute on function public.visible_assessment_scores(),public.visible_answer_marks(),public.release_assessment_results(uuid),public.student_performance() to authenticated;
-create or replace function public.grade_assessment_answer(p_attempt uuid,p_question uuid,p_marks integer) returns boolean language plpgsql security definer set search_path='' as $
+create or replace function public.grade_assessment_answer(p_attempt uuid,p_question uuid,p_marks integer) returns boolean language plpgsql security definer set search_path='' as $$
 declare t public.assessment_attempts%rowtype; maximum integer; actor uuid;
 begin
  actor:=private.require_academic_educator();
@@ -63,6 +63,6 @@ begin
  if not found then return false; end if;
  update public.assessment_attempts set score=case when exists(select 1 from public.assessment_answers where attempt_id=t.id and marks is null) then null else (select sum(marks) from public.assessment_answers where attempt_id=t.id) end where id=t.id;
  insert into private.academic_audit(actor_id,action,resource_id) values(actor,'assessment_grade',t.id);return true;
-end $;
+end $$;
 
 commit;

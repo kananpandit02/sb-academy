@@ -15,7 +15,7 @@ export async function importDocument(file:File):Promise<Question[]>{
  if(file.size>2000000)throw Error('Maximum document size is 2 MB.');
  const ext=file.name.toLowerCase().split('.').pop();
  if(ext==='xlsx'){
-  const {default:readXlsxFile}=await import('read-excel-file/browser');
+  const {default:readXlsxFile}=await import('read-excel-file');
   const rows=await readXlsxFile(file);
   return fromRows(rows);
  }
