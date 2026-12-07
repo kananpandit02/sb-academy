@@ -36,3 +36,8 @@ Owner reports configuring provider CAPTCHA, the public Turnstile site key, serve
 - Test direct provider requests with publishable key, including signup, resend and recovery, rather than assuming app quotas apply.
 - Verify actual email delivery, OTP purpose, activation, wrong codes, retry and expiry, and password reset with current-password requirement enabled.
 - Verify shared quota across all delivery paths and trusted IP ingress before public signup. Current local test actions are not public release routes.
+
+## Student pilot verification procedure
+Use a disposable Supabase development environment with local Mailpit and valid test CAPTCHA configuration; never activate the local-only flag on Netlify. Test an adult synthetic student, successful activation, wrong and expired OTP, duplicate signup, recovery with a fresh CAPTCHA, old password failure, new password success, and replay rejection. Test existing staff MFA independently. Supabase documents that the current-password check is skipped for recovery flows, but verify this against the deployed provider. Recovery UI keeps the expiry running during password entry and verifies OTP and new password together on submission.
+
+Provider bypass remains a release blocker: the Send Email Hook replaces native SMTP delivery, so do not enable it without a tested replacement preserving templates and quota accounting. Reference: https://supabase.com/docs/guides/auth/auth-hooks/send-email-hook and https://supabase.com/docs/guides/auth/rate-limits .
