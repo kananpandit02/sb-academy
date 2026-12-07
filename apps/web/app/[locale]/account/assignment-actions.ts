@@ -6,6 +6,7 @@ import {revalidatePath} from 'next/cache';
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 export async function assignmentAction(locale:string,kind:string,form:FormData):Promise<boolean>{
  if(!isLocale(locale))return false;
+ if(kind==='grade'&&process.env.NODE_ENV!=='production'&&process.env.ASSIGNMENT_LIFECYCLE_PILOT==='true'&&process.env.ASSIGNMENT_GRADE_PILOT==='true')return false;
  try{
  const a=kind==='submit'?await currentAccount():await privilegedAccount(['educator']);
  if(!a)return false;
