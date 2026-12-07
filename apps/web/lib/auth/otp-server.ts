@@ -1,5 +1,6 @@
 import 'server-only';
-import {createHmac,isIP} from 'node:crypto';
+import {createHmac} from 'node:crypto';
+import {isIP} from 'node:net';
 import {createClient} from '@supabase/supabase-js';
 export type OtpPurpose='registration'|'recovery';
 
