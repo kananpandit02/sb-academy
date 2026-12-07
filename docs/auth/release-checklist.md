@@ -24,3 +24,15 @@ Configure six digits and five-minute validity; confirm actual delivery in local 
 
 ## Deployment configuration checkpoint
 Owner reports configuring provider CAPTCHA, the public Turnstile site key, server-only Supabase secret key and HMAC secret, and AUTH_CAPTCHA_REQUIRED=true. Redeploy trusted branch only; verify runtime configuration without exposing secrets. Do not enable AUTH_INTEGRATION_TEST_ONLY on Netlify. Public signup and recovery remain closed. Confirm preview deployment and test valid and rejected CAPTCHA requests before further release work.
+
+## Staff MFA acceptance criteria
+- Require active, explicitly authorized staff role and AAL2 in every privileged server route/action; shared privilegedAccount guard prepared.
+- Independently enforce AAL2 in privileged RLS and RPC policies, not just page visibility.
+- Build TOTP enrollment, challenge and controlled recovery; test missing factor, AAL1 session, suspended staff, cross-role access and factor removal.
+- Staff portals stay closed until tests pass.
+
+## Hosted OTP acceptance criteria
+- Provider CAPTCHA must reject missing, invalid, expired and replayed tokens on applicable endpoints.
+- Test direct provider requests with publishable key, including signup, resend and recovery, rather than assuming app quotas apply.
+- Verify actual email delivery, OTP purpose, activation, wrong codes, retry and expiry, and password reset with current-password requirement enabled.
+- Verify shared quota across all delivery paths and trusted IP ingress before public signup. Current local test actions are not public release routes.
