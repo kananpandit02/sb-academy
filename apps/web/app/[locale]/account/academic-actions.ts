@@ -25,3 +25,20 @@ export async function createBatch(locale:string,form:FormData):Promise<Result>{
  if(error||typeof data!=='string')return fail;
  revalidatePath('/'+locale+'/account');return {ok:true};}catch{return fail;}
 }
+
+function courseId(form:FormData){const id=value(form,'course',36);return id&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)?id:null;}
+export async function updateCourse(locale:string,form:FormData):Promise<Result>{
+ if(!isLocale(locale))return fail;
+ const id=courseId(form),title=value(form,'title',200),description=value(form,'description',10000),level=value(form,'level',100),language=value(form,'language',2);
+ if(!id||!title||description===null||!level||!language||!['en','bn','hi'].includes(language))return fail;
+ try{const a=await privilegedAccount(['educator']);if(!a)return fail;
+ const {error,data}=await a.client.rpc('update_educator_course',{p_course:id,p_title:title,p_description:description,p_level:level,p_locale:language});
+ if(error||data!==id)return fail;revalidatePath('/'+locale+'/account');return {ok:true};}catch{return fail;}
+}
+export async function publishCourse(locale:string,form:FormData):Promise<Result>{
+ if(!isLocale(locale)||form.get('confirm')!=='yes')return fail;
+ const id=courseId(form);if(!id)return fail;
+ try{const a=await privilegedAccount(['educator']);if(!a)return fail;
+ const {error,data}=await a.client.rpc('publish_educator_course',{p_course:id});
+ if(error||data!==id)return fail;revalidatePath('/'+locale+'/account');return {ok:true};}catch{return fail;}
+}
