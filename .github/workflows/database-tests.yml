@@ -1,6 +1,8 @@
 name: Database security tests
 on:
   pull_request:
+  push:
+    branches: [feat/database-foundation]
   workflow_dispatch:
 permissions:
   contents: read
