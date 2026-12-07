@@ -6,6 +6,7 @@ import AnnouncementList from './announcement-list';
 import {MaterialUpload} from './material-controls';
 import MaterialList from './material-list';
 import LiveClassList from './live-class-list';
+import TeacherCourseFilter from './teacher-course-filter';
 import CourseLifecycle from './course-lifecycle';
 import LiveClassForm from './live-class-form';
 import AcademicForms from './academic-forms';
@@ -36,7 +37,7 @@ export default async function TeacherStudio({locale}:{locale:keyof typeof copy})
  {error?<p role="alert">{t.error}</p>:<>
  <section className="info-panel"><h2>{labels.overview}</h2><div className="student-metrics">{metrics.map(m=><article key={m.label}><strong>{m.value}</strong><span>{m.label}</span></article>)}</div><p className="note">{labels.limit}</p></section>
  <nav className="student-resource-nav" aria-label={labels.nav}>{sections.map(([id,label])=><a key={id} href={'#teacher-'+id}>{label}</a>)}</nav>
- <section id="teacher-courses" className="info-panel"><h2>{t.courses}</h2>{!courseRows.length?<p>{t.empty}</p>:<div className="teacher-course-list">{courseRows.map(c=><article key={c.id}><p className="note">{status[c.status]??c.status}</p><h3>{c.title}</h3><p>{c.academic_level} · {c.teaching_locale.toUpperCase()}</p>{c.status==='draft'&&<CourseLifecycle locale={locale} course={c} hasBatch={batchRows.some(b=>b.course_id===c.id)}/>}</article>)}</div>}</section>
+ <section id="teacher-courses" className="info-panel"><h2>{t.courses}</h2>{!courseRows.length?<p>{t.empty}</p>:<TeacherCourseFilter locale={locale} entries={courseRows.map(c=>({id:c.id,title:c.title,status:c.status,body:<><p className="note">{status[c.status]??c.status}</p><h3>{c.title}</h3><p>{c.academic_level} · {c.teaching_locale.toUpperCase()}</p>{c.status==='draft'&&<CourseLifecycle locale={locale} course={c} hasBatch={batchRows.some(b=>b.course_id===c.id)}/>}</>}))}/>}</section>
  <section id="teacher-batches" className="info-panel"><h2>{t.batches}</h2>{!batchRows.length?<p>{t.noBatches}</p>:<div className="teacher-course-list">{batchRows.map(b=><article key={b.id}><h3>{b.title}</h3><p>{labels.course}: {courseRows.find(c=>c.id===b.course_id)?.title??'—'}</p><p>{t.capacity}: {b.capacity??t.unlimited}</p></article>)}</div>}</section>
  <div id="teacher-create"><AcademicForms locale={locale} courses={courseRows.filter(c=>c.status==='draft').map(c=>({id:c.id,title:c.title}))}/></div>
  <div id="teacher-classes"><LiveClassList locale={locale} account={a}/><LiveClassForm locale={locale} batches={publishedBatches}/></div>
