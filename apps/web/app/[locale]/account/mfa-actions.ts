@@ -12,7 +12,7 @@ export async function enrollStaffAuthenticator(){
  if(existing.error||existing.data.all.length>0)return {ok:false} as const;
  const {data,error}=await a.client.auth.mfa.enroll({factorType:'totp',friendlyName:'SΣB Academy',issuer:'SΣB Academy'});
  if(error||!data)return {ok:false} as const;
- return {ok:true,id:data.id,secret:data.totp.secret} as const;
+ return {ok:true,id:data.id,secret:data.totp.secret,qr:data.totp.qr_code} as const;
  }catch{return {ok:false} as const;}
 }
 export async function verifyStaffAuthenticator(id:unknown,code:unknown){
