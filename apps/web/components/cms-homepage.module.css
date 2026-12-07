@@ -17,3 +17,9 @@
 @keyframes orbit{to{transform:rotate(360deg)}}
 @media(max-width:760px){.hero{grid-template-columns:1fr;min-height:auto;padding:2.5rem 1.25rem}.universe{max-width:20rem}.announcement{align-items:flex-start}}
 @media(prefers-reduced-motion:reduce){.orbits{animation:none}}
+
+.universePanel{display:grid;gap:1rem;min-width:0;justify-items:center}
+.universeChoices{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem}
+.universeChoices button{border:1px solid #73679b;border-radius:999px;background:#171b35;color:#eeeaff;padding:.65rem 1rem;min-height:44px;cursor:pointer;font:inherit}
+.universeChoices button[aria-pressed="true"]{background:#40316b;border-color:#d8c2ff;color:#fff}
+.universeChoices button:focus-visible{outline:2px solid #67e8f9;outline-offset:3px}
