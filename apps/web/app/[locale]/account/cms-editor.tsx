@@ -1,0 +1,40 @@
+'use client';
+import {useState} from 'react';
+import {useRouter} from 'next/navigation';
+import {sectionKinds,parseHomepageContent,visibleHomepageSections,type HomepageContent,type HomepageSection,type SiteLocale} from '../../../lib/cms/homepage-content';
+import {saveCmsDraft,publishCmsVersion} from './cms-actions';
+import ActionButton from '../../../components/action-button';
+type Version={id:string;content:HomepageContent;createdAt:string};
+export default function CmsEditor({locale,versions,publishedId,initial}:{locale:SiteLocale;versions:Version[];publishedId:string|null;initial:HomepageContent}){
+ const router=useRouter();
+ const [sections,setSections]=useState(initial.sections);
+ const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[preview,setPreview]=useState(false);
+ const [savedId,setSavedId]=useState<string|null>(null);
+ const [selected,setSelected]=useState('');
+ const change=(id:string,patch:Partial<HomepageSection>)=>{setSections(old=>old.map(s=>s.id===id?{...s,...patch}:s));setSavedId(null);setMessage('');};
+ function add(){if(sections.length>=40)return;setSections(old=>[...old,{id:'section-'+crypto.randomUUID(),kind:'campaign',enabled:true,order:Math.min(1000,(old.at(-1)?.order??0)+10),title:'New section',description:'Enter content'}]);setSavedId(null);}
+ function remove(id:string){setSections(old=>old.filter(s=>s.id!==id));setSavedId(null);}
+ function load(id:string){const v=versions.find(x=>x.id===id);if(!v)return;setSections(v.content.sections);setSavedId(v.id);setMessage('Version loaded. Changes will create a new draft.');}
+ const normalized=()=>parseHomepageContent({schemaVersion:1,sections:sections.map(s=>{const {ctaLabel,ctaHref,startsAt,endsAt,...rest}=s;return {...rest,...(ctaLabel||ctaHref?{ctaLabel:ctaLabel??'',ctaHref:ctaHref??''}:{}),...(startsAt?{startsAt}:{}),...(endsAt?{endsAt}:{})};})});
+ async function save(){const content=normalized();if(!content){setMessage('Check section fields, links and UTC dates.');return;}setBusy(true);try{const id=await saveCmsDraft(locale,content);setSavedId(id);setMessage(id?'Draft saved.':'Draft could not be saved.');if(id)router.refresh();}catch{setMessage('Draft could not be saved.');}finally{setBusy(false);}}
+ async function publish(){if(!savedId||!window.confirm('Publish this saved version? This replaces the current pilot homepage.'))return;setBusy(true);try{const ok=await publishCmsVersion(locale,savedId,publishedId);setMessage(ok?'Version published.':'Publication failed or another administrator published first. Refresh and review.');if(ok)router.refresh();}catch{setMessage('Publication failed.');}finally{setBusy(false);}}
+ const valid=normalized();
+ return <section className="info-panel" aria-labelledby="cms-heading" style={{display:'grid',gap:16}}>
+ <header><p className="eyebrow">SΣB ACADEMY · CMS PILOT</p><h2 id="cms-heading">Homepage Content Studio</h2><p>Content locale: {locale.toUpperCase()}. Save an immutable draft before publishing.</p></header>
+ <label>Version history<select value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);load(e.target.value);}}><option value="">Choose a version</option>{versions.map(v=><option key={v.id} value={v.id}>{new Date(v.createdAt).toLocaleString()} {v.id===publishedId?'(Published)':v.id.slice(0,8)}</option>)}</select></label>
+ {sections.map(s=><fieldset key={s.id} disabled={busy} style={{display:'grid',gap:10,minWidth:0,border:'1px solid currentColor',borderRadius:12,padding:14}}><legend>{s.kind} · {s.id.slice(0,18)}</legend>
+ <label>Section type<select value={s.kind} onChange={e=>change(s.id,{kind:e.target.value as HomepageSection['kind']})}>{sectionKinds.map(k=><option key={k}>{k}</option>)}</select></label>
+ <label>Title<input maxLength={180} value={s.title} onChange={e=>change(s.id,{title:e.target.value})}/></label>
+ <label>Description<textarea rows={4} maxLength={4000} value={s.description} onChange={e=>change(s.id,{description:e.target.value})}/></label>
+ <label>Display order<input type="number" min={0} max={1000} value={s.order} onChange={e=>change(s.id,{order:Number(e.target.value)})}/></label>
+ <label><input type="checkbox" checked={s.enabled} onChange={e=>change(s.id,{enabled:e.target.checked})}/> Visible</label>
+ <label>Button label<input maxLength={80} value={s.ctaLabel??''} onChange={e=>change(s.id,{ctaLabel:e.target.value})}/></label>
+ <label>Button link<input maxLength={1024} value={s.ctaHref??''} onChange={e=>change(s.id,{ctaHref:e.target.value})}/></label>
+ <label>Start (UTC ISO, optional)<input placeholder="2027-01-01T00:00:00Z" value={s.startsAt??''} onChange={e=>change(s.id,{startsAt:e.target.value})}/></label>
+ <label>End (UTC ISO, optional)<input placeholder="2027-02-01T00:00:00Z" value={s.endsAt??''} onChange={e=>change(s.id,{endsAt:e.target.value})}/></label>
+ <button type="button" onClick={()=>remove(s.id)}>Remove section</button></fieldset>)}
+ <div style={{display:'flex',flexWrap:'wrap',gap:10}}><button type="button" disabled={busy||sections.length>=40} onClick={add}>Add section</button><button type="button" disabled={!valid||busy} onClick={()=>setPreview(!preview)}>{preview?'Hide preview':'Preview content'}</button><ActionButton type="button" busy={busy} disabled={!valid} pendingLabel="Working…" onClick={save}>Save draft</ActionButton><ActionButton type="button" disabled={!savedId||busy} pendingLabel="Publishing…" onClick={publish}>Publish saved version</ActionButton></div>
+ {message&&<p role="status">{message}</p>}
+ {preview&&valid&&<section aria-label="Content preview"><h3>Visible sections · preview only</h3>{visibleHomepageSections(valid).map(s=><article key={s.id} className="info-panel"><h4>{s.title}</h4><p style={{whiteSpace:'pre-wrap'}}>{s.description}</p>{s.ctaLabel&&<p>{s.ctaLabel} · {s.ctaHref}</p>}</article>)}</section>}
+ </section>;
+}
