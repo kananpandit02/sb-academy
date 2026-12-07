@@ -1,5 +1,6 @@
 'use server';
 import {beginRegistration,finishRegistration,beginRecovery,finishRecovery} from './registration-flow';
+import {admitCurrentDevice} from './device-session';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function validEmail(email:unknown):email is string{return typeof email==='string'&&email.length<=254&&/^\S+@\S+\.\S+$/.test(email.trim());}
 function validToken(token:unknown):token is string{return typeof token==='string'&&token.length>0&&token.length<=2048;}
@@ -12,7 +13,14 @@ export async function pilotStartRegistration(raw:unknown,token:unknown){
 }
 export async function pilotConfirmRegistration(email:unknown,id:unknown,code:unknown){
  if(!localOnly()||!validEmail(email)||typeof id!=='string'||!uuid.test(id)||typeof code!=='string'||!/^\d{6}$/.test(code))return false;
- try{return await finishRegistration(email,id,code);}catch{return false;}
+ try{
+  const activated=await finishRegistration(email,id,code);
+  if(!activated)return false;
+  // OTP is consumed once activation succeeds. Do not report a failed OTP if
+  // device admission is denied; the protected account page handles the denial.
+  if(process.env.AUTH_DEVICE_MANAGEMENT_PILOT==='true')await admitCurrentDevice();
+  return true;
+ }catch{return false;}
 }
 export async function pilotStartRecovery(email:unknown,token:unknown){
  if(!localOnly()||!validEmail(email)||!validToken(token))return {ok:false} as const;
