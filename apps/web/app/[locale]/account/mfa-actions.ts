@@ -1,0 +1,37 @@
+'use server';
+import {currentAccount} from '../../../lib/auth/server';
+const roles=['educator','admin','developer','super_admin'];
+async function staff(){
+ const a=await currentAccount();
+ return a&&a.profile.status==='active'&&roles.includes(a.profile.role)?a:null;
+}
+export async function enrollStaffAuthenticator(){
+ try{
+ const a=await staff();if(!a)return {ok:false} as const;
+ const existing=await a.client.auth.mfa.listFactors();
+ if(existing.error||existing.data.all.length>0)return {ok:false} as const;
+ const {data,error}=await a.client.auth.mfa.enroll({factorType:'totp',friendlyName:'SΣB Academy',issuer:'SΣB Academy'});
+ if(error||!data)return {ok:false} as const;
+ return {ok:true,id:data.id,secret:data.totp.secret,qr:data.totp.qr_code} as const;
+ }catch{return {ok:false} as const;}
+}
+export async function verifyStaffAuthenticator(id:unknown,code:unknown){
+ if(typeof id!=='string'||!/^[0-9a-f-]{36}$/i.test(id)||typeof code!=='string'||!/^\d{6}$/.test(code))return false;
+ try{
+ const a=await staff();if(!a)return false;
+ const factors=await a.client.auth.mfa.listFactors();
+ if(factors.error||!factors.data.all.some(f=>f.id===id&&f.factor_type==='totp'))return false;
+ const {error}=await a.client.auth.mfa.challengeAndVerify({factorId:id,code});
+ return !error;
+ }catch{return false;}
+}
+// Only discard an unverified TOTP enrollment. Never remove a verified factor.
+export async function discardIncompleteAuthenticator(id:unknown){
+ if(typeof id!=='string'||!/^[0-9a-f-]{36}$/i.test(id))return false;
+ try{
+ const a=await staff();if(!a)return false;
+ const factors=await a.client.auth.mfa.listFactors();
+ if(factors.error||!factors.data.all.some(f=>f.id===id&&f.factor_type==='totp'&&f.status==='unverified'))return false;
+ const {error}=await a.client.auth.mfa.unenroll({factorId:id});return !error;
+ }catch{return false;}
+}

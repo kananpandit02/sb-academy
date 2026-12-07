@@ -1,0 +1,25 @@
+name: Database security tests
+on:
+  pull_request:
+  push:
+    branches: [feat/database-foundation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Initialize disposable local configuration
+        run: supabase init
+      - name: Start isolated database
+        run: supabase db start
+      - name: Apply migrations locally
+        run: supabase db reset --local
+      - name: Execute database regression tests
+        run: supabase test db

@@ -1,0 +1,12 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(7);
+select ok((select relrowsecurity from pg_class where oid='public.student_details'::regclass),'student details RLS enabled');
+select ok((select relrowsecurity from pg_class where oid='private.student_consent'::regclass),'consent RLS enabled');
+select ok(not has_table_privilege('anon','public.student_details','SELECT'),'anonymous cannot read details');
+select ok(not has_table_privilege('authenticated','public.student_details','INSERT'),'client cannot insert details');
+select ok(not has_table_privilege('authenticated','public.student_details','UPDATE'),'client cannot modify details');
+select ok(not has_table_privilege('authenticated','private.student_consent','SELECT'),'consent evidence private');
+select ok(not has_column_privilege('authenticated','public.profiles','status','UPDATE'),'client cannot activate account');
+select * from finish();
+rollback;

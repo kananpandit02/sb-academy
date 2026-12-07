@@ -1,0 +1,17 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(12);
+select ok((select relrowsecurity from pg_class where oid='public.profiles'::regclass),'profiles has RLS');
+select ok((select relrowsecurity from pg_class where oid='public.registration_requests'::regclass),'registration has RLS');
+select ok((select relrowsecurity from pg_class where oid='public.courses'::regclass),'courses has RLS');
+select ok((select relrowsecurity from pg_class where oid='public.batches'::regclass),'batches has RLS');
+select ok((select relrowsecurity from pg_class where oid='public.enrollments'::regclass),'enrollments has RLS');
+select ok(not has_column_privilege('authenticated','public.profiles','role','UPDATE'),'cannot promote self');
+select ok(not has_column_privilege('authenticated','public.profiles','status','UPDATE'),'cannot approve self');
+select ok(not has_table_privilege('anon','public.profiles','SELECT'),'anonymous cannot read profiles');
+select ok(not has_table_privilege('authenticated','public.enrollments','INSERT'),'cannot self enroll');
+select ok(not has_function_privilege('authenticated','public.review_registration(uuid,public.account_status)','EXECUTE'),'review remains disabled');
+select ok(not has_table_privilege('authenticated','private.approval_audit','SELECT'),'audit private');
+select ok(not has_table_privilege('anon','public.courses','SELECT'),'catalogue not yet exposed');
+select * from finish();
+rollback;

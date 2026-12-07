@@ -1,0 +1,3 @@
+# Web development
+
+Use Node.js 22+ and npm. From the repository root run `npm install`, `npm run dev`, `npm run typecheck`, `npm test`, and `npm run build`. Visit localhost:3000. The public preview has locale paths /en, /bn, /hi and no live enrollment. The original logo asset and locally hosted multilingual fonts are pending. The wordmark is temporary. Commit the generated root package-lock.json after dependency verification; CI uses npm install for this initial scaffold only, then must switch to npm ci. Review dependency audit results before merging and deploying. No backend or live records yet.
