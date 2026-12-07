@@ -1,3 +1,4 @@
+import {passwordValid} from './password-policy';
 export type RegistrationInput = {
  email:string; password:string; confirm:string; name:string; dob:string; mobile:string;
  level:string; year?:string; board?:string; degree?:string; exam?:string; institution?:string;
@@ -13,7 +14,7 @@ export function validateRegistration(input:RegistrationInput, now=new Date()){
  const age=now.getUTCFullYear()-birth.getUTCFullYear()-(now.toISOString().slice(5,10)<input.dob.slice(5)?1:0);
  if(age<18)return {ok:false,reason:'guardian_required'} as const;
  if(!name||name.length>100||!/^\S+@\S+\.\S+$/.test(email)||email.length>254||!/^\+[1-9]\d{7,14}$/.test(input.mobile))return {ok:false,reason:'contact'} as const;
- if(input.password.length<12||input.password.length>128||input.password!==input.confirm)return {ok:false,reason:'password'} as const;
+ if(!passwordValid(input.password)||input.password!==input.confirm)return {ok:false,reason:'password'} as const;
  if(!levels.includes(input.level)||!['en','bn','hi'].includes(input.language)||input.consent!==true||typeof input.marketing!=='boolean')return {ok:false,reason:'profile'} as const;
  if(!Array.isArray(input.goals)||input.goals.length>5||input.goals.some(g=>!allowedGoals.includes(g)))return {ok:false,reason:'goals'} as const;
  if(input.format&&!['live','recorded','practice','all'].includes(input.format))return {ok:false,reason:'format'} as const;
