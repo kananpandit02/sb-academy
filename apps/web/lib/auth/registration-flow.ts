@@ -1,7 +1,7 @@
 import 'server-only';
 import {createClient} from '@supabase/supabase-js';
 import {parseRegistration,validateRegistration} from './registration-validation';
-import {reserveOtp,reserveVerification,closeVerification,trustedAuthBackend} from './otp-server';
+import {reserveOtp,reserveVerification,closeVerification,trustedAuthBackend,otpEmailKey} from './otp-server';
 
 // Intentionally not exposed as a route or server action. Release requires tested
 // provider-side bypass controls, CAPTCHA, trusted proxy IP and approved consent.
@@ -13,7 +13,7 @@ function provider(){
  if(!url||!key)throw new Error('Auth unavailable');
  return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
 }
-export async function beginRegistration(raw:unknown,ip:string,captchaToken:string){
+export async function beginRegistration(raw:unknown,ip:string,captchaToken:string,termsVersion:string,privacyVersion:string){
  assertPilot();
  const input=parseRegistration(raw);
  if(!input||!captchaToken)return {ok:false,reason:'invalid'} as const;
@@ -21,26 +21,24 @@ export async function beginRegistration(raw:unknown,ip:string,captchaToken:strin
  if(!checked.ok)return checked;
  const quota=await reserveOtp('registration',checked.email,ip);
  if(!quota.allowed)return {ok:false,reason:'limited',retryAfter:quota.retryAfter} as const;
+ const staged=await trustedAuthBackend().rpc('stage_student_registration',{p_id:quota.challengeId,p_email_key:otpEmailKey(checked.email),p_profile:checked.profile,p_terms:termsVersion,p_privacy:privacyVersion,p_marketing:checked.marketing});
+ if(staged.error||staged.data!==true)throw new Error('Unable to stage registration');
  const {data,error}=await provider().auth.signUp({email:checked.email,password:input.password,options:{captchaToken}});
  // Never expose provider errors, identities or existence of an account.
  // A session at signup indicates unsafe confirmation configuration.
  if(data.session)throw new Error('Email confirmation required');
  return {ok:true,challengeId:quota.challengeId,deliveryAccepted:!error} as const;
 }
-// Internal pilot method: caller must supply the original validated input from
-// a trusted pending workflow. Do not persist its password or log the payload.
-export async function finishRegistration(raw:unknown,challengeId:string,code:string,termsVersion:string,privacyVersion:string){
+// Profile and consent are read only from the immutable staged registration.
+export async function finishRegistration(email:string,challengeId:string,code:string){
  assertPilot();
- const input=parseRegistration(raw);
- if(!input||!/^\d{6}$/.test(code))return false;
- const checked=validateRegistration(input);
- if(!checked.ok||!await reserveVerification(challengeId,'registration',checked.email))return false;
+ const normalized=email.trim().toLowerCase();
+ if(!/^\d{6}$/.test(code)||!await reserveVerification(challengeId,'registration',normalized))return false;
  const client=provider();
- const {data,error}=await client.auth.verifyOtp({email:checked.email,token:code,type:'signup'});
- if(error||!data.user?.email_confirmed_at||!data.session||data.user.email?.toLowerCase()!==checked.email)return false;
+ const {data,error}=await client.auth.verifyOtp({email:normalized,token:code,type:'signup'});
+ if(error||!data.user?.email_confirmed_at||!data.session||data.user.email?.toLowerCase()!==normalized)return false;
  try{
-  if(!await closeVerification(challengeId,'registration',checked.email))return false;
-  const result=await trustedAuthBackend().rpc('activate_verified_student',{p_user_id:data.user.id,p_email:checked.email,p_profile:checked.profile,p_terms_version:termsVersion,p_privacy_version:privacyVersion,p_marketing:checked.marketing});
+  const result=await trustedAuthBackend().rpc('complete_student_registration',{p_id:challengeId,p_email_key:otpEmailKey(normalized),p_user_id:data.user.id,p_email:normalized});
   return !result.error&&result.data===true;
  }finally{await client.auth.signOut({scope:'local'});}
 }
