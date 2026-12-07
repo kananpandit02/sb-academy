@@ -4,6 +4,7 @@ import AssignmentList from './assignment-list';
 import AnnouncementList from './announcement-list';
 import MaterialList from './material-list';
 import LiveClassList from './live-class-list';
+import EntitlementSummary from './entitlement-summary';
 import EnrollmentButton from './enrollment-button';
 import type {currentAccount} from '../../../lib/auth/server';
 const copy={
@@ -26,6 +27,7 @@ export default async function StudentDashboard({locale,account}:{locale:keyof ty
  return <section className="student-workspace" aria-label={t.title}>
  <header className="info-panel"><p className="eyebrow">SΣB ACADEMY</p><h2>{t.title}</h2><p>{t.welcome}{account.profile.display_name?' — '+account.profile.display_name:''}.</p></header>
  <section className="info-panel"><h2>{overview.heading}</h2><div className="student-metrics">{metrics.map(m=><article key={m.label}><strong>{m.value===null?'—':m.value}</strong><span>{m.label}</span></article>)}</div><p className="note">{overview.limited}</p></section>
+ <EntitlementSummary locale={locale} account={account}/>
  <nav className="student-resource-nav" aria-label={overview.nav}>{([['enrollments',t.enrollments],['catalog',t.courses],['classes',overview.classes],['materials',overview.materials],['assignments',overview.assignments],['assessments',overview.assessments],['announcements',overview.announcements]]).map(([id,label])=><a key={id} href={'#student-'+id}>{label}</a>)}</nav>
  <div id="student-announcements"><AnnouncementList locale={locale} account={account}/></div><div id="student-assignments"><AssignmentList locale={locale} account={account}/></div><div id="student-assessments"><AssessmentList locale={locale} account={account}/></div><div id="student-classes"><LiveClassList locale={locale} account={account}/></div><div id="student-materials"><MaterialList locale={locale} account={account}/></div><section id="student-enrollments" className="info-panel"><h2>{t.enrollments}</h2>{enrollments.error?<p role="alert">{t.unavailable}</p>:!enrollments.data.length?<p>{t.noEnrollment}</p>:<ul>{enrollments.data.map(e=><li key={e.batch_id}>{(Array.isArray(e.batches)?e.batches[0]?.title:(e.batches as {title?:string}|null)?.title)??t.batch} — {statuses[locale][e.status]??t.status}</li>)}</ul>}</section>
  <section id="student-catalog" className="info-panel"><h2>{t.courses}</h2>{catalog.error?<p role="alert">{t.unavailable}</p>:!catalog.data.length?<p>{t.empty}</p>:<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,240px),1fr))',gap:16}}>{catalog.data.map(c=><article key={c.id} style={{border:'1px solid currentColor',borderRadius:16,padding:16}}><h3>{c.title}</h3><p>{c.description}</p><p className="note">{t.level}: {c.academic_level} · {t.language}: {languages[c.teaching_locale]??c.teaching_locale}</p>{c.is_free&&<EnrollmentButton locale={locale} id={c.id}/>}</article>)}</div>}</section>
