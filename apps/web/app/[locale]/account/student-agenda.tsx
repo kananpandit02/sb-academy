@@ -5,8 +5,10 @@ const labels={en:{title:'Upcoming academic activities',class:'Live class',assign
 export default async function StudentAgenda({account,locale}:{account:Account;locale:keyof typeof labels}){
  if(account.profile.role!=='student'||account.profile.status!=='active')return null;
  const t=labels[locale],now=new Date(),start=now.toISOString(),end=new Date(now.getTime()+7*86400000).toISOString(),c=account.client;
+ const classQuery=c.from('live_classes').select('id,title,starts_at').gte('starts_at',start).lt('starts_at',end);
+ const pilot=process.env.NODE_ENV!=='production'&&process.env.LIVE_CLASS_PILOT==='true';
  const [classes,assignments,exams]=await Promise.all([
- c.from('live_classes').select('id,title,starts_at').gte('starts_at',start).lt('starts_at',end).order('starts_at').limit(20),
+ (pilot?classQuery.is('cancelled_at',null):classQuery).order('starts_at').limit(20),
  c.from('assignments').select('id,title,due_at').gte('due_at',start).lt('due_at',end).order('due_at').limit(20),
  c.from('assessments').select('id,title,opens_at').eq('published',true).gte('opens_at',start).lt('opens_at',end).order('opens_at').limit(20)
  ]);
