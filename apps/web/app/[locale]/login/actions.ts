@@ -20,9 +20,9 @@ export async function logout(locale:string){
 
 export async function sendEmailCode(locale:string,form:FormData){
  if(!isLocale(locale))redirect('/en/login');
- if(!authConfigured()||process.env.AUTH_EMAIL_OTP_ENABLED!=='true')redirect('/'+locale+'/login?error=unavailable');
+ if(!authConfigured()||process.env.AUTH_EMAIL_OTP_ENABLED!=='true')redirect('/'+locale+'/login?method=otp&error=unavailable');
  const email=String(form.get('email')??'').trim();
- if(!email||email.length>254||!email.includes('@'))redirect('/'+locale+'/login?error=invalid');
+ if(!email||email.length>254||!email.includes('@'))redirect('/'+locale+'/login?method=otp&error=invalid');
  const client=await authClient();
  await client.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
  // Uniform response to avoid disclosing whether an account exists.
