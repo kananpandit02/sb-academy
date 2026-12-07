@@ -6,11 +6,12 @@ type Account=NonNullable<Awaited<ReturnType<typeof currentAccount>>>;
 export default async function AssessmentList({locale,account,batches=[]}:{locale:string;account:Account;batches?:{id:string;title:string}[]}){
  const c=account.client,teacher=account.profile.role==='educator';
  const [assessments,series,attempts]=await Promise.all([c.from('assessments').select('*').order('opens_at',{ascending:false}).limit(50),c.from('test_series').select('*').limit(100),c.from('assessment_attempts').select('*').limit(500)]);
+ const bank=teacher?await c.rpc('list_question_bank'):null;
  const ids=(assessments.data??[]).map(a=>a.id),tids=(attempts.data??[]).map(t=>t.id);
  const [questions,answers]=await Promise.all([ids.length?c.from('assessment_questions').select('*').in('assessment_id',ids).order('position').limit(5000):null,tids.length?c.from('assessment_answers').select('*').in('attempt_id',tids).limit(5000):null]);
  const fmt=(v:string)=>new Date(v).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST';
- return <section className="info-panel"><h2>Assessments &amp; test series</h2>{teacher&&<AssessmentBuilder locale={locale} batches={batches} series={series.data??[]}/>}
- {assessments.error||series.error||attempts.error||questions?.error||answers?.error?<p role="alert">Assessment information unavailable.</p>:(assessments.data??[]).map(a=>{
+ return <section className="info-panel"><h2>Assessments &amp; test series</h2>{teacher&&<AssessmentBuilder locale={locale} batches={batches} series={series.data??[]} bank={bank?.data??[]}/>}
+ {bank?.error||assessments.error||series.error||attempts.error||questions?.error||answers?.error?<p role="alert">Assessment information unavailable.</p>:(assessments.data??[]).map(a=>{
  const qs=(questions?.data??[]).filter(q=>q.assessment_id===a.id),ts=(attempts.data??[]).filter(t=>t.assessment_id===a.id),t=ts[0];
  const total=qs.reduce((n,q)=>n+q.marks,0);
  return <article key={a.id} style={{borderTop:'1px solid var(--line)',paddingBlock:16}}><h3>{a.title}</h3><p>{(series.data??[]).find(s=>s.id===a.series_id)?.title??'Independent test'} · {a.duration_minutes} minutes · {fmt(a.opens_at)} – {fmt(a.closes_at)}</p>

@@ -11,7 +11,8 @@ export async function assessmentAction(locale:string,kind:string,f:FormData):Pro
  if(!a||(student&&a.profile.role!=='student'))return false;
  const s=(k:string)=>String(f.get(k)??'');
  let r;
- if(kind==='series')r=await a.client.rpc('create_test_series',{p_batch:s('batch'),p_title:s('title')});
+ if(kind==='bank'){if(s('questions').length>1000000)return false;r=await a.client.rpc('save_question_bank',{p_title:s('title'),p_questions:JSON.parse(s('questions'))});}
+ else if(kind==='series')r=await a.client.rpc('create_test_series',{p_batch:s('batch'),p_title:s('title')});
  else if(kind==='create'){
  if(s('questions').length>1000000)return false;
  r=await a.client.rpc('create_assessment',{p_batch:s('batch'),p_series:s('series')||null,p_title:s('title'),p_duration:Number(s('duration')),p_open:new Date(s('open')+'+05:30').toISOString(),p_close:new Date(s('close')+'+05:30').toISOString(),p_questions:JSON.parse(s('questions'))});
