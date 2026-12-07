@@ -42,7 +42,7 @@ export default async function TeacherStudio({locale}:{locale:keyof typeof copy})
  <section id="teacher-batches" className="info-panel"><h2>{t.batches}</h2>{!batchRows.length?<p>{t.noBatches}</p>:<div className="teacher-course-list">{batchRows.map(b=><article key={b.id}><h3>{b.title}</h3><p>{labels.course}: {courseRows.find(c=>c.id===b.course_id)?.title??'—'}</p><p>{t.capacity}: {b.capacity??t.unlimited}</p><BatchSummary account={a} locale={locale} batch={b} editable={courseRows.some(c=>c.id===b.course_id&&(c.status==='draft'||c.status==='published'))}/></article>)}</div>}</section>
  <div id="teacher-create"><AcademicForms locale={locale} courses={courseRows.filter(c=>c.status==='draft').map(c=>({id:c.id,title:c.title}))}/></div>
  <div id="teacher-classes"><LiveClassList locale={locale} account={a}/><LiveClassForm locale={locale} batches={publishedBatches}/></div>
- <div id="teacher-materials"><MaterialList locale={locale} account={a}/><MaterialUpload locale={locale} batches={publishedBatches}/></div>
+ <div id="teacher-materials"><MaterialList locale={locale} account={a}/><MaterialUpload locale={locale} batches={publishedBatches} multiFormat={process.env.NODE_ENV!=='production'&&process.env.MATERIAL_MANAGEMENT_PILOT==='true'&&process.env.MATERIAL_FORMATS_PILOT==='true'}/></div>
  <div id="teacher-assignments"><AssignmentList locale={locale} account={a} batches={publishedBatches}/></div>
  <div id="teacher-assessments"><AssessmentList locale={locale} account={a} batches={publishedBatches}/></div>
  <div id="teacher-announcements"><AnnouncementList locale={locale} account={a}/><AnnouncementForm locale={locale} batches={publishedBatches}/></div>
