@@ -1,0 +1,3 @@
+# Question document import
+
+Excel: first worksheet, seven columns `prompt,option1,option2,option3,option4,correct,marks`; same rules as CSV. Word: nonempty text paragraphs/lines. Text PDF: extracted text lines, maximum 20 pages. Word/PDF import creates written questions with one mark, never infers answer keys. Educators must merge/split lines manually, correct equations, change question types, set marks and keys, and review before saving and publishing. Maximum 2 MB input and 100 questions. Images, scanned pages, tables in Word/PDF, and formula fidelity are not guaranteed. No OCR. Dependencies and production bundling must pass CI before release.

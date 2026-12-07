@@ -15,7 +15,10 @@
     "@sb/design-tokens": "*",
     "@sb/i18n": "*",
     "@supabase/ssr": "^0.8.0",
-    "@supabase/supabase-js": "^2.90.0"
+    "@supabase/supabase-js": "^2.90.0",
+    "read-excel-file": "^5.8.8",
+    "mammoth": "^1.11.0",
+    "pdfjs-dist": "^4.10.38"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
