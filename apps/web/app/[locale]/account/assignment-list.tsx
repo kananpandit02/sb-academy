@@ -1,6 +1,7 @@
 import 'server-only';
 import type {currentAccount} from '../../../lib/auth/server';
 import AssignmentForm from './assignment-form';
+import AssignmentAnalyticsPanel from './assignment-analytics-panel';
 import AssignmentGradingWorkspace from './assignment-grading-workspace';
 import {AssignmentDocumentUpload,AssignmentDocumentDownload} from './assignment-document-controls';
 import {AssignmentDraftForm,AssignmentEditor,type AssignmentRow} from './assignment-editor';
@@ -27,6 +28,7 @@ export default async function AssignmentList({locale,account,batches=[]}:{locale
  const rows=(submissions?.data??[]).filter(s=>s.assignment_id===a.id);
  return <article key={a.id} style={{borderTop:'1px solid var(--line)',paddingBlock:16}}><h3>{a.title}</h3>{pilot&&a.lifecycle&&<p className="note">{t[a.lifecycle]}</p>}<p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{a.instructions}</p><p>Deadline: {format.format(new Date(a.due_at))} IST · Maximum marks: {a.max_marks}</p>
  {pilot&&teacher&&a.lifecycle&&typeof a.revision==='number'&&<AssignmentEditor key={a.id+':'+a.revision} locale={locale} item={a as AssignmentRow} hasSubmissions={truncated||rows.length>0}/>}
+ {teacher&&grading&&<AssignmentAnalyticsPanel locale={locale} rows={rows.map(s=>({student_id:s.student_id,marks:s.marks}))} maximum={a.max_marks} partial={truncated}/>}
  {teacher?<><h4>Submissions</h4>{!rows.length?<p>No submissions yet.</p>:rows.map(s=><section key={s.student_id}><p>Student: {s.student_id}</p><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{s.answer}</p>{s.marks!==null&&<p>Marks: {s.marks} · {s.feedback}</p>}{documents&&attached.has(a.id+':'+s.student_id)&&<AssignmentDocumentDownload locale={locale} id={a.id} student={s.student_id}/>}{!grading&&!documentIncomplete&&<AssignmentForm locale={locale} kind="grade" id={a.id} student={s.student_id} max={a.max_marks}/>}</section>)}{grading&&!documentIncomplete&&rows.length>0&&a.lifecycle!=='draft'&&<AssignmentGradingWorkspace locale={locale} id={a.id} max={a.max_marks} submissions={rows.map(s=>({student_id:s.student_id,marks:s.marks}))} canPublish={a.lifecycle==='archived'||(a.lifecycle==='published'&&Date.parse(a.due_at)<=Date.now())}/>}</>:rows.length?<><p>Submitted</p><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{rows[0].answer}</p>{documents&&attached.has(a.id+':'+rows[0].student_id)&&<AssignmentDocumentDownload locale={locale} id={a.id} student={rows[0].student_id}/>}{rows[0].marks!==null&&<p>Marks: {rows[0].marks}/{a.max_marks} · {rows[0].feedback}</p>}</>:(!pilot||a.lifecycle==='published')&&Date.parse(a.due_at)>Date.now()?<><AssignmentForm locale={locale} kind="submit" id={a.id}/>{documents&&!documentIncomplete&&<AssignmentDocumentUpload locale={locale} id={a.id}/>}</>:<p>Submission closed.</p>}</article>;
  })}</section>;
 }
