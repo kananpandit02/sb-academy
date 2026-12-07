@@ -11,9 +11,10 @@ export default async function MaterialList({locale,account}:{locale:keyof typeof
  if(pilot){
  const teacher=account.profile.role==='educator';
  if(account.profile.status!=='active'||(!teacher&&account.profile.role!=='student'))return null;
- const query=account.client.from('study_materials').select('id,title,description,category,revision,archived_at,ready');
+ const formats=process.env.MATERIAL_FORMATS_PILOT==='true';
+ const query=account.client.from('study_materials').select(formats?'id,title,description,category,revision,archived_at,ready,file_format':'id,title,description,category,revision,archived_at,ready');
  const {data,error}=await (teacher?query:query.eq('ready',true).is('archived_at',null)).order('created_at',{ascending:false}).limit(100);
- return <section className="info-panel"><h2>{t[0]}</h2>{error?<p role="alert">{t[2]}</p>:<MaterialLibrary locale={locale} items={(data??[]) as MaterialRow[]} teacher={teacher}/>}</section>;
+ return <section className="info-panel"><h2>{t[0]}</h2>{error?<p role="alert">{t[2]}</p>:<MaterialLibrary locale={locale} items={(data??[]) as unknown as MaterialRow[]} teacher={teacher} formats={formats}/>}</section>;
  }
  const {data,error}=await account.client.from('study_materials').select('id,title').eq('ready',true).order('created_at',{ascending:false}).limit(100);
  return <section className="info-panel"><h2>{t[0]}</h2>{error?<p role="alert">{t[2]}</p>:!data?.length?<p>{t[1]}</p>:<ul>{data.map(m=><li key={m.id} style={{marginBlock:12}}><strong>{m.title}</strong><MaterialDownload locale={locale} id={m.id}/></li>)}</ul>}</section>;
