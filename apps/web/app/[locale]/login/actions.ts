@@ -1,7 +1,8 @@
 'use server';
 import {redirect} from 'next/navigation';
 import {isLocale} from '@sb/i18n';
-import {authClient,authConfigured} from '../../../lib/auth/server';
+import {authClient,authConfigured,currentAccount} from '../../../lib/auth/server';
+import {admitCurrentDevice} from '../../../lib/auth/device-session';
 export async function login(locale:string,form:FormData){
  if(!isLocale(locale))redirect('/en/login');
  if(!authConfigured())redirect('/'+locale+'/login?error=unavailable');
@@ -12,6 +13,10 @@ export async function login(locale:string,form:FormData){
  const client=await authClient();
  const {error}=await client.auth.signInWithPassword({email,password,options:captchaToken?{captchaToken}:undefined});
  if(error)redirect('/'+locale+'/login?error=invalid');
+ if(process.env.NODE_ENV!=='production'&&process.env.AUTH_DEVICE_MANAGEMENT_PILOT==='true'){
+  const account=await currentAccount();
+  if(account?.profile.status==='active'&&account.profile.role==='student')await admitCurrentDevice();
+ }
  redirect('/'+locale+'/account');
 }
 export async function logout(locale:string){
