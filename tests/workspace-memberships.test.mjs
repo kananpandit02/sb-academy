@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read = path => readFileSync(new URL('../'+path,import.meta.url),'utf8');
+test('membership foundation restricts client access to self reads',()=>{
+ const sql=read('docs/v1.1/account-role-foundation.sql');
+ assert.match(sql,/enable row level security/i);
+ assert.match(sql,/revoke all on public\.account_role_memberships from public, anon, authenticated/i);
+ assert.match(sql,/grant select on public\.account_role_memberships to authenticated/i);
+ assert.match(sql,/auth\.uid\(\)\) = user_id/i);
+ assert.doesNotMatch(sql,/grant\s+(insert|update|delete|all)/i);
+});
+test('workspace discovery requires active account and MFA for staff',()=>{
+ const source=read('apps/web/lib/auth/workspace-memberships.ts');
+ assert.match(source,/profile\.status !== 'active'/);
+ assert.match(source,/currentLevel !== 'aal2'/);
+ assert.match(source,/eq\('user_id',account\.user\.id\)/);
+ assert.match(source,/if \(error \|\| !data\)/);
+ assert.match(source,/membershipReady:false/);
+});
+test('existing privileged guard remains authoritative',()=>{
+ const source=read('apps/web/lib/auth/privileged-access.ts');
+ assert.match(source,/allowedRoles\.includes\(account\.profile\.role\)/);
+ assert.match(source,/currentLevel!=='aal2'/);
+});
