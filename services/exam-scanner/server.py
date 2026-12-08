@@ -25,7 +25,11 @@ def scan(data, mime):
     with tempfile.TemporaryDirectory(prefix="exam-") as directory:
         path = Path(directory) / ("answer." + FORMATS[mime])
         path.write_bytes(data)
-        if not command(["clamdscan", "--fdpass", "--no-summary", str(path)]):
+        clam = ["clamdscan", "--fdpass", "--no-summary"]
+        config = os.environ.get("EXAM_CLAMD_CONFIG")
+        if config:
+            clam.extend(["--config-file", config])
+        if not command(clam + [str(path)]):
             return False
         if mime == "application/pdf":
             # Parse structural integrity and render every page under sandbox limits.

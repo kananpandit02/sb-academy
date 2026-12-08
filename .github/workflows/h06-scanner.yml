@@ -21,6 +21,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: sudo apt-get update && sudo apt-get install -y qpdf mupdf-tools
+      - run: sudo apt-get update && sudo apt-get install -y qpdf mupdf-tools clamav-daemon clamav
       - run: python -m pip install Pillow
       - run: python -m unittest discover -s services/exam-scanner -p 'test_*.py' -v
+      - name: Exercise real ClamAV with a harmless deterministic signature
+        run: bash services/exam-scanner/test-clam.sh
