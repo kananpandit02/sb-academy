@@ -4,7 +4,7 @@ create role authenticated nologin;
 create role service_role nologin;
 create schema private;
 create schema auth;
-create function auth.uid() returns uuid language sql stable as $ select null::uuid $;
+create function auth.uid() returns uuid language sql stable as $fixture$ select null::uuid $fixture$;
 create table public.profiles(id uuid primary key,role text,status text);
 create table public.test_series(id uuid primary key,batch_id uuid,lifecycle text,access_model text);
 create table public.test_series_enrollments(series_id uuid,student_id uuid);
