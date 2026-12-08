@@ -12,6 +12,8 @@ export async function loadAssignmentGrades(id:unknown,after:unknown=null):Promis
  const {data,error}=await a.client.rpc('assignment_grade_drafts',{p_assignment:id,p_after:after});
  if(error||!Array.isArray(data)||data.length>51)return null;
  if(!data.every(d=>d&&uuid(d.student_id)&&integer(d.marks,0,1000)&&typeof d.feedback==='string'&&d.feedback.length<=5000&&integer(d.revision,1,2147483647)))return null;
+ const normalizedIds=data.map(d=>String(d.student_id).toLowerCase());
+ if(new Set(normalizedIds).size!==normalizedIds.length||(typeof after==='string'&&normalizedIds.includes(after.toLowerCase())))return null;
  const rows=data.slice(0,50).map(d=>({student_id:d.student_id,marks:d.marks,feedback:d.feedback,revision:d.revision}));
  return {rows,next:data.length===51?rows[49].student_id:null};
  }catch{return null;}
@@ -27,7 +29,7 @@ export async function saveAssignmentGrade(locale:string,id:unknown,student:unkno
 export async function publishAssignmentGrades(locale:string,id:unknown,selection:unknown,confirmed:unknown):Promise<string>{
  if(!enabled()||!isLocale(locale)||!uuid(id)||confirmed!==true||!Array.isArray(selection)||selection.length<1||selection.length>100)return 'invalid';
  if(!selection.every(s=>s&&uuid(s.student_id)&&integer(s.revision,1,2147483647)))return 'invalid';
- const ids=selection.map(s=>s.student_id);if(new Set(ids).size!==ids.length)return 'invalid';
+ const ids=selection.map(s=>String(s.student_id).toLowerCase());if(new Set(ids).size!==ids.length)return 'invalid';
  try{const a=await privilegedAccount(['educator']);if(!a)return 'unavailable';
  const {data,error}=await a.client.rpc('publish_assignment_grades',{p_assignment:id,p_students:ids,p_revisions:selection.map(s=>s.revision)});
  if(error)return error.code==='40001'?'conflict':'unavailable';if(data!==selection.length)return 'unavailable';
