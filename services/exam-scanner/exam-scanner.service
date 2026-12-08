@@ -1,0 +1,39 @@
+[Unit]
+Description=SΣB Academy private examination scanner (candidate)
+After=clamav-daemon.service
+Requires=clamav-daemon.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+EnvironmentFile=/etc/sb-academy/exam-scanner.env
+WorkingDirectory=/opt/sb-academy/exam-scanner
+ExecStart=/usr/bin/python3 /opt/sb-academy/exam-scanner/server.py
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+TemporaryFileSystem=/tmp:size=64M,mode=1777
+MemoryMax=512M
+CPUQuota=100%
+TasksMax=32
+LimitNOFILE=128
+LimitFSIZE=16777216
+TimeoutStopSec=10s
+
+[Install]
+WantedBy=multi-user.target

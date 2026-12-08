@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import tempfile
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import BoundedSemaphore
@@ -14,6 +15,7 @@ from threading import BoundedSemaphore
 LIMIT = 2097152
 TOKEN = os.environ.get("EXAM_CONTENT_SCAN_TOKEN", "")
 SLOTS = BoundedSemaphore(2)
+CONNECTIONS = BoundedSemaphore(8)
 FORMATS = {"image/jpeg": "jpg", "image/png": "png", "application/pdf": "pdf"}
 
 def command(args, timeout=3):
@@ -21,6 +23,8 @@ def command(args, timeout=3):
                           stderr=subprocess.DEVNULL, timeout=timeout, check=False).returncode == 0
 
 def scan(data, mime):
+    if mime not in FORMATS or not 12 <= len(data) <= LIMIT:
+        return False
     # This process must run in a network-isolated, resource-limited container.
     with tempfile.TemporaryDirectory(prefix="exam-") as directory:
         path = Path(directory) / ("answer." + FORMATS[mime])
@@ -35,7 +39,7 @@ def scan(data, mime):
             # Parse structural integrity and render every page under sandbox limits.
             if not command(["qpdf", "--check", str(path)]):
                 return False
-            return command(["mutool", "draw", "-F", "png", "-r", "36", "-o", str(Path(directory) / "page-%d.png"), str(path)])
+            return command(["mutool", "draw", "-F", "png", "-r", "36", "-w", "1500", "-h", "1500", "-o", os.devnull, str(path)])
         from PIL import Image
         Image.MAX_IMAGE_PIXELS = 16_000_000
         with Image.open(path) as image:
@@ -78,7 +82,18 @@ class Handler(BaseHTTPRequestHandler):
             if not 12 <= size <= LIMIT or mime not in FORMATS or self.headers.get("Transfer-Encoding"):
                 self.respond(400, {"clean": False})
                 return
-            data = self.rfile.read(size)
+            deadline = time.monotonic() + 4
+            chunks = bytearray()
+            while len(chunks) < size:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("request body deadline")
+                self.connection.settimeout(remaining)
+                chunk = self.rfile.read1(min(65536, size - len(chunks)))
+                if not chunk:
+                    break
+                chunks.extend(chunk)
+            data = bytes(chunks)
             digest = hashlib.sha256(data).hexdigest()
             if len(data) != size or not hmac.compare_digest(digest, self.headers.get("X-Content-SHA256", "")):
                 self.respond(400, {"clean": False})
@@ -90,7 +105,24 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             SLOTS.release()
 
+class LimitedServer(ThreadingHTTPServer):
+    def process_request(self, request, client_address):
+        if not CONNECTIONS.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            CONNECTIONS.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            CONNECTIONS.release()
+
 if __name__ == "__main__":
     if len(TOKEN) < 32:
         raise SystemExit("Scanner token is required")
-    ThreadingHTTPServer(("127.0.0.1", 8080), Handler).serve_forever()
+    LimitedServer(("127.0.0.1", 8080), Handler).serve_forever()
