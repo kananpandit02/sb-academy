@@ -2,7 +2,7 @@
 import {useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {validateAdvancedQuestion,type AdvancedQuestion,type QuestionKind,type NumericKey,type MatchingKey} from '../../../lib/learning/advanced-question';
-import {createAdvancedQuestionCollection} from './advanced-question-actions';
+import {createAdvancedQuestionCollection,reviseAdvancedCollection} from './advanced-question-actions';
 const kinds:QuestionKind[]=['single','multiple','boolean','numeric','blank','matching','written'];
 const labels:Record<QuestionKind,string>={single:'Single-answer MCQ',multiple:'Multiple-answer MCQ',boolean:'True / false',numeric:'Numerical answer',blank:'Fill in the blank',matching:'Match the following',written:'Written answer'};
 function make(kind:QuestionKind='single'):AdvancedQuestion{
@@ -18,17 +18,18 @@ function make(kind:QuestionKind='single'):AdvancedQuestion{
  }
 }
 type Item={id:number;q:AdvancedQuestion};
-export default function AdvancedQuestionBuilder({locale}:{locale:string}){
- const router=useRouter(),seq=useRef(1),lock=useRef(false);
- const [title,setTitle]=useState(''),[items,setItems]=useState<Item[]>([{id:0,q:make()}]),[busy,setBusy]=useState(false),[review,setReview]=useState(false),[message,setMessage]=useState(''),[saved,setSaved]=useState(false);
+type Source={id:string;revision:number;title:string;questions:AdvancedQuestion[]};
+export default function AdvancedQuestionBuilder({locale,source,onRevised,onCancel}:{locale:string;source?:Source;onRevised?:(id:string)=>void;onCancel?:()=>void}){
+ const router=useRouter(),seq=useRef(source?.questions.length??1),lock=useRef(false);
+ const [title,setTitle]=useState(source?.title??''),[items,setItems]=useState<Item[]>(()=>source?source.questions.map((q,id)=>({id,q:structuredClone(q)})):[{id:0,q:make()}]),[busy,setBusy]=useState(false),[review,setReview]=useState(false),[message,setMessage]=useState(''),[saved,setSaved]=useState(false);
  function invalidate(){setReview(false);setSaved(false);setMessage('');}
  function update(id:number,q:AdvancedQuestion){setItems(old=>old.map(x=>x.id===id?{id,q}:x));invalidate();}
  function add(){if(items.length>=100)return;const id=seq.current++;setItems(old=>[...old,{id,q:make()}]);invalidate();}
  const errors=items.map(x=>validateAdvancedQuestion(x.q));
  const precision=(n:number)=>Number.isFinite(n)&&Math.abs(n*100-Math.round(n*100))<=1e-8;
  const valid=title.trim().length>0&&title.trim().length<=200&&errors.every(x=>!x.length)&&items.every(x=>precision(x.q.marks)&&precision(x.q.negativeMarks));
- async function submit(){if(lock.current||!valid||!review||saved)return;lock.current=true;setBusy(true);setMessage('');try{const id=await createAdvancedQuestionCollection(locale,title,items.map(x=>x.q));if(!id){setMessage('Unable to save the collection. Check permissions and question details.');return;}setSaved(true);setReview(false);setMessage('Advanced question collection saved.');router.refresh();}catch{setMessage('Unable to save the collection.');}finally{lock.current=false;setBusy(false);}}
- return <details className="info-panel"><summary>Advanced question builder</summary><p>Create a reusable question collection. These questions cannot yet be used in legacy examinations.</p><fieldset disabled={busy} style={{border:0,padding:0,minWidth:0,display:'grid',gap:16}}><label>Collection title<input maxLength={200} value={title} onChange={e=>{setTitle(e.target.value);invalidate();}}/></label>{items.map(({id,q},i)=>{
+ async function submit(){if(lock.current||!valid||!review||saved)return;lock.current=true;setBusy(true);setMessage('');try{let id:string|null;if(source){const result=await reviseAdvancedCollection(locale,source.id,source.revision,title,items.map(x=>x.q),true);if(result.status!=='updated'){setMessage(result.status==='conflict'?'Collection changed. Close and reload the latest version before editing again.':'Unable to save revision. Check details, permissions and collection quota.');return;}id=result.id;}else{id=await createAdvancedQuestionCollection(locale,title,items.map(x=>x.q));}if(!id){setMessage('Unable to save the collection. Check permissions and question details.');return;}setSaved(true);setReview(false);setMessage(source?'New version saved; previous version preserved.':'Advanced question collection saved.');router.refresh();if(source)onRevised?.(id);}catch{setMessage('Unable to save the collection.');}finally{lock.current=false;setBusy(false);}}
+ return <details className="info-panel" open={source?true:undefined}><summary>{source?'Edit question collection — new version':'Advanced question builder'}</summary><p>{source?'Saving creates a new collection version and archives the previous version. Existing questions and keys are preserved.':'Create a reusable question collection. These questions cannot yet be used in legacy examinations.'}</p><fieldset disabled={busy||Boolean(source&&saved)} style={{border:0,padding:0,minWidth:0,display:'grid',gap:16}}><label>Collection title<input maxLength={200} value={title} onChange={e=>{setTitle(e.target.value);invalidate();}}/></label>{items.map(({id,q},i)=>{
  const set=(patch:Partial<AdvancedQuestion>)=>update(id,{...q,...patch});
  const key=q.answerKey;
  const options=q.options??[];
@@ -41,5 +42,5 @@ export default function AdvancedQuestionBuilder({locale}:{locale:string}){
  {(q.kind==='multiple'||q.kind==='matching')&&<label><input type="checkbox" checked={q.partialCredit===true} onChange={e=>set({partialCredit:e.target.checked})}/>Allow partial credit</label>}
  {q.kind==='written'&&<p className="note">Requires manual educator evaluation.</p>}
  {errors[i].length>0&&<p className="note">Review: {errors[i].join(', ')}</p>}<button type="button" disabled={items.length<=1} onClick={()=>{setItems(old=>old.filter(x=>x.id!==id));invalidate();}}>Remove question</button></article>;
- })}<button type="button" disabled={items.length>=100} onClick={add}>Add question</button><p>{items.length} questions · {items.reduce((sum,x)=>sum+(Number.isFinite(x.q.marks)?x.q.marks:0),0).toFixed(2)} maximum marks</p><label><input type="checkbox" checked={review} disabled={!valid||saved} onChange={e=>setReview(e.target.checked)}/>I have reviewed the questions, answer keys and marking rules.</label><button type="button" disabled={!valid||!review||saved||busy} onClick={()=>void submit()}>{busy?'Saving…':'Save advanced collection'}</button></fieldset>{message&&<p role={saved?'status':'alert'}>{message}</p>}</details>;
+ })}<button type="button" disabled={items.length>=100} onClick={add}>Add question</button><p>{items.length} questions · {items.reduce((sum,x)=>sum+(Number.isFinite(x.q.marks)?x.q.marks:0),0).toFixed(2)} maximum marks</p><label><input type="checkbox" checked={review} disabled={!valid||saved} onChange={e=>setReview(e.target.checked)}/>I have reviewed the questions, answer keys and marking rules.</label><button type="button" disabled={!valid||!review||saved||busy} onClick={()=>void submit()}>{busy?'Saving…':source?'Save new version':'Save advanced collection'}</button>{source&&onCancel&&<button type="button" disabled={busy} onClick={onCancel}>Cancel editing</button>}</fieldset>{message&&<p role={saved?'status':'alert'}>{message}</p>}</details>;
 }
