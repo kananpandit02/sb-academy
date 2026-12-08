@@ -1,0 +1,50 @@
+name: Authenticated workspace integration
+on:
+  push:
+    branches: [feat/v1.1-complete-release]
+    paths:
+      - 'apps/web/**'
+      - 'supabase/migrations/**'
+      - 'tests/browser/workspace-integration.cjs'
+      - '.github/workflows/workspace-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: npm install --no-audit --no-fund
+      - name: Install browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/sb-playwright" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/sb-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Start disposable Supabase with Mailpit
+        run: |
+          supabase init
+          sed -i '/^\[auth.email\]/,/^\[/ s/^enable_confirmations = false/enable_confirmations = true/' supabase/config.toml
+          sed -i '/^\[auth.mfa.totp\]/,/^\[/ s/\(enroll_enabled\|verify_enabled\) = false/\1 = true/' supabase/config.toml
+          mkdir -p supabase/templates
+          printf '<p>Verification code {{ .Token }}</p>\n' > supabase/templates/workspace-otp.html
+          cat >> supabase/config.toml <<'TOML'
+
+          [auth.email.template.confirmation]
+          subject = "Workspace CI verification"
+          content_path = "./supabase/templates/workspace-otp.html"
+
+          [auth.email.template.recovery]
+          subject = "Workspace CI recovery"
+          content_path = "./supabase/templates/workspace-otp.html"
+          TOML
+          supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta > "$RUNNER_TEMP/sb-supabase-start.log" 2>&1 || { tail -35 "$RUNNER_TEMP/sb-supabase-start.log"; exit 1; }
+          supabase status -o json > "$RUNNER_TEMP/sb-supabase-status.json"
+      - name: Run real auth and workspace browser flows
+        run: NODE_PATH="$RUNNER_TEMP/sb-playwright/node_modules" node tests/browser/workspace-integration.cjs "$RUNNER_TEMP/sb-supabase-status.json"
