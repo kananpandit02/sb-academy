@@ -12,6 +12,13 @@ insert into public.profiles values
  ('00000000-0000-0000-0000-000000000003','student','active'),
  ('00000000-0000-0000-0000-000000000004','educator','active'),
  ('00000000-0000-0000-0000-000000000005','student','active');
+-- Synthetic admitted sessions; no real credentials.
+insert into auth.sessions(id,user_id,not_after)
+select ('90000000-0000-0000-0000-'||right(id::text,12))::uuid,id,null from public.profiles;
+insert into private.registered_devices(id,user_id,credential_digest,display_label)
+select ('91000000-0000-0000-0000-'||right(id::text,12))::uuid,id,repeat('a',64),'CI fixture' from public.profiles;
+insert into private.device_sessions(session_id,user_id,device_id)
+select ('90000000-0000-0000-0000-'||right(id::text,12))::uuid,id,('91000000-0000-0000-0000-'||right(id::text,12))::uuid from public.profiles;
 insert into private.fixture_membership values
  ('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','educator'),
  ('00000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','student'),

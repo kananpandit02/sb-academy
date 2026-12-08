@@ -5,6 +5,7 @@ alter table private.advanced_exam_grade_audit add check(action in ('draft','comm
 create function public.correct_advanced_grade(p_attempt uuid,p_question uuid,p_revision integer,p_marks numeric,p_feedback text,p_reason text,p_confirmed boolean) returns text language plpgsql security definer set search_path='' as $$
 declare e private.advanced_exams%rowtype; t private.advanced_exam_attempts%rowtype; a private.advanced_exam_answers%rowtype; maximum numeric; total numeric;
 begin
+ if private.has_admitted_session() is distinct from true then raise exception 'Session unavailable' using errcode='42501';end if;
  -- Match result publication lock order: exam first, attempt second.
  select x.* into e from private.advanced_exams x join private.advanced_exam_attempts y on y.exam_id=x.id where y.id=p_attempt for update of x;
  if not found or private.assessment_teacher(e.batch_id) is distinct from true then raise exception 'Not authorized' using errcode='42501';end if;

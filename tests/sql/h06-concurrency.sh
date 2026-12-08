@@ -16,6 +16,7 @@ begin;
 set local statement_timeout='15s';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','$actor',true);
+select set_config('request.jwt.claims','{"session_id":"90000000-0000-0000-0000-000000000001","aal":"aal2"}',true);
 select public.correct_advanced_grade('$attempt','$question',1,8,'corrected','Reviewed answer',true);
 \! touch "$tmp/locked"
 select pg_sleep(3);
@@ -32,6 +33,7 @@ begin;
 set local statement_timeout='15s';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','$actor',true);
+select set_config('request.jwt.claims','{"session_id":"90000000-0000-0000-0000-000000000001","aal":"aal2"}',true);
 select public.release_advanced_exam_results('$exam',true);
 commit;
 SQL

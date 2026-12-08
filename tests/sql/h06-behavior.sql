@@ -12,6 +12,13 @@ insert into public.profiles values
  ('00000000-0000-0000-0000-000000000003','student','active'),
  ('00000000-0000-0000-0000-000000000004','educator','active'),
  ('00000000-0000-0000-0000-000000000005','student','active');
+-- Synthetic admitted sessions; no real credentials.
+insert into auth.sessions(id,user_id,not_after)
+select ('90000000-0000-0000-0000-'||right(id::text,12))::uuid,id,null from public.profiles;
+insert into private.registered_devices(id,user_id,credential_digest,display_label)
+select ('91000000-0000-0000-0000-'||right(id::text,12))::uuid,id,repeat('a',64),'CI fixture' from public.profiles;
+insert into private.device_sessions(session_id,user_id,device_id)
+select ('90000000-0000-0000-0000-'||right(id::text,12))::uuid,id,('91000000-0000-0000-0000-'||right(id::text,12))::uuid from public.profiles;
 insert into private.fixture_membership values
  ('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','educator'),
  ('00000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','student'),
@@ -38,18 +45,22 @@ do $$
 declare e uuid:='20000000-0000-0000-0000-000000000001'; a uuid:='50000000-0000-0000-0000-000000000001'; b uuid:='50000000-0000-0000-0000-000000000002'; q uuid:='40000000-0000-0000-0000-000000000001'; s uuid:='30000000-0000-0000-0000-000000000001'; scope text; r jsonb;
 begin
  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+ perform set_config('request.jwt.claims','{"session_id":"90000000-0000-0000-0000-000000000002","aal":"aal2"}',true);
  if public.my_advanced_scorecard(a) is not null or exists(select 1 from public.my_advanced_results(null)) then raise exception 'Premature disclosure'; end if;
  begin perform public.release_advanced_exam_results(e,true); raise exception 'Student release allowed'; exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',true);
+ perform set_config('request.jwt.claims','{"session_id":"90000000-0000-0000-0000-000000000004","aal":"aal2"}',true);
  begin perform public.advanced_exam_statistics(e); raise exception 'Cross-batch statistics allowed'; exception when insufficient_privilege then null; end;
  begin perform public.correct_advanced_grade(a,q,1,8,'ok','Reviewed answer',true); raise exception 'Cross-batch correction allowed'; exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+ perform set_config('request.jwt.claims','{"session_id":"90000000-0000-0000-0000-000000000001","aal":"aal2"}',true);
  if public.correct_advanced_grade(a,q,1,8,'corrected','Reviewed answer',true) is distinct from 'corrected' then raise exception 'Correction failed';end if;
  if public.correct_advanced_grade(a,q,1,9,'ok','Reviewed answer',true) is distinct from 'conflict' then raise exception 'Stale revision accepted';end if;
  if public.release_advanced_exam_results(e,true) is distinct from 'released' then raise exception 'Release failed';end if;
  if public.release_advanced_exam_results(e,true) is distinct from 'released' then raise exception 'Repeat release failed';end if;
  if public.correct_advanced_grade(a,q,2,9,'ok','Reviewed answer',true) is distinct from 'locked' then raise exception 'Post-release correction accepted';end if;
  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+ perform set_config('request.jwt.claims','{"session_id":"90000000-0000-0000-0000-000000000002","aal":"aal2"}',true);
  if (public.my_advanced_scorecard(a)->>'score')::numeric is distinct from 8::numeric or public.my_advanced_scorecard(b) is not null then raise exception 'Scorecard isolation or correction failed';end if;
  if (select count(*) from public.my_advanced_results(null))<>1 then raise exception 'Result ownership failed';end if;
  foreach scope in array array['exam','series','batch','academy','week','month'] loop
@@ -60,6 +71,14 @@ begin
  if public.my_advanced_subject_rank(e) is distinct from '{"rank":1,"participants":2,"exams":1}'::jsonb then raise exception 'Subject rank failed';end if;
  r:=public.my_advanced_series_performance(s);
  if (r->>'earned')::numeric is distinct from 8::numeric then raise exception 'Series ownership failed';end if;
-end $$;
+ -- Valid actor but missing session must not expose any data.
+ perform set_config('request.jwt.claims','{}',true);
+ if public.my_advanced_scorecard(a) is not null or exists(select 1 from public.my_advanced_results(null)) or public.my_advanced_scope_rank(e,'exam') is not null or public.my_advanced_subject_rank(e) is not null or public.my_advanced_series_performance(s) is not null then raise exception 'Unadmitted session accessed results';end if;
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+ perform set_config('request.jwt.claims','{"session_id":"90000000-0000-0000-0000-000000000001","aal":"aal1"}',true);
+ begin perform public.advanced_exam_statistics(e); raise exception 'MFA bypass'; exception when insufficient_privilege then null; end;
+ begin perform public.release_advanced_exam_results(e,true); raise exception 'MFA release bypass'; exception when insufficient_privilege then null; end;
+ begin perform public.correct_advanced_grade(a,q,2,9,'ok','Reviewed answer',true); raise exception 'MFA correction bypass'; exception when insufficient_privilege then null; end;
+end $;
 reset role;
 rollback;

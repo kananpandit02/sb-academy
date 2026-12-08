@@ -25,7 +25,7 @@ create trigger advanced_rank_snapshot after update of results_released_at on pri
 create function public.my_advanced_scope_rank(p_exam uuid,p_scope text) returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare e private.advanced_exams%rowtype; result jsonb;
 begin
- if p_scope not in ('exam','series','batch','academy','week','month','improvement') or not private.can_access_advanced_free_exam(p_exam) then return null;end if;
+ if private.has_admitted_session() is distinct from true or p_scope is null or p_scope not in ('exam','series','batch','academy','week','month','improvement') or not private.can_access_advanced_free_exam(p_exam) then return null;end if;
  select * into e from private.advanced_exams where id=p_exam and results_released_at is not null;
  if not found or not exists(select 1 from private.advanced_rank_snapshots s where s.exam_id=e.id and s.student_id=auth.uid()) then return null;end if;
  with eligible as (

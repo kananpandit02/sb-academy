@@ -3,7 +3,7 @@ begin;
 create function public.my_advanced_series_performance(p_series uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare result jsonb;
 begin
- if auth.uid() is null then return null;end if;
+ if private.has_admitted_session() is distinct from true or auth.uid() is null then return null;end if;
  with eligible as (
  select e.id,e.results_released_at,(select sum(q.marks) from private.advanced_exam_questions q where q.exam_id=e.id) as maximum
  from private.advanced_exams e where e.series_id=p_series and e.lifecycle='published' and private.can_access_advanced_free_exam(e.id)
@@ -30,7 +30,7 @@ create trigger advanced_subject_guard before insert or update or delete on priva
 create function public.my_advanced_subject_rank(p_exam uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare subject_code text; result jsonb;
 begin
- if not private.can_access_advanced_free_exam(p_exam) or not exists(select 1 from private.advanced_rank_snapshots s where s.exam_id=p_exam and s.student_id=auth.uid()) then return null;end if;
+ if private.has_admitted_session() is distinct from true or not private.can_access_advanced_free_exam(p_exam) or not exists(select 1 from private.advanced_rank_snapshots s where s.exam_id=p_exam and s.student_id=auth.uid()) then return null;end if;
  select subject into subject_code from private.advanced_exam_subjects where exam_id=p_exam;
  if not found then return null;end if;
  with metrics as (select s.student_id,round(sum(s.score)*100/sum(s.maximum),4) metric,count(*) exams from private.advanced_rank_snapshots s join private.advanced_exam_subjects m on m.exam_id=s.exam_id where m.subject=subject_code group by s.student_id),
