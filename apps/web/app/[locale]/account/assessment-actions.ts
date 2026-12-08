@@ -21,7 +21,20 @@ export async function assessmentAction(locale:string,kind:string,f:FormData):Pro
  if(s('questions').length>1000000)return false;
  const bank=validateQuestionBank(JSON.parse(s('questions')));if(!bank.ok)return false;
  r=await a.client.rpc('create_assessment',{p_batch:s('batch'),p_series:s('series')||null,p_title:s('title'),p_duration:Number(s('duration')),p_open:new Date(s('open')+'+05:30').toISOString(),p_close:new Date(s('close')+'+05:30').toISOString(),p_questions:bank.questions});
- }else if(kind==='publish')r=await a.client.rpc('publish_assessment',{p_id:s('id')});
+ }else if(kind==='publish'){
+ if(managedSeries){
+ const accessPilot=process.env.TEST_SCHEDULING_PILOT==='true'&&process.env.TEST_ACCESS_PILOT==='true';
+ const test=await a.client.from('assessments').select(accessPilot?'id,batch_id,series_id,published,access_model':'id,batch_id,series_id,published').eq('id',s('id')).single();
+ if(test.error||!test.data)return false;
+ const row=test.data as unknown as {id:string;batch_id:string;series_id:string|null;published:boolean;access_model?:string};
+ if(row.published!==false||(accessPilot&&row.access_model!=='free'))return false;
+ if(row.series_id){
+ const series=await a.client.from('test_series').select('lifecycle,access_model').eq('id',row.series_id).eq('batch_id',row.batch_id).single();
+ if(series.error||!series.data||!['draft','published'].includes(series.data.lifecycle)||series.data.access_model!=='free')return false;
+ }
+ }
+ r=await a.client.rpc('publish_assessment',{p_id:s('id')});
+ }
  else if(kind==='start')r=await a.client.rpc('start_assessment',{p_id:s('id')});
  else if(kind==='expire')r=await a.client.rpc('submit_assessment',{p_attempt:s('id'),p_answers:null});
  else if(kind==='submit'||kind==='autosave'){const answers:Record<string,string>={};for(const [k,v] of f.entries())if(k.startsWith('q:')&&typeof v==='string')answers[k.slice(2)]=v;r=await a.client.rpc(kind==='autosave'?'save_assessment_answers':'submit_assessment',{p_attempt:s('id'),p_answers:answers});}
