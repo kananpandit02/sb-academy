@@ -189,6 +189,18 @@ async function verifyWorkspaces(page) {
       await seriesPanel.getByRole('button',{name:'Create draft series',exact:true}).click();
       await seriesPanel.getByRole('heading',{name:'CI Free Algebra series',exact:true}).waitFor();
       console.log('Free test series draft created through real educator workflow');
+      const studio=page.getByRole('heading',{name:'Advanced examination studio',exact:true}).locator('..');
+      await studio.getByRole('button',{name:'Load examinations and question collections',exact:true}).click();
+      await studio.getByLabel('Teaching batch',{exact:true}).selectOption({label:'CI Mathematics batch'});
+      await studio.getByLabel('Reviewed question collection',{exact:true}).selectOption({label:'CI Algebra question collection · 1 Questions · 1 Marks · v1'});
+      await studio.getByLabel('Examination title',{exact:true}).fill('CI Advanced Algebra exam');
+      const ist = offset => new Date(Date.now()+19800000+offset*60000).toISOString().slice(0,16);
+      await studio.getByLabel('Opens (IST)',{exact:true}).fill(ist(30));
+      await studio.getByLabel('Closes (IST)',{exact:true}).fill(ist(150));
+      await studio.getByLabel('Confirm creation of an immutable question snapshot').check();
+      await studio.getByRole('button',{name:'Create examination draft',exact:true}).click();
+      await studio.getByText('Draft created. Reload to see updated records.',{exact:true}).waitFor();
+      console.log('Advanced examination draft and immutable question snapshot created');
     }
     const cookies = await page.context().cookies(app);
     sessions.push({title, cookie:cookies.map(({name,value}) => name + '=' + value).join('; ')});
@@ -272,6 +284,8 @@ async function main() {
     TEST_SERIES_MANAGEMENT_ENABLED:'true',
     TEST_SCHEDULING_ENABLED:'true',
     TEST_ACCESS_ENABLED:'true',
+    ADVANCED_EXAM_ENABLED:'true',
+    ADVANCED_STUDENT_EXAM_ENABLED:'true',
     AUTH_DEVICE_HMAC_SECRET:randomBytes(32).toString('hex'),
     SUPABASE_SERVICE_ROLE_KEY:config.SECRET_KEY ?? config.SERVICE_ROLE_KEY,
   });

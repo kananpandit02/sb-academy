@@ -1,8 +1,9 @@
 'use server';
+import {advancedExamEnabled} from '../../../lib/learning/advanced-exam-release-gate';
 import {privilegedAccount} from '../../../lib/auth/privileged-access';
 import {isLocale} from '@sb/i18n';
 import {revalidatePath} from 'next/cache';
-const enabled=()=>process.env.NODE_ENV!=='production'&&process.env.ADVANCED_QUESTION_PILOT==='true'&&process.env.TEST_SERIES_MANAGEMENT_PILOT==='true'&&process.env.ADVANCED_EXAM_PILOT==='true';
+const enabled=advancedExamEnabled;
 const uuid=(x:unknown):x is string=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 const integer=(x:unknown,min:number,max:number):x is number=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=min&&x<=max;
 function ist(v:unknown){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v))return null;const n=Date.parse(v+':00+05:30');return Number.isFinite(n)&&new Date(n+19800000).toISOString().slice(0,16)===v?new Date(n).toISOString():null;}

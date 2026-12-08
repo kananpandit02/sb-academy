@@ -1,9 +1,10 @@
 'use server';
+import {advancedStudentExamEnabled} from '../../../lib/learning/advanced-exam-release-gate';
 import {currentAccount} from '../../../lib/auth/server';
 import {validateCurrentDevice,recoverCurrentStudentExam} from '../../../lib/auth/device-session';
 import {isLocale} from '@sb/i18n';
 import {revalidatePath} from 'next/cache';
-const enabled=()=>process.env.NODE_ENV!=='production'&&process.env.ADVANCED_QUESTION_PILOT==='true'&&process.env.TEST_SERIES_MANAGEMENT_PILOT==='true'&&process.env.ADVANCED_EXAM_PILOT==='true'&&process.env.ADVANCED_STUDENT_EXAM_PILOT==='true';
+const enabled=advancedStudentExamEnabled;
 const uuid=(x:unknown):x is string=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
 const integer=(x:unknown,min:number,max:number):x is number=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=min&&x<=max;
 const date=(x:unknown):x is string=>typeof x==='string'&&Number.isFinite(Date.parse(x));
@@ -14,7 +15,7 @@ type Catalog={id:string;title:string;opens_at:string;closes_at:string;duration_m
 type Attempt={id:string;exam_id:string;title:string;deadline:string;server_now:string;submitted_at:string|null;revision:number;questions:Question[];answers:Record<string,Answer>};
 type Mutation={status:'saved';revision:number;server_now:string;deadline:string}|{status:'conflict';revision:number}|{status:'expired';server_now:string}|{status:'submitted'|'invalid'|'unavailable'};
 // Fail closed: advanced CBT requires the device pilot and a validated browser credential.
-async function student(){if(!enabled()||process.env.AUTH_DEVICE_MANAGEMENT_PILOT!=='true')return null;const a=await currentAccount();if(!a||a.profile.role!=='student'||a.profile.status!=='active'||!await validateCurrentDevice())return null;return a;}
+async function student(){if(!enabled())return null;const a=await currentAccount();if(!a||a.profile.role!=='student'||a.profile.status!=='active'||!await validateCurrentDevice())return null;return a;}
 const strings=(x:unknown,max:number):x is string[]=>Array.isArray(x)&&x.length>=2&&x.length<=max&&x.every(v=>typeof v==='string'&&v.trim().length>0&&v.length<=1000);
 function question(x:unknown):x is Question{
  if(!record(x)||!uuid(x.id)||!integer(x.position,1,100)||typeof x.prompt!=='string'||x.prompt.trim().length<1||x.prompt.length>5000||typeof x.marks!=='number'||!Number.isFinite(x.marks)||x.marks<0.01||x.marks>100||typeof x.negativeMarks!=='number'||!Number.isFinite(x.negativeMarks)||x.negativeMarks<0||x.negativeMarks>x.marks||typeof x.partialCredit!=='boolean'||typeof x.math!=='boolean')return false;
