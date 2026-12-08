@@ -1,10 +1,10 @@
 import 'server-only';
-import {currentAccount} from './server';
+import {currentAccount,primaryAccount} from './server';
 import {trustedAuthBackend} from './otp-server';
 import {ensureDeviceCredential,readDeviceCredential} from './device-credential';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function verifiedIdentity(){
- const account=await currentAccount();
+ const account=await primaryAccount();
  if(!account||account.profile.status!=='active')return null;
  const {data,error}=await account.client.auth.getClaims();
  const claims=data?.claims;

@@ -37,3 +37,9 @@ body:has(.account-workspace) .academy-footer{padding-block:12px}body:has(.accoun
 .teacher-workspace [id^='teacher-']{scroll-margin-top:100px}.teacher-course-list{display:grid;gap:12px}.teacher-course-list>article{border:1px solid var(--line);padding:16px;border-radius:14px;min-width:0;overflow-wrap:anywhere}.teacher-course-list>article h3{margin-block:6px}.teacher-workspace>div[id^='teacher-']{display:grid;gap:16px;min-width:0}
 
 .teacher-course-filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}.teacher-course-filter label{display:grid;gap:6px;min-width:0}.teacher-course-filter input,.teacher-course-filter select{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:transparent;color:inherit}
+
+.workspace-switcher{display:grid;gap:12px;padding:clamp(16px,3vw,24px);margin-bottom:20px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--text)}
+.workspace-switcher h2,.workspace-switcher p{margin:0}
+.workspace-switcher form{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.workspace-switcher select{flex:1 1 180px;min-width:0;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+.workspace-switcher button{min-height:44px}

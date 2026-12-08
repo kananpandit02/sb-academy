@@ -1,9 +1,9 @@
 'use server';
-import {currentAccount} from '../../../lib/auth/server';
+import {primaryAccount} from '../../../lib/auth/server';
 import {admitCurrentDevice} from '../../../lib/auth/device-session';
 const roles=['educator','admin','developer','super_admin'];
 async function staff(){
- const a=await currentAccount();
+ const a=await primaryAccount();
  return a&&a.profile.status==='active'&&roles.includes(a.profile.role)?a:null;
 }
 export async function enrollStaffAuthenticator(){
