@@ -58,3 +58,25 @@ export async function manageAdvancedCollection(locale:string,id:unknown,revision
  if(data==='updated')revalidatePath('/'+locale+'/account');return data;
  }catch{return 'unavailable';}
 }
+
+type HistoryEntry=Omit<CollectionSummary,'question_count'|'total_marks'>&{predecessor_id:string|null;successor_id:string|null};
+export async function loadAdvancedCollectionHistory(id:unknown):Promise<HistoryEntry[]|null>{
+ if(!enabled()||!uuid(id))return null;
+ try{const a=await privilegedAccount(['educator']);if(!a)return null;
+ const {data,error}=await a.client.rpc('advanced_question_history',{p_id:id});
+ if(error||!Array.isArray(data)||data.length<1||data.length>100||!data.every(x=>{if(!header(x))return false;const h=x as typeof x&Record<string,unknown>;return (h.predecessor_id===null||uuid(h.predecessor_id))&&(h.successor_id===null||uuid(h.successor_id));})||!data.some(x=>x.id===id)||new Set(data.map(x=>x.id)).size!==data.length)return null;
+ return data.map(x=>({id:x.id,title:x.title,revision:x.revision,archived_at:x.archived_at,predecessor_id:x.predecessor_id,successor_id:x.successor_id}));
+ }catch{return null;}
+}
+export async function reviseAdvancedCollection(locale:string,id:unknown,revision:unknown,title:unknown,questions:unknown,confirmed:unknown):Promise<{status:'updated';id:string}|{status:'invalid'|'conflict'|'unavailable'}>{
+ if(!enabled()||!isLocale(locale)||!uuid(id)||typeof revision!=='number'||!Number.isSafeInteger(revision)||revision<1||revision>=2147483647||confirmed!==true||typeof title!=='string'||title.trim().length<1||title.trim().length>200||!Array.isArray(questions)||questions.length<1||questions.length>100)return {status:'invalid'};
+ try{
+ if(new TextEncoder().encode(JSON.stringify(questions)).length>900000||questions.some(q=>validateAdvancedQuestion(q).length>0||Math.abs(q.marks*100-Math.round(q.marks*100))>1e-8||Math.abs(q.negativeMarks*100-Math.round(q.negativeMarks*100))>1e-8))return {status:'invalid'};
+ const a=await privilegedAccount(['educator']);if(!a)return {status:'unavailable'};
+ const clean=questions.map(q=>({version:1,kind:q.kind,prompt:q.prompt.trim(),marks:q.marks,negativeMarks:q.negativeMarks,...(q.options!==undefined?{options:[...q.options]}:{}),...(q.kind!=='written'?{answerKey:q.kind==='numeric'?{value:q.answerKey.value,tolerance:q.answerKey.tolerance}:q.kind==='matching'?{right:[...q.answerKey.right],pairs:[...q.answerKey.pairs]}:q.answerKey}:{}),...(['multiple','matching'].includes(q.kind)?{partialCredit:q.partialCredit===true}:{}),math:q.math===true}));
+ const {data,error}=await a.client.rpc('revise_advanced_question_set',{p_id:id,p_revision:revision,p_title:title.trim(),p_questions:clean});
+ if(error)return {status:error.code==='40001'?'conflict':error.code==='22023'?'invalid':'unavailable'};
+ if(!uuid(data)||data===id)return {status:'unavailable'};
+ revalidatePath('/'+locale+'/account');return {status:'updated',id:data};
+ }catch{return {status:'unavailable'};}
+}
