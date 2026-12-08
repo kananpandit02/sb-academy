@@ -1,7 +1,6 @@
 import 'server-only';
 import type {currentAccount} from '../../../lib/auth/server';
 import AssessmentForm from './assessment-form';
-import {loadReleasedResults} from './student-performance';
 import ExamAttempt from './exam-attempt';
 import AssessmentBuilder from './assessment-builder';
 import TestAccessControls from './test-access-controls';
@@ -18,7 +17,7 @@ export default async function AssessmentList({locale,account,batches=[]}:{locale
  const scheduling=managedSeries&&process.env.TEST_SCHEDULING_PILOT==='true';
  const accessPilot=scheduling&&process.env.TEST_ACCESS_PILOT==='true';
  const [assessments,series,attempts,bank,scores,marks,performance]=await Promise.all([c.from('assessments').select('*').order('opens_at',{ascending:false}).limit(50),c.from('test_series').select('*').limit(100),c.from('assessment_attempts').select('id,assessment_id,student_id,deadline,submitted_at').limit(500),
- teacher?c.rpc('list_question_bank'):null,c.rpc('visible_assessment_scores'),c.rpc('visible_answer_marks'),teacher?null:loadReleasedResults(c)]);
+ teacher?c.rpc('list_question_bank'):null,c.rpc('visible_assessment_scores'),c.rpc('visible_answer_marks'),teacher?null:c.rpc('student_performance')]);
  const managedRows=(series.data??[]).filter(s=>typeof s.description==='string'&&['draft','published','archived'].includes(s.lifecycle)&&['free','freemium','premium'].includes(s.access_model)&&Number.isSafeInteger(s.revision)) as SeriesRow[];
  const seriesReady=!series.error&&managedRows.length===(series.data??[]).length;
  const scheduleRows=(assessments.data??[]).filter(a=>Number.isSafeInteger(a.scheduling_revision)&&a.scheduling_revision>0&&(a.series_position===null||Number.isSafeInteger(a.series_position))).map(a=>({id:a.id,title:a.title,series_id:a.series_id,published:a.published,opens_at:a.opens_at,closes_at:a.closes_at,duration_minutes:a.duration_minutes,scheduling_revision:a.scheduling_revision,series_position:a.series_position})) as ScheduledTest[];

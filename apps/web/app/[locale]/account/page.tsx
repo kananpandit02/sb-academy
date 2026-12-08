@@ -20,7 +20,7 @@ export default async function Account({params,searchParams}:{params:Promise<{loc
  const primary=await primaryAccount();if(!primary)redirect('/'+locale+'/login');
  const t=labels[locale];
  const {deviceStatus,workspaceError}=await searchParams;
- const [account,workspaces]=await Promise.all([currentAccount(),discoverWorkspaces()]);
+ const account=await currentAccount();
  if(!account){
   const role=primary.profile.role;
   if(!isWorkspaceRole(role))redirect('/'+locale+'/login');
@@ -30,6 +30,7 @@ export default async function Account({params,searchParams}:{params:Promise<{loc
  const student=p.status==='active'&&p.role==='student';
  const staff=p.status==='active'&&['educator','admin','developer','super_admin'].includes(p.role);
  const assured=account.claims.aal==='aal2';
+ const workspaces=await discoverWorkspaces();
  const factors=account.user.factors??[];
  const readyForWorkspace=student||(staff&&assured);
  const pilot=process.env.NODE_ENV!=='production'&&process.env.AUTH_DEVICE_MANAGEMENT_PILOT==='true';
