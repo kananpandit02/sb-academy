@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {reconcileCbtAnswers} from '../apps/web/lib/learning/cbt-reconciliation.ts';
+test('unchanged server baseline allows retry',()=>assert.equal(reconcileCbtAnswers({a:0},1,{a:1},{a:0},1),'baseline'));
+test('lost acknowledgement matches exact pending patch',()=>assert.equal(reconcileCbtAnswers({a:0,b:false},1,{a:1},{a:1,b:false},2),'acknowledged'));
+test('unrelated changes conflict',()=>assert.equal(reconcileCbtAnswers({a:0,b:false},1,{a:1},{a:1,b:true},2),'conflict'));
+test('partial acknowledgement conflicts',()=>assert.equal(reconcileCbtAnswers({a:0,b:0},1,{a:1,b:1},{a:1,b:0},2),'conflict'));
+test('unexpected revision conflicts even for identical answers',()=>assert.equal(reconcileCbtAnswers({a:0},1,{a:1},{a:1},3),'conflict'));
+test('cleared answer omitted by server is acknowledged',()=>assert.equal(reconcileCbtAnswers({a:0},1,{a:null},{},2),'acknowledged'));
+test('false and zero are not blank',()=>assert.equal(reconcileCbtAnswers({a:false},1,null,{a:0},1),'conflict'));
