@@ -1,6 +1,6 @@
 'use server';
 import {currentAccount} from '../../../lib/auth/server';
-import {validateCurrentDevice} from '../../../lib/auth/device-session';
+import {validateCurrentDevice,recoverCurrentStudentExam} from '../../../lib/auth/device-session';
 import {isLocale} from '@sb/i18n';
 import {revalidatePath} from 'next/cache';
 const enabled=()=>process.env.NODE_ENV!=='production'&&process.env.ADVANCED_QUESTION_PILOT==='true'&&process.env.TEST_SERIES_MANAGEMENT_PILOT==='true'&&process.env.ADVANCED_EXAM_PILOT==='true'&&process.env.ADVANCED_STUDENT_EXAM_PILOT==='true';
@@ -55,4 +55,9 @@ export async function saveStudentAdvancedAnswers(id:unknown,revision:unknown,ans
 export async function submitStudentAdvancedExam(locale:string,id:unknown,revision:unknown,answers:unknown,confirmed:unknown):Promise<Mutation>{
  if(!isLocale(locale)||!uuid(id)||!integer(revision,1,2147483647)||confirmed!==true)return {status:'invalid'};const clean=answers===null?null:patch(answers);if(answers!==null&&!clean)return {status:'invalid'};
  try{const a=await student();if(!a)return {status:'unavailable'};const {data,error}=await a.client.rpc('submit_advanced_exam',{p_attempt:id,p_revision:revision,p_answers:clean});if(error)return {status:'unavailable'};const r=mutation(data);if(r.status==='submitted')revalidatePath('/'+locale+'/account');return r;}catch{return {status:'unavailable'};}
+}
+
+export async function recoverStudentAdvancedExam(id:unknown,confirmed:unknown):Promise<'recovered'|'active'|'expired'|'submitted'|'limit'|'invalid'|'unavailable'>{
+ if(!enabled()||process.env.ADVANCED_EXAM_RECOVERY_PILOT!=='true'||!uuid(id)||confirmed!==true)return 'invalid';
+ try{const a=await student();if(!a)return 'unavailable';return await recoverCurrentStudentExam(id);}catch{return 'unavailable';}
 }
