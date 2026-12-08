@@ -163,6 +163,19 @@ async function verifyWorkspaces(page) {
       await course.getByRole('button',{name:'Create draft course'}).click();
       await page.getByRole('heading',{name:'Workspace CI Mathematics',exact:true}).waitFor();
       console.log('Educator created a draft through the real course form');
+      await page.getByText('Advanced question builder',{exact:true}).click();
+      await page.getByLabel('Collection title',{exact:true}).fill('CI Algebra question collection');
+      await page.getByLabel('Question text',{exact:true}).fill('What is 2 + 2?');
+      await page.getByLabel('Option 1',{exact:true}).fill('4');
+      await page.getByLabel('Option 2',{exact:true}).fill('5');
+      await page.getByLabel('I have reviewed the questions, answer keys and marking rules.').check();
+      await page.getByRole('button',{name:'Save advanced collection',exact:true}).click();
+      await page.getByText('Advanced question collection saved.',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Load collections',exact:true}).click();
+      await page.getByRole('heading',{name:'CI Algebra question collection',exact:true}).waitFor();
+      await page.getByRole('button',{name:'Review questions and keys',exact:true}).click();
+      await page.getByText('What is 2 + 2?',{exact:true}).waitFor();
+      console.log('Advanced question creation, catalog and owned question review passed');
     }
     const cookies = await page.context().cookies(app);
     sessions.push({title, cookie:cookies.map(({name,value}) => name + '=' + value).join('; ')});
@@ -242,6 +255,7 @@ async function main() {
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:config.PUBLISHABLE_KEY ?? config.ANON_KEY,
     NEXT_TELEMETRY_DISABLED:'1',
     AUTH_DEVICE_MANAGEMENT_ENABLED:'true',
+    ADVANCED_QUESTION_ENABLED:'true',
     AUTH_DEVICE_HMAC_SECRET:randomBytes(32).toString('hex'),
     SUPABASE_SERVICE_ROLE_KEY:config.SECRET_KEY ?? config.SERVICE_ROLE_KEY,
   });
