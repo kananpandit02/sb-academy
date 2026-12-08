@@ -3,7 +3,7 @@ on:
   pull_request:
   workflow_dispatch:
   push:
-    branches: [main, feat/database-foundation, feat/v1.1-complete-release]
+    branches: [main, feat/database-foundation, feat/v1.1-complete-release, fix/v1.1-production-experience]
 permissions:
   contents: read
 jobs:
