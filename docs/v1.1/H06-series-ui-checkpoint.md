@@ -1,0 +1,3 @@
+# Series results and verification checkpoint
+Student scorecards now bind the returned exam ID to the requested exam and carry the server-derived series ID into the series performance panel. Only released marks contribute to the weighted result; submitted progress includes unreleased attempts. SQL remains an unapplied candidate and no execution grants are added. Existing web CI now includes the release branch, without deployment steps. Check Actions for actual results; source changes do not demonstrate a passing build.
+Remaining: approved eligibility/opt-in workflow, anonymous boards, subject administration, scanner deployment and safe cleanup/storage telemetry, multilingual completion, isolated database testing. No production activation.

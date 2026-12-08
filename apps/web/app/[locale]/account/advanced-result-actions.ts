@@ -16,10 +16,10 @@ export async function loadAdvancedResults(after:unknown=null){
 export async function loadAdvancedScorecard(id:unknown,exam:unknown){
  if(!uuid(id)||!uuid(exam))return null;
  try{const a=await student();if(!a)return null;const {data:d,error}=await a.client.rpc('my_advanced_scorecard',{p_attempt:id});
- if(error||!d||d.id!==id||!num(d.score)||!Array.isArray(d.questions)||d.questions.length>100||!d.questions.every((q:any)=>count(q.position)&&q.position>0&&q.position<=100&&num(q.maximum)&&q.maximum>0&&num(q.awarded)&&q.awarded<=q.maximum&&(q.feedback===null||typeof q.feedback==='string'&&q.feedback.length<=4000)))return null;
+ if(error||!d||d.id!==id||d.exam_id!==exam||(d.series_id!==null&&!uuid(d.series_id))||!num(d.score)||!Array.isArray(d.questions)||d.questions.length>100||!d.questions.every((q:any)=>count(q.position)&&q.position>0&&q.position<=100&&num(q.maximum)&&q.maximum>0&&num(q.awarded)&&q.awarded<=q.maximum&&(q.feedback===null||typeof q.feedback==='string'&&q.feedback.length<=4000)))return null;
  let rank:{rank:number;participants:number}|null=null;
  if(process.env.ADVANCED_RANKINGS_PILOT==='true'){const r=await a.client.rpc('my_advanced_exam_rank',{p_exam:exam});if(!r.error&&count(r.data?.rank)&&count(r.data?.participants)&&r.data.rank>0&&r.data.rank<=r.data.participants)rank={rank:r.data.rank,participants:r.data.participants};}
- return {score:Number(d.score),questions:d.questions.map((q:any)=>({position:Number(q.position),maximum:Number(q.maximum),awarded:Number(q.awarded),feedback:q.feedback as string|null})),rank};
+ return {seriesId:d.series_id as string|null,score:Number(d.score),questions:d.questions.map((q:any)=>({position:Number(q.position),maximum:Number(q.maximum),awarded:Number(q.awarded),feedback:q.feedback as string|null})),rank};
  }catch{return null;}
 }
 export async function loadAdvancedExamStatistics(id:unknown){if(!uuid(id))return null;try{const a=await teacher();if(!a)return null;const {data:d,error}=await a.client.rpc('advanced_exam_statistics',{p_exam:id});if(error||!d||!count(d.attempts)||!count(d.submitted)||!count(d.graded)||d.graded>d.submitted||d.submitted>d.attempts||(d.average!==null&&!num(d.average))||!num(d.maximum)||typeof d.released!=='boolean')return null;return {attempts:Number(d.attempts),submitted:Number(d.submitted),graded:Number(d.graded),average:d.average as number|null,maximum:Number(d.maximum),released:Boolean(d.released)};}catch{return null;}}
@@ -28,4 +28,12 @@ export async function releaseAdvancedResults(id:unknown,confirmed:unknown){if(!u
 export async function loadAdvancedScopeRank(exam:unknown,scope:unknown){
  if(process.env.ADVANCED_RANKINGS_PILOT!=='true'||!uuid(exam)||typeof scope!=='string'||!['exam','series','batch','academy','week','month','improvement','subject'].includes(scope))return null;
  try{const a=await student();if(!a)return null;const {data:d,error}=await (scope==='subject'?a.client.rpc('my_advanced_subject_rank',{p_exam:exam}):a.client.rpc('my_advanced_scope_rank',{p_exam:exam,p_scope:scope}));return !error&&count(d?.rank)&&count(d?.participants)&&count(d?.exams)&&d.rank>0&&d.rank<=d.participants?{rank:Number(d.rank),participants:Number(d.participants),exams:Number(d.exams)}:null;}catch{return null;}
+}
+
+export async function loadAdvancedSeriesPerformance(series:unknown){
+ if(!uuid(series))return null;
+ try{const a=await student();if(!a)return null;const {data:d,error}=await a.client.rpc('my_advanced_series_performance',{p_series:series});
+ if(error||!d||!count(d.tests)||!count(d.submitted)||!count(d.released)||d.released>d.submitted||d.submitted>d.tests||!num(d.earned)||!num(d.maximum)||d.maximum<0||d.earned>d.maximum)return null;
+ return {tests:Number(d.tests),submitted:Number(d.submitted),released:Number(d.released),earned:Number(d.earned),maximum:Number(d.maximum)};
+ }catch{return null;}
 }

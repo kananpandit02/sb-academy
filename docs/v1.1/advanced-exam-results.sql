@@ -24,7 +24,7 @@ language sql stable security definer set search_path='' as $$
  where t.student_id=auth.uid() and private.can_access_advanced_free_exam(e.id) and e.results_released_at is not null and t.submitted_at is not null and t.score is not null and (p_after is null or t.id>p_after) order by t.id limit 51
 $$;
 create function public.my_advanced_scorecard(p_attempt uuid) returns jsonb language sql stable security definer set search_path='' as $$
- select jsonb_build_object('id',t.id,'title',e.title,'score',t.score,'questions',coalesce((select jsonb_agg(jsonb_build_object('position',q.position,'maximum',q.marks,'awarded',a.marks,'feedback',a.grading_feedback) order by q.position) from private.advanced_exam_answers a join private.advanced_exam_questions q on q.id=a.question_id and q.exam_id=e.id where a.attempt_id=t.id),'[]'::jsonb))
+ select jsonb_build_object('id',t.id,'exam_id',e.id,'series_id',e.series_id,'title',e.title,'score',t.score,'questions',coalesce((select jsonb_agg(jsonb_build_object('position',q.position,'maximum',q.marks,'awarded',a.marks,'feedback',a.grading_feedback) order by q.position) from private.advanced_exam_answers a join private.advanced_exam_questions q on q.id=a.question_id and q.exam_id=e.id where a.attempt_id=t.id),'[]'::jsonb))
  from private.advanced_exam_attempts t join private.advanced_exams e on e.id=t.exam_id
  where t.id=p_attempt and t.student_id=auth.uid() and private.can_access_advanced_free_exam(e.id) and e.results_released_at is not null and t.submitted_at is not null and t.score is not null
 $$;
