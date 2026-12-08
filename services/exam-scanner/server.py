@@ -1,0 +1,92 @@
+"""Private scanner adapter. Run behind institution-managed HTTPS.
+No student documents are persisted after a request. Fail closed on tool errors.
+"""
+import hashlib
+import hmac
+import json
+import os
+import subprocess
+import tempfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import BoundedSemaphore
+
+LIMIT = 2097152
+TOKEN = os.environ.get("EXAM_CONTENT_SCAN_TOKEN", "")
+SLOTS = BoundedSemaphore(2)
+FORMATS = {"image/jpeg": "jpg", "image/png": "png", "application/pdf": "pdf"}
+
+def command(args, timeout=3):
+    return subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL, timeout=timeout, check=False).returncode == 0
+
+def scan(data, mime):
+    # This process must run in a network-isolated, resource-limited container.
+    with tempfile.TemporaryDirectory(prefix="exam-") as directory:
+        path = Path(directory) / ("answer." + FORMATS[mime])
+        path.write_bytes(data)
+        if not command(["clamdscan", "--fdpass", "--no-summary", str(path)]):
+            return False
+        if mime == "application/pdf":
+            # Parse structural integrity and render every page under sandbox limits.
+            if not command(["qpdf", "--check", str(path)]):
+                return False
+            return command(["mutool", "draw", "-F", "png", "-r", "36", "-o", str(Path(directory) / "page-%d.png"), str(path)])
+        from PIL import Image
+        Image.MAX_IMAGE_PIXELS = 16_000_000
+        with Image.open(path) as image:
+            if image.format != {"image/jpeg":"JPEG","image/png":"PNG"}[mime]:
+                return False
+            if image.width > 5000 or image.height > 5000 or image.width * image.height > 16_000_000:
+                return False
+            image.verify()
+        with Image.open(path) as image:
+            image.load()
+        return True
+
+class Handler(BaseHTTPRequestHandler):
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(4)
+
+    def log_message(self, *args):
+        pass
+
+    def respond(self, status, payload):
+        body = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        if self.path != "/scan" or len(TOKEN) < 32 or not hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer " + TOKEN):
+            self.respond(403, {"clean": False})
+            return
+        if not SLOTS.acquire(blocking=False):
+            self.respond(503, {"clean": False})
+            return
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            mime = self.headers.get("Content-Type", "")
+            if not 12 <= size <= LIMIT or mime not in FORMATS or self.headers.get("Transfer-Encoding"):
+                self.respond(400, {"clean": False})
+                return
+            data = self.rfile.read(size)
+            digest = hashlib.sha256(data).hexdigest()
+            if len(data) != size or not hmac.compare_digest(digest, self.headers.get("X-Content-SHA256", "")):
+                self.respond(400, {"clean": False})
+                return
+            clean = scan(data, mime)
+            self.respond(200, {"clean": clean, "decoded": clean, "sha256": digest})
+        except Exception:
+            self.respond(503, {"clean": False})
+        finally:
+            SLOTS.release()
+
+if __name__ == "__main__":
+    if len(TOKEN) < 32:
+        raise SystemExit("Scanner token is required")
+    ThreadingHTTPServer(("127.0.0.1", 8080), Handler).serve_forever()
