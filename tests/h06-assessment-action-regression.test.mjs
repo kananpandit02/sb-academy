@@ -19,7 +19,7 @@ function actions(file, exports, options = {}) {
   }};
   const account = {profile:{role: options.role ?? 'student', status: options.status ?? 'active'}, client};
   const env = {NODE_ENV:'test', ADVANCED_EXAM_PILOT:'true', ADVANCED_RESULTS_PILOT:'true',
-    AUTH_DEVICE_MANAGEMENT_PILOT:'true', ADVANCED_RANKINGS_PILOT:'true',
+    AUTH_DEVICE_MANAGEMENT_PILOT:'true', ADVANCED_RANKINGS_PILOT:'true', ADVANCED_QUESTION_PILOT:'true', TEST_SERIES_MANAGEMENT_PILOT:'true', ADVANCED_STUDENT_EXAM_PILOT:'true', ADVANCED_GRADING_PILOT:'true',
     ASSIGNMENT_LIFECYCLE_PILOT:'true', ASSIGNMENT_GRADE_PILOT:'true', ...options.env};
   const source = readFileSync(new URL(file, root), 'utf8')
     .replace(/^import .*;\s*$/gm, '')
@@ -35,7 +35,7 @@ function actions(file, exports, options = {}) {
     privilegedAccount:async(roles)=>roles.includes(account.profile.role)&&account.profile.status==='active'?account:null,
     isLocale:v=>['en','bn','hi'].includes(v), revalidatePath:()=>{}
   });
-  const gateSource = "\n// Explicit opt-in for the production device registry. No environment setting is\n// changed by this code. Keep disabled until real hosted admission is verified.\nfunction deviceManagementEnabled():boolean {\n return process.env.NODE_ENV==='production'\n  ? process.env.AUTH_DEVICE_MANAGEMENT_ENABLED==='true'\n  : process.env.AUTH_DEVICE_MANAGEMENT_PILOT==='true';\n}\n\n\n\n// Keep every production capability off unless explicitly enabled.\nfunction testSeriesEnabled(){return deviceManagementEnabled()&&(process.env.NODE_ENV==='production'?process.env.TEST_SERIES_MANAGEMENT_ENABLED==='true':process.env.TEST_SERIES_MANAGEMENT_PILOT==='true');}\nfunction testSchedulingEnabled(){return testSeriesEnabled()&&(process.env.NODE_ENV==='production'?process.env.TEST_SCHEDULING_ENABLED==='true':process.env.TEST_SCHEDULING_PILOT==='true');}\nfunction testAccessEnabled(){return testSchedulingEnabled()&&(process.env.NODE_ENV==='production'?process.env.TEST_ACCESS_ENABLED==='true':process.env.TEST_ACCESS_PILOT==='true');}\n";
+  const gateSource = ['auth/device-release-gate.ts','learning/test-series-release-gate.ts','learning/advanced-question-release-gate.ts','learning/advanced-exam-release-gate.ts','learning/advanced-grading-release-gate.ts','learning/advanced-results-release-gate.ts'].map(path=>readFileSync(new URL('../apps/web/lib/'+path,import.meta.url),'utf8').replace(/^import .*;\s*$/gm,'').replace(/^export function /gm,'function ')).join('\n');
   vm.runInContext(stripTypeScriptTypes(gateSource,{mode:'strip'}),context);
   const api = vm.runInContext(js+'\n({'+exports.join(',')+'})', context);
   return {api,calls};

@@ -1,4 +1,5 @@
 import 'server-only';
+import {advancedResultsEnabled} from '../../../lib/learning/advanced-results-release-gate';
 import {advancedStudentExamEnabled} from '../../../lib/learning/advanced-exam-release-gate';
 import {AdvancedStudentResults} from './advanced-results';
 import AssessmentList from './assessment-list';
@@ -47,7 +48,7 @@ export default async function StudentDashboard({locale,account}:{locale:keyof ty
  <EntitlementSummary locale={locale} account={account}/>
  <AssignmentNotifications locale={locale} account={account}/>
  <StudentAgenda locale={locale} account={account}/>
- <StudentPerformance locale={locale} account={account}/>{advancedExamPilot&&process.env.ADVANCED_RESULTS_PILOT==='true'&&<AdvancedStudentResults/>}
+ <StudentPerformance locale={locale} account={account}/>{advancedExamPilot&&advancedResultsEnabled()&&<AdvancedStudentResults/>}
  <PurchaseHistory locale={locale} account={account}/>
  <StudentCertificates locale={locale} account={account}/>
  <StudentProfile locale={locale} account={account}/>
