@@ -32,3 +32,8 @@ export async function commitAdvancedGrades(attempt:unknown,revision:unknown,conf
  if(!uuid(attempt)||!rev(revision)||confirmed!==true)return 'invalid';
  try{const a=await teacher();if(!a)return 'unavailable';const {data,error}=await a.client.rpc('commit_advanced_grades',{p_attempt:attempt,p_revision:revision,p_confirmed:true});return !error&&['committed','conflict','locked','invalid','incomplete'].includes(data?.status)?String(data.status):'unavailable';}catch{return 'unavailable';}
 }
+
+export async function correctAdvancedGrade(attempt:unknown,question:unknown,revision:unknown,marks:unknown,feedback:unknown,reason:unknown,confirmed:unknown){
+ if(!uuid(attempt)||!uuid(question)||!rev(revision)||!validManualGrade(marks,100,feedback)||typeof reason!=='string'||reason.trim().length<10||reason.length>1000||confirmed!==true)return 'invalid';
+ try{const a=await teacher();if(!a)return 'unavailable';const {data,error}=await a.client.rpc('correct_advanced_grade',{p_attempt:attempt,p_question:question,p_revision:revision,p_marks:marks,p_feedback:feedback,p_reason:reason,p_confirmed:true});return !error&&['corrected','locked','conflict','invalid'].includes(data)?String(data):'unavailable';}catch{return 'unavailable';}
+}
