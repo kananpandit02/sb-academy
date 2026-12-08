@@ -1,0 +1,30 @@
+begin;
+insert into public.profiles values ('00000000-0000-0000-0000-000000000021','student','active'),('00000000-0000-0000-0000-000000000022','educator','active');
+insert into auth.sessions values ('10000000-0000-0000-0000-000000000021','00000000-0000-0000-0000-000000000021',now()+interval '1 hour'),('10000000-0000-0000-0000-000000000022','00000000-0000-0000-0000-000000000022',null);
+insert into private.registered_devices(id,user_id,credential_digest,display_label) values ('20000000-0000-0000-0000-000000000021','00000000-0000-0000-0000-000000000021',repeat('a',64),'Synthetic student device'),('20000000-0000-0000-0000-000000000022','00000000-0000-0000-0000-000000000022',repeat('b',64),'Synthetic educator device');
+insert into private.device_sessions(session_id,user_id,device_id) values ('10000000-0000-0000-0000-000000000021','00000000-0000-0000-0000-000000000021','20000000-0000-0000-0000-000000000021'),('10000000-0000-0000-0000-000000000022','00000000-0000-0000-0000-000000000022','20000000-0000-0000-0000-000000000022');
+do $$
+declare u uuid:='00000000-0000-0000-0000-000000000021'; s uuid:='10000000-0000-0000-0000-000000000021';
+begin
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('session_id',s,'aal','aal1')::text,true);
+ if not private.has_admitted_session() or not private.is_admitted_device_session(u,s,repeat('a',64)) then raise exception 'Valid student denied';end if;
+ if private.is_admitted_device_session(u,s,repeat('b',64)) then raise exception 'Wrong credential accepted';end if;
+ perform set_config('request.jwt.claims','{"session_id":"10000000-0000-0000-0000-000000000022","aal":"aal2"}',true);
+ if private.has_admitted_session() then raise exception 'Cross-account session accepted';end if;
+ perform set_config('request.jwt.claims',jsonb_build_object('session_id',s,'aal','aal1')::text,true);
+ update auth.sessions set not_after=now()-interval '1 second' where id=s;
+ if private.has_admitted_session() or private.is_admitted_device_session(u,s,repeat('a',64)) then raise exception 'Expired session accepted';end if;
+ update auth.sessions set not_after=null where id=s;
+ update private.device_sessions set revoked_at=now() where session_id=s;
+ if private.has_admitted_session() or private.is_admitted_device_session(u,s,repeat('a',64)) then raise exception 'Revoked session accepted';end if;
+ update private.device_sessions set revoked_at=null where session_id=s;
+ update private.registered_devices set revoked_at=now() where user_id=u;
+ if private.has_admitted_session() or private.is_admitted_device_session(u,s,repeat('a',64)) then raise exception 'Revoked device accepted';end if;
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000022',true);
+ perform set_config('request.jwt.claims','{"session_id":"10000000-0000-0000-0000-000000000022","aal":"aal1"}',true);
+ if private.has_admitted_session() then raise exception 'Staff without MFA accepted';end if;
+ perform set_config('request.jwt.claims','{"session_id":"10000000-0000-0000-0000-000000000022","aal":"aal2"}',true);
+ if not private.has_admitted_session() then raise exception 'Valid staff denied';end if;
+end $$;
+rollback;

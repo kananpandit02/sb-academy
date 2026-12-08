@@ -11,6 +11,7 @@ returns boolean language sql stable security definer set search_path='' as $$
   join public.profiles p on p.id=ds.user_id
   where ds.user_id=(select auth.uid())
    and ds.session_id::text=(select auth.jwt()->>'session_id')
+   and (a.not_after is null or a.not_after>statement_timestamp())
    and ds.revoked_at is null and d.revoked_at is null and p.status='active'
    and (p.role='student' or (select auth.jwt()->>'aal')='aal2')
  );

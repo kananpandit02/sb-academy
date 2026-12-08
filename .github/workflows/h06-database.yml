@@ -55,5 +55,12 @@ jobs:
         run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/h06-behavior.sql
       - name: Recheck permissions after rollback
         run: psql -X -v ON_ERROR_STOP=1 -f docs/v1.1/H06-database-permission-regression.sql
+      - name: Verify actual device admission predicates
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/h06-device-fixture.sql
+          for migration in device-session-foundation device-session-validation device-session-rls-guard; do
+            psql -X -v ON_ERROR_STOP=1 -f "docs/v1.1/${migration}.sql"
+          done
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/h06-device-behavior.sql
       - name: Test concurrent grading correction and publication
         run: bash tests/sql/h06-concurrency.sh

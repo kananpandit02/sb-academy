@@ -11,6 +11,7 @@ returns boolean language sql stable security invoker set search_path='' as $$
   join auth.sessions a on a.id=ds.session_id and a.user_id=ds.user_id
   join public.profiles p on p.id=ds.user_id
   where ds.user_id=p_user and ds.session_id=p_session
+   and (a.not_after is null or a.not_after>statement_timestamp())
    and d.credential_digest=p_digest and d.revoked_at is null
    and ds.revoked_at is null and p.status='active'
  );
