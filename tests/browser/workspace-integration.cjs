@@ -176,6 +176,19 @@ async function verifyWorkspaces(page) {
       await page.getByRole('button',{name:'Review questions and keys',exact:true}).click();
       await page.getByText('What is 2 + 2?',{exact:true}).waitFor();
       console.log('Advanced question creation, catalog and owned question review passed');
+      const batchForm=page.getByRole('heading',{name:'Create a batch',exact:true}).locator('..');
+      await batchForm.getByLabel('Select a draft course').selectOption({label:'Workspace CI Mathematics'});
+      await batchForm.getByLabel('Title',{exact:true}).fill('CI Mathematics batch');
+      await batchForm.getByRole('button',{name:'Create batch',exact:true}).click();
+      await page.getByRole('heading',{name:'CI Mathematics batch',exact:true}).waitFor();
+      const courseCard=page.getByRole('heading',{name:'Workspace CI Mathematics',exact:true}).locator('..');
+      await courseCard.getByLabel('I confirm that this course can be visible to active students.').check();
+      await courseCard.getByRole('button',{name:'Publish course',exact:true}).click();
+      const seriesPanel=page.getByRole('heading',{name:'Test series management',exact:true}).locator('..');
+      await seriesPanel.getByLabel('Series title',{exact:true}).fill('CI Free Algebra series');
+      await seriesPanel.getByRole('button',{name:'Create draft series',exact:true}).click();
+      await seriesPanel.getByRole('heading',{name:'CI Free Algebra series',exact:true}).waitFor();
+      console.log('Free test series draft created through real educator workflow');
     }
     const cookies = await page.context().cookies(app);
     sessions.push({title, cookie:cookies.map(({name,value}) => name + '=' + value).join('; ')});
@@ -256,6 +269,9 @@ async function main() {
     NEXT_TELEMETRY_DISABLED:'1',
     AUTH_DEVICE_MANAGEMENT_ENABLED:'true',
     ADVANCED_QUESTION_ENABLED:'true',
+    TEST_SERIES_MANAGEMENT_ENABLED:'true',
+    TEST_SCHEDULING_ENABLED:'true',
+    TEST_ACCESS_ENABLED:'true',
     AUTH_DEVICE_HMAC_SECRET:randomBytes(32).toString('hex'),
     SUPABASE_SERVICE_ROLE_KEY:config.SECRET_KEY ?? config.SERVICE_ROLE_KEY,
   });

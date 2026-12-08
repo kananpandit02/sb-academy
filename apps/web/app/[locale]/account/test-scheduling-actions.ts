@@ -1,8 +1,9 @@
 'use server';
+import {testSchedulingEnabled} from '../../../lib/learning/test-series-release-gate';
 import {privilegedAccount} from '../../../lib/auth/privileged-access';
 import {isLocale} from '@sb/i18n';
 import {revalidatePath} from 'next/cache';
-const enabled=()=>process.env.NODE_ENV!=='production'&&process.env.TEST_SERIES_MANAGEMENT_PILOT==='true'&&process.env.TEST_SCHEDULING_PILOT==='true';
+const enabled=testSchedulingEnabled;
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const integer=(v:unknown,min:number,max:number):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 type Status='updated'|'invalid'|'conflict'|'unavailable';

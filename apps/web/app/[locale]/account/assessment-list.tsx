@@ -1,4 +1,5 @@
 import 'server-only';
+import {testSeriesEnabled,testSchedulingEnabled,testAccessEnabled} from '../../../lib/learning/test-series-release-gate';
 import {advancedQuestionEnabled} from '../../../lib/learning/advanced-question-release-gate';
 import type {currentAccount} from '../../../lib/auth/server';
 import AssessmentForm from './assessment-form';
@@ -14,9 +15,9 @@ import QuestionBankWorkspace from './question-bank-workspace';
 type Account=NonNullable<Awaited<ReturnType<typeof currentAccount>>>;
 export default async function AssessmentList({locale,account,batches=[]}:{locale:string;account:Account;batches?:{id:string;title:string}[]}){
  const c=account.client,teacher=account.profile.role==='educator';
- const managedSeries=process.env.NODE_ENV!=='production'&&process.env.TEST_SERIES_MANAGEMENT_PILOT==='true';
- const scheduling=managedSeries&&process.env.TEST_SCHEDULING_PILOT==='true';
- const accessPilot=scheduling&&process.env.TEST_ACCESS_PILOT==='true';
+ const managedSeries=testSeriesEnabled();
+ const scheduling=testSchedulingEnabled();
+ const accessPilot=testAccessEnabled();
  const [assessments,series,attempts,bank,scores,marks,performance]=await Promise.all([c.from('assessments').select('*').order('opens_at',{ascending:false}).limit(50),c.from('test_series').select('*').limit(100),c.from('assessment_attempts').select('id,assessment_id,student_id,deadline,submitted_at').limit(500),
  teacher?c.rpc('list_question_bank'):null,c.rpc('visible_assessment_scores'),c.rpc('visible_answer_marks'),teacher?null:c.rpc('student_performance')]);
  const managedRows=(series.data??[]).filter(s=>typeof s.description==='string'&&['draft','published','archived'].includes(s.lifecycle)&&['free','freemium','premium'].includes(s.access_model)&&Number.isSafeInteger(s.revision)) as SeriesRow[];
