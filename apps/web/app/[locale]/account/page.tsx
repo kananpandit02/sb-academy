@@ -1,3 +1,4 @@
+import {deviceManagementEnabled} from '../../../lib/auth/device-release-gate';
 import {FormActionButton} from '../../../components/action-button';
 import {notFound,redirect} from 'next/navigation';
 import {isLocale} from '@sb/i18n';
@@ -34,7 +35,7 @@ export default async function Account({params,searchParams}:{params:Promise<{loc
  const workspaces=await discoverWorkspaces();
  const factors=account.user.factors??[];
  const readyForWorkspace=student||(staff&&assured);
- const pilot=process.env.NODE_ENV!=='production'&&process.env.AUTH_DEVICE_MANAGEMENT_PILOT==='true';
+ const pilot=deviceManagementEnabled();
  const admitted=!pilot||!readyForWorkspace||await validateCurrentDevice();
  if(!admitted)return <PublicPage label="SΣB Academy" title={t.title}><div className="info-panel account-workspace"><p role="alert">{{en:'Register this device before opening your workspace.',bn:'ওয়ার্কস্পেস খোলার আগে এই ডিভাইস নিবন্ধন করুন।',hi:'कार्यक्षेत्र खोलने से पहले इस डिवाइस को पंजीकृत करें।'}[locale]}</p><DevicePanel locale={locale} status={typeof deviceStatus==='string'?deviceStatus:undefined}/><form action={logout.bind(null,locale)}><FormActionButton type="submit" pendingLabel={{en:"Signing out…",bn:"লগ আউট হচ্ছে…",hi:"साइन आउट हो रहा है…"}[locale]}>{t.logout}</FormActionButton></form></div></PublicPage>;
  const switcher=workspaces&&isWorkspaceRole(p.role)?<WorkspaceSwitcher locale={locale} current={p.role} available={workspaces.available} denied={workspaceError==='1'}/>:null;

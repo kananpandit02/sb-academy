@@ -130,7 +130,14 @@ async function verifyWorkspaces(page) {
   if (Date.now() % 30000 > 27000) await delay(3200);
   await page.getByLabel('Six-digit authenticator code').fill(totp(secret));
   await page.getByRole('button', {name:'Verify authenticator'}).click();
+  // A stale pre-MFA server snapshot may require explicit device enrollment.
+  await page.getByRole('heading', {name:'Developer Console'}).or(page.getByRole('button', {name:'Register this browser',exact:true})).first().waitFor();
+  const register=page.getByRole('button',{name:'Register this browser',exact:true});
+  if(await register.count())await register.click();
   await page.getByRole('heading', {name:'Developer Console'}).waitFor();
+  await page.getByRole('heading',{name:'Registered devices',exact:true}).waitFor();
+  assert.ok((await page.context().cookies(app)).some(c=>c.name==='__Host-sb-device'&&c.httpOnly&&c.secure),'Production device cookie must be HttpOnly and Secure');
+  console.log('Production-mode device admission passed in the disposable environment');
 
   const selector = page.getByRole('combobox', {name:'Switch Workspace'});
   const roles = [
@@ -232,6 +239,9 @@ async function main() {
     NEXT_PUBLIC_SUPABASE_URL:local(config.API_URL),
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:config.PUBLISHABLE_KEY ?? config.ANON_KEY,
     NEXT_TELEMETRY_DISABLED:'1',
+    AUTH_DEVICE_MANAGEMENT_ENABLED:'true',
+    AUTH_DEVICE_HMAC_SECRET:randomBytes(32).toString('hex'),
+    SUPABASE_SERVICE_ROLE_KEY:config.SECRET_KEY ?? config.SERVICE_ROLE_KEY,
   });
   execFileSync('npm', ['run', 'build'], {stdio:'inherit'});
   const next = require.resolve('next/dist/bin/next');

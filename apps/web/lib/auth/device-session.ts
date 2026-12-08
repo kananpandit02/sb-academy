@@ -1,4 +1,5 @@
 import 'server-only';
+import {deviceManagementEnabled} from './device-release-gate';
 import {currentAccount,primaryAccount} from './server';
 import {trustedAuthBackend} from './otp-server';
 import {ensureDeviceCredential,readDeviceCredential} from './device-credential';
@@ -35,7 +36,7 @@ export async function validateCurrentDevice():Promise<boolean>{
 
 export type RegisteredDevice={id:string;label:string;createdAt:string;lastSeenAt:string;current:boolean;activeSessions:number};
 // Keep management unavailable until admission is enforced throughout the application.
-function managementEnabled(){return process.env.NODE_ENV!=='production'&&process.env.AUTH_DEVICE_MANAGEMENT_PILOT==='true';}
+function managementEnabled(){return deviceManagementEnabled();}
 export async function listCurrentDevices():Promise<RegisteredDevice[]|null>{
  if(!managementEnabled())return null;
  try{

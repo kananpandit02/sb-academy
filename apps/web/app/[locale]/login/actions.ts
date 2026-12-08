@@ -1,4 +1,5 @@
 'use server';
+import {deviceManagementEnabled} from '../../../lib/auth/device-release-gate';
 import {redirect} from 'next/navigation';
 import {isLocale} from '@sb/i18n';
 import {authClient,authConfigured,currentAccount} from '../../../lib/auth/server';
@@ -15,7 +16,7 @@ export async function login(locale:string,form:FormData){
  const {error}=await client.auth.signInWithPassword({email,password,options:captchaToken?{captchaToken}:undefined});
  if(error)redirect('/'+locale+'/login?error=invalid');
  await setWorkspaceSelection(null);
- if(process.env.NODE_ENV!=='production'&&process.env.AUTH_DEVICE_MANAGEMENT_PILOT==='true'){
+ if(deviceManagementEnabled()){
   const account=await currentAccount();
   if(account?.profile.status==='active'&&account.profile.role==='student')await admitCurrentDevice();
  }
