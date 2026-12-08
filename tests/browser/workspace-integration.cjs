@@ -24,22 +24,32 @@ function checked(result, message) {
   return result.data;
 }
 
-async function emailCode(mailpit, subject) {
-  for (let attempt = 0; attempt < 50; attempt++) {
-    const response = await fetch(mailpit + '/api/v1/messages');
-    if (response.ok) {
-      const {messages} = await response.json();
-      const match = messages.find(m => m.Subject === subject && m.To.some(to => to.Address === fixture.email));
-      if (match) {
-        const email = await (await fetch(mailpit + '/api/v1/message/' + encodeURIComponent(match.ID))).json();
-        const code = (email.Text + ' ' + email.HTML).match(/Verification code\s+(\d{6})\b/)?.[1];
-        assert.ok(code, 'Email contains a six-digit verification token');
-        return code;
-      }
+async function emailToken(mailpit, type, delivered) {
+  let observed = [];
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const response = await fetch(new URL('/api/v1/messages', mailpit));
+    assert.ok(response.ok, 'Mailpit API returned HTTP ' + response.status);
+    const {messages = []} = await response.json();
+    observed = messages.map(message => message.Subject);
+    const match = messages.find(message => !delivered.has(message.ID)
+      && message.To?.some(to => to.Address?.toLowerCase() === fixture.email));
+    if (match) {
+      delivered.add(match.ID);
+      const email = await (await fetch(new URL('/api/v1/message/' + encodeURIComponent(match.ID), mailpit))).json();
+      const body = (email.Text ?? '') + ' ' + (email.HTML ?? '');
+      const token = body.match(/Verification code\s+(\d{6})\b/)?.[1];
+      if (token) return {email:fixture.email, token, type};
+      const link = (body.replaceAll('&amp;', '&').match(/https?:\/\/[^\s"<]+\/auth\/v1\/verify\?[^\s"<]+/) ?? [])[0];
+      assert.ok(link, 'Delivered mail has no verification token or link');
+      const url = new URL(local(link));
+      assert.equal(url.searchParams.get('type'), type);
+      const token_hash = url.searchParams.get('token');
+      assert.ok(token_hash, 'Confirmation link has no verification token');
+      return {token_hash, type};
     }
-    await delay(200);
+    await delay(250);
   }
-  throw new Error('Expected email did not arrive in local Mailpit');
+  throw new Error('No matching ' + type + ' email in local Mailpit. Subjects seen: ' + observed.join(', '));
 }
 
 function totp(secret) {
@@ -61,30 +71,33 @@ async function signupAndRecover(config) {
   const url = local(config.API_URL);
   const mailpit = local(config.MAILPIT_URL ?? config.INBUCKET_URL ?? 'http://127.0.0.1:54324');
   const auth = createClient(url, config.PUBLISHABLE_KEY ?? config.ANON_KEY, {auth:{persistSession:false, autoRefreshToken:false}});
+  const delivered = new Set();
   const signup = checked(await auth.auth.signUp({email:fixture.email, password:fixture.original}), 'Sign up');
   assert.equal(signup.session, null, 'Unverified registration cannot create a session');
   assert.ok((await auth.auth.signInWithPassword({email:fixture.email, password:fixture.original})).error, 'Unverified account cannot sign in');
-  const token = await emailCode(mailpit, 'Workspace CI verification');
-  const verified = checked(await auth.auth.verifyOtp({email:fixture.email, token, type:'signup'}), 'Verify signup token');
+  const verified = checked(await auth.auth.verifyOtp(await emailToken(mailpit,'signup',delivered)), 'Verify signup token');
   assert.ok(verified.user?.email_confirmed_at);
   assert.equal(verified.user.id, signup.user.id);
 
   checked(await auth.auth.signOut(), 'Sign out verified account');
   checked(await auth.auth.resetPasswordForEmail(fixture.email), 'Request password recovery');
-  const recoveryCode = await emailCode(mailpit, 'Workspace CI recovery');
-  checked(await auth.auth.verifyOtp({email:fixture.email, token:recoveryCode, type:'recovery'}), 'Verify recovery token');
+  checked(await auth.auth.verifyOtp(await emailToken(mailpit,'recovery',delivered)), 'Verify recovery token');
   const recovered = checked(await auth.auth.updateUser({password:fixture.updated}), 'Set recovered password');
   assert.equal(recovered.user.id, verified.user.id);
   checked(await auth.auth.signOut(), 'Sign out recovery session');
   assert.ok((await auth.auth.signInWithPassword({email:fixture.email, password:fixture.original})).error, 'Old password is rejected');
   console.log('Local Auth registration, email OTP, and recovery passed');
 
-  assert.match(verified.user.id, /^[0-9a-f-]{36}$/i);
+  return verified.user.id;
+}
+
+function configureFixtureRoles(config, userId) {
+  assert.match(userId, /^[0-9a-f-]{36}$/i);
   execFileSync('psql', [local(config.DB_URL), '-X', '-v', 'ON_ERROR_STOP=1'], {
     input: `begin;
-    update public.profiles set role='developer', status='active' where id='${verified.user.id}';
+    update public.profiles set role='developer', status='active' where id='${userId}';
     insert into public.account_role_memberships(user_id,role)
-    select '${verified.user.id}', role from unnest(enum_range(null::public.account_role)) r(role) on conflict do nothing;
+    select '${userId}', role from unnest(enum_range(null::public.account_role)) r(role) on conflict do nothing;
     commit;`,
   });
 }
@@ -136,6 +149,14 @@ async function verifyWorkspaces(page) {
     assert.equal(await selector.inputValue(), role);
     const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
     assert.equal(fits, true, title + ' fits the mobile viewport');
+    if (role === 'educator') {
+      const course = page.getByRole('heading',{name:'Create a course',exact:true}).locator('..');
+      await course.getByLabel('Title').fill('Workspace CI Mathematics');
+      await course.getByLabel('Academic level').fill('UG');
+      await course.getByRole('button',{name:'Create draft course'}).click();
+      await page.getByRole('heading',{name:'Workspace CI Mathematics',exact:true}).waitFor();
+      console.log('Educator created a draft through the real course form');
+    }
     const cookies = await page.context().cookies(app);
     sessions.push({title, cookie:cookies.map(({name,value}) => name + '=' + value).join('; ')});
     console.log(title + ' verified');
@@ -183,7 +204,23 @@ async function measureWorkspaceRequests(sessions) {
 
 async function main() {
   const config = JSON.parse(readFileSync(process.argv[2], 'utf8'));
-  await signupAndRecover(config);
+  let registrationFailure;
+  let userId;
+  try {
+    userId = await signupAndRecover(config);
+  } catch (error) {
+    registrationFailure = error;
+    console.error(error.message);
+    // Keep browser and load evidence available when the local mail path fails.
+    fixture.email = 'workspace-browser@example.test';
+    const admin = createClient(local(config.API_URL),config.SECRET_KEY ?? config.SERVICE_ROLE_KEY,
+      {auth:{persistSession:false,autoRefreshToken:false}});
+    const account = checked(await admin.auth.admin.createUser({
+      email:fixture.email,password:fixture.updated,email_confirm:true,
+    }), 'Provision isolated browser test account');
+    userId = account.user.id;
+  }
+  configureFixtureRoles(config,userId);
   Object.assign(process.env, {
     NEXT_PUBLIC_SUPABASE_URL:local(config.API_URL),
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:config.PUBLISHABLE_KEY ?? config.ANON_KEY,
@@ -198,6 +235,7 @@ async function main() {
     browser = await chromium.launch();
     const page = await browser.newPage({viewport:{width:390,height:844}});
     await verifyWorkspaces(page);
+    if (registrationFailure) throw registrationFailure;
   } finally {
     try { await browser?.close(); } finally { server.kill(); }
   }
