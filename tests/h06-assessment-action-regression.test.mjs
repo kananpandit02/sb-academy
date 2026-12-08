@@ -66,9 +66,9 @@ test('rankings reject zero exams, impossible ranks and unauthorized access',asyn
   assert.equal(calls.length,0);
 });
 
-test('scorecard rejects duplicate positions, negative marks and impossible totals',async()=>{
+test('scorecard rejects duplicate positions and out-of-range marks and totals',async()=>{
   const q={position:1,maximum:10,awarded:5,feedback:null};
-  for(const patch of [{questions:[q,q]},{questions:[{...q,awarded:-1}]},{score:11},{score:-1}]){
+  for(const patch of [{questions:[q,q]},{questions:[{...q,awarded:-11}]},{score:11},{score:-11}]){
     const {api}=results({responses:{my_advanced_scorecard:{id:attempt,exam_id:exam,series_id:null,score:5,questions:[q],...patch}}});
     assert.equal(await api.loadAdvancedScorecard(attempt,exam),null);
   }
@@ -78,7 +78,7 @@ test('scorecard rejects duplicate positions, negative marks and impossible total
 
 test('result list rejects marks outside the maximum',async()=>{
   const row={id:attempt,exam_id:exam,title:'Test',score:5,maximum:10,released_at:'2026-01-01T00:00:00Z'};
-  for(const score of [-1,11]){
+  for(const score of [-11,11]){
     const {api}=results({responses:{my_advanced_results:[{...row,score}]}});
     assert.equal(await api.loadAdvancedResults(),null);
   }
@@ -99,4 +99,14 @@ test('draft pagination rejects duplicate rows and repeated cursor',async()=>{
   const single=grades({role:'educator',responses:{assignment_grade_drafts:[row]}});
   assert.equal(await single.api.loadAssignmentGrades(exam,studentId),null);
   assert.equal((await single.api.loadAssignmentGrades(exam)).rows.length,1);
+});
+
+test('negative marking survives every result view without weakening score bounds',async()=>{
+ const row={id:attempt,exam_id:exam,title:'Negative marking',score:-2,maximum:10,released_at:'2026-01-01T00:00:00Z'};
+ const {api}=results({responses:{my_advanced_results:[row],my_advanced_scorecard:{id:attempt,exam_id:exam,series_id:null,score:-2,questions:[{position:1,maximum:10,awarded:-2,feedback:null}]},my_advanced_series_performance:{tests:1,submitted:1,released:1,earned:-2,maximum:10}}});
+ assert.equal((await api.loadAdvancedResults()).rows[0].score,-2);
+ assert.equal((await api.loadAdvancedScorecard(attempt,exam)).questions[0].awarded,-2);
+ assert.equal((await api.loadAdvancedSeriesPerformance(exam)).earned,-2);
+ const stats=results({role:'educator',responses:{advanced_exam_statistics:{attempts:1,submitted:1,graded:1,average:-2,maximum:10,released:true}}});
+ assert.equal((await stats.api.loadAdvancedExamStatistics(exam)).average,-2);
 });
