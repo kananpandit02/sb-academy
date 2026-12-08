@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {createHmac, randomBytes} = require('node:crypto');
+const {performance} = require('node:perf_hooks');
 const {readFileSync} = require('node:fs');
 const {setTimeout: delay} = require('node:timers/promises');
 const {createClient} = require('@supabase/supabase-js');
@@ -127,6 +128,7 @@ async function verifyWorkspaces(page) {
     ['student', 'Student workspace'],
   ];
   assert.equal(await selector.locator('option').count(), roles.length);
+  const sessions = [];
   for (const [role, title] of roles) {
     await selector.selectOption(role);
     await page.getByRole('button', {name:'Switch workspace',exact:true}).click();
@@ -134,8 +136,11 @@ async function verifyWorkspaces(page) {
     assert.equal(await selector.inputValue(), role);
     const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
     assert.equal(fits, true, title + ' fits the mobile viewport');
+    const cookies = await page.context().cookies(app);
+    sessions.push({title, cookie:cookies.map(({name,value}) => name + '=' + value).join('; ')});
     console.log(title + ' verified');
   }
+  await measureWorkspaceRequests(sessions);
   await page.reload();
   await page.getByRole('heading', {name:'Student workspace', exact:true}).waitFor();
   await page.getByRole('button', {name:'Sign out'}).click();
@@ -144,6 +149,36 @@ async function verifyWorkspaces(page) {
   await page.getByLabel('Six-digit authenticator code').waitFor();
   assert.equal(await page.getByRole('heading', {name:'Student workspace', exact:true}).count(), 0);
   console.log('Existing MFA factor survives sign out and sign in');
+}
+
+async function measureWorkspaceRequests(sessions) {
+  let totalFailures = 0;
+  for (const clients of [10, 50, 100, 250, 500, 1000]) {
+    const durations = [];
+    const start = performance.now();
+    await Promise.all(Array.from({length:clients}, async (_,index) => {
+      const {cookie,title} = sessions[index % sessions.length];
+      const started = performance.now();
+      try {
+        const response = await fetch(app + '/en/account', {
+          headers:{Cookie:cookie}, redirect:'manual', signal:AbortSignal.timeout(90000),
+        });
+        const html = await response.text();
+        if (response.status === 200 && html.includes('>' + title + '</h2>')) {
+          durations.push(performance.now() - started);
+        }
+      } catch {}
+    }));
+    durations.sort((a,b) => a - b);
+    const failures = clients - durations.length;
+    totalFailures += failures;
+    console.log(JSON.stringify({
+      concurrentRequests:clients, failures,
+      p95Ms:durations.length ? Math.round(durations[Math.ceil(durations.length * .95) - 1]) : null,
+      durationMs:Math.round(performance.now() - start),
+    }));
+  }
+  assert.equal(totalFailures, 0, 'Authenticated requests must return the selected workspace');
 }
 
 async function main() {

@@ -30,20 +30,25 @@ jobs:
       - name: Start disposable Supabase with Mailpit
         run: |
           supabase init
-          sed -i '/^\[auth.email\]/,/^\[/ s/^enable_confirmations = false/enable_confirmations = true/' supabase/config.toml
-          sed -i '/^\[auth.mfa.totp\]/,/^\[/ s/\(enroll_enabled\|verify_enabled\) = false/\1 = true/' supabase/config.toml
           mkdir -p supabase/templates
           printf '<p>Verification code {{ .Token }}</p>\n' > supabase/templates/workspace-otp.html
-          cat >> supabase/config.toml <<'TOML'
-
-          [auth.email.template.confirmation]
-          subject = "Workspace CI verification"
-          content_path = "./supabase/templates/workspace-otp.html"
-
-          [auth.email.template.recovery]
-          subject = "Workspace CI recovery"
-          content_path = "./supabase/templates/workspace-otp.html"
-          TOML
+          node <<'JS'
+          const fs = require('node:fs');
+          const ts = require('typescript');
+          const path = 'supabase/config.jsonc';
+          const {config, error} = ts.parseConfigFileTextToJson(path, fs.readFileSync(path, 'utf8'));
+          if (error) throw new Error('Could not read Supabase CI configuration');
+          const template = subject => ({subject,content_path:'./supabase/templates/workspace-otp.html'});
+          config.auth.email.enable_confirmations = true;
+          config.auth.email.max_frequency = '1s';
+          config.auth.email.template = {
+            confirmation:template('Workspace CI verification'),
+            recovery:template('Workspace CI recovery'),
+          };
+          config.auth.mfa ??= {};
+          config.auth.mfa.totp = {enroll_enabled:true,verify_enabled:true};
+          fs.writeFileSync(path, JSON.stringify(config));
+          JS
           supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta > "$RUNNER_TEMP/sb-supabase-start.log" 2>&1 || { tail -35 "$RUNNER_TEMP/sb-supabase-start.log"; exit 1; }
           supabase status -o json > "$RUNNER_TEMP/sb-supabase-status.json"
       - name: Run real auth and workspace browser flows
