@@ -53,7 +53,7 @@ jobs:
       - name: Apply actual candidate SQL
         run: |
           set -euo pipefail
-          for migration in advanced-exam-results advanced-exam-grade-corrections advanced-exam-ranking-snapshots advanced-exam-series-analytics advanced-exam-expiry-maintenance; do
+          for migration in advanced-exam-attachment-operations advanced-exam-manual-grading advanced-exam-results advanced-exam-grade-corrections advanced-exam-ranking-snapshots advanced-exam-series-analytics advanced-exam-expiry-maintenance; do
             psql -X -v ON_ERROR_STOP=1 -f "docs/v1.1/${migration}.sql"
           done
       - name: Assert candidate permissions and RLS

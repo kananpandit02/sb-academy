@@ -32,7 +32,7 @@ insert into private.advanced_exam_attempts values
  ('50000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002',now(),now(),5,1,now()),
  ('50000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000003',now(),now(),8,1,now()),
  ('50000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000005',now(),now(),10,1,now());
-insert into private.advanced_exam_answers values
+insert into private.advanced_exam_answers(attempt_id,question_id,marks,grading_feedback) values
  ('50000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',5,'draft'),
  ('50000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000001',8,'draft'),
  ('50000000-0000-0000-0000-000000000003','40000000-0000-0000-0000-000000000001',10,'draft');
@@ -40,6 +40,9 @@ insert into private.advanced_rank_eligibility(student_id,approved,reviewed_by) v
  ('00000000-0000-0000-0000-000000000002',true,'00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-000000000003',true,'00000000-0000-0000-0000-000000000001');
 insert into private.advanced_exam_subjects values ('20000000-0000-0000-0000-000000000001','mathematics');
+insert into private.advanced_exam_attachments(id,attempt_id,question_id,student_id,exam_id,format,byte_size,ready_at,reserved_at,object_path) values
+ ('60000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','pdf',100,now(),now(),'fixture/answer.pdf');
+grant execute on function public.advanced_grading_queue(uuid,uuid),public.advanced_grading_detail(uuid),public.save_advanced_grade_draft(uuid,integer,uuid,numeric,text),public.commit_advanced_grades(uuid,integer,boolean),public.educator_exam_attachment_catalog(uuid,uuid),public.educator_exam_attachment_path(uuid) to authenticated;
 set local role authenticated;
 do $$
 declare e uuid:='20000000-0000-0000-0000-000000000001'; a uuid:='50000000-0000-0000-0000-000000000001'; b uuid:='50000000-0000-0000-0000-000000000002'; q uuid:='40000000-0000-0000-0000-000000000001'; s uuid:='30000000-0000-0000-0000-000000000001'; scope text; r jsonb;
@@ -54,6 +57,10 @@ begin
  begin perform public.correct_advanced_grade(a,q,1,8,'ok','Reviewed answer',true); raise exception 'Cross-batch correction allowed'; exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
  perform set_config('request.jwt.claims','{"session_id":"90000000-0000-0000-0000-000000000001","aal":"aal2"}',true);
+ if (select count(*) from public.advanced_grading_queue(e,null))<>3 then raise exception 'Grading queue failed';end if;
+ if public.advanced_grading_detail(a)->>'id' is distinct from a::text then raise exception 'Grading detail failed';end if;
+ if public.educator_exam_attachment_path('60000000-0000-0000-0000-000000000001') is distinct from 'fixture/answer.pdf' then raise exception 'Attachment path failed';end if;
+ if (select count(*) from public.educator_exam_attachment_catalog(e,null))<>1 then raise exception 'Attachment catalog failed';end if;
  if public.correct_advanced_grade(a,q,1,8,'corrected','Reviewed answer',true) is distinct from 'corrected' then raise exception 'Correction failed';end if;
  if public.correct_advanced_grade(a,q,1,9,'ok','Reviewed answer',true) is distinct from 'conflict' then raise exception 'Stale revision accepted';end if;
  if public.release_advanced_exam_results(e,true) is distinct from 'released' then raise exception 'Release failed';end if;
@@ -76,9 +83,15 @@ begin
  if public.my_advanced_scorecard(a) is not null or exists(select 1 from public.my_advanced_results(null)) or public.my_advanced_scope_rank(e,'exam') is not null or public.my_advanced_subject_rank(e) is not null or public.my_advanced_series_performance(s) is not null then raise exception 'Unadmitted session accessed results';end if;
  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
  perform set_config('request.jwt.claims','{"session_id":"90000000-0000-0000-0000-000000000001","aal":"aal1"}',true);
+ begin perform public.advanced_grading_queue(e,null); raise exception 'Queue MFA bypass'; exception when insufficient_privilege then null; end;
+ begin perform public.advanced_grading_detail(a); raise exception 'Detail MFA bypass'; exception when insufficient_privilege then null; end;
+ begin perform public.save_advanced_grade_draft(a,2,q,9,'ok'); raise exception 'Draft MFA bypass'; exception when insufficient_privilege then null; end;
+ begin perform public.commit_advanced_grades(a,2,true); raise exception 'Commit MFA bypass'; exception when insufficient_privilege then null; end;
+ begin perform public.educator_exam_attachment_catalog(e,null); raise exception 'Catalog MFA bypass'; exception when insufficient_privilege then null; end;
+ if public.educator_exam_attachment_path('60000000-0000-0000-0000-000000000001') is not null then raise exception 'Attachment MFA bypass';end if;
  begin perform public.advanced_exam_statistics(e); raise exception 'MFA bypass'; exception when insufficient_privilege then null; end;
  begin perform public.release_advanced_exam_results(e,true); raise exception 'MFA release bypass'; exception when insufficient_privilege then null; end;
  begin perform public.correct_advanced_grade(a,q,2,9,'ok','Reviewed answer',true); raise exception 'MFA correction bypass'; exception when insufficient_privilege then null; end;
-end $;
+end $$;
 reset role;
 rollback;

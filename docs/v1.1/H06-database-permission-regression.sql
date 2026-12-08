@@ -5,6 +5,12 @@ do $$
 declare signature text; role_name text; fn oid; relation_name text; rel oid;
 begin
  foreach signature in array array[
+ 'public.advanced_grading_queue(uuid,uuid)',
+ 'public.advanced_grading_detail(uuid)',
+ 'public.save_advanced_grade_draft(uuid,integer,uuid,numeric,text)',
+ 'public.commit_advanced_grades(uuid,integer,boolean)',
+ 'public.educator_exam_attachment_catalog(uuid,uuid)',
+ 'public.educator_exam_attachment_path(uuid)',
  'public.correct_advanced_grade(uuid,uuid,integer,numeric,text,text,boolean)',
  'public.release_advanced_exam_results(uuid,boolean)',
  'public.my_advanced_results(uuid)',
