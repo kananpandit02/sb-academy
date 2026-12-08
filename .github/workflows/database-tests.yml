@@ -2,7 +2,7 @@ name: Database security tests
 on:
   pull_request:
   push:
-    branches: [feat/database-foundation]
+    branches: [feat/database-foundation, feat/v1.1-complete-release]
   workflow_dispatch:
 permissions:
   contents: read

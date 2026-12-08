@@ -2,8 +2,11 @@ import hashlib
 import http.client
 import io
 import json
+import subprocess
+import tempfile
 import threading
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from PIL import Image
 import server
@@ -35,11 +38,45 @@ class ScannerTests(unittest.TestCase):
     def test_real_pdf_decode(self):
         # Only the daemon is substituted; PDF checks and renderer run for real.
         real = server.command
-        def runner(args, timeout=3):
-            return True if args[0] == "clamdscan" else real(args, timeout)
+        def runner(args, **kwargs):
+            return True if args[0] == "clamdscan" else real(args, **kwargs)
         with patch.object(server, "command", side_effect=runner):
             self.assertTrue(server.scan(self.image("PDF"), "application/pdf"))
             self.assertFalse(server.scan(b"%PDF-invalid", "application/pdf"))
+
+    def test_pdf_policy_rejects_encryption_and_interactive_objects(self):
+        real = server.command
+
+        def runner(args, **kwargs):
+            return True if args[0] == "clamdscan" else real(args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as directory, patch.object(server, "command", side_effect=runner):
+            root = Path(directory)
+            source = root / "plain.pdf"
+            encrypted = root / "encrypted.pdf"
+            annotated = root / "annotated.pdf"
+            source.write_bytes(self.image("PDF"))
+            self.assertTrue(server.passive_pdf(source))
+            subprocess.run(["qpdf", "--encrypt", "", "owner", "256", "--", source, encrypted], check=True)
+
+            document = json.loads(subprocess.check_output(["qpdf", "--json=2", "--json-key=qpdf", source]))
+            objects = document["qpdf"][1]
+            page = next(obj["value"] for obj in objects.values()
+                        if isinstance(obj.get("value"), dict) and obj["value"].get("/Type") == "/Page")
+            number = document["qpdf"][0]["maxobjectid"] + 1
+            page["/Annots"] = [f"{number} 0 R"]
+            objects[f"obj:{number} 0 R"] = {"value": {
+                "/Type": "/Annot", "/Subtype": "/Text", "/Rect": [0, 0, 10, 10], "/Contents": "u:Review note",
+            }}
+            document["qpdf"][0]["maxobjectid"] = number
+            metadata = root / "annotated.json"
+            metadata.write_text(json.dumps(document))
+            subprocess.run(["qpdf", "--update-from-json=" + str(metadata), source, annotated], check=True)
+
+            for pdf in [encrypted, annotated]:
+                with self.subTest(pdf=pdf.name):
+                    self.assertTrue(real(["qpdf", "--check", str(pdf)]))
+                    self.assertFalse(server.scan(pdf.read_bytes(), "application/pdf"))
 
     def test_http_auth_digest_and_failure(self):
         token = "test-only-" + "x" * 32

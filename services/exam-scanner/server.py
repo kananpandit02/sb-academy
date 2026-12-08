@@ -13,14 +13,55 @@ from pathlib import Path
 from threading import BoundedSemaphore
 
 LIMIT = 2097152
+PDF_METADATA_LIMIT = 4 * 1024 * 1024
 TOKEN = os.environ.get("EXAM_CONTENT_SCAN_TOKEN", "")
 SLOTS = BoundedSemaphore(2)
 CONNECTIONS = BoundedSemaphore(8)
 FORMATS = {"image/jpeg": "jpg", "image/png": "png", "application/pdf": "pdf"}
 
-def command(args, timeout=3):
-    return subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+# Handwritten PDFs are static documents. Reject annotations, actions, forms,
+# embedded media/files, and streams that refer to an external file.
+PDF_INTERACTIVE_KEYS = {
+    "/AA", "/AcroForm", "/AF", "/Annots", "/EF", "/EmbeddedFiles",
+    "/JavaScript", "/JS", "/OpenAction", "/RichMediaContent", "/XFA",
+}
+
+def command(args, timeout=3, stdout=subprocess.DEVNULL):
+    return subprocess.run(args, stdin=subprocess.DEVNULL, stdout=stdout,
                           stderr=subprocess.DEVNULL, timeout=timeout, check=False).returncode == 0
+
+def passive_pdf(path):
+    # Spool metadata to the service's size-limited temporary filesystem.
+    with tempfile.TemporaryFile(dir=path.parent) as metadata:
+        if not command([
+            "qpdf", "--json=2", "--json-key=encrypt", "--json-key=qpdf",
+            "--json-stream-data=none", str(path),
+        ], stdout=metadata):
+            return False
+        if metadata.tell() > PDF_METADATA_LIMIT:
+            return False
+        metadata.seek(0)
+        document = json.load(metadata)
+
+    if document["encrypt"]["encrypted"] is not False:
+        return False
+    header, objects = document["qpdf"]
+    if header["jsonversion"] != 2 or "trailer" not in objects:
+        return False
+
+    remaining = [objects]
+    while remaining:
+        item = remaining.pop()
+        if isinstance(item, dict):
+            if PDF_INTERACTIVE_KEYS.intersection(item):
+                return False
+            stream = item.get("stream")
+            if isinstance(stream, dict) and "/F" in stream.get("dict", {}):
+                return False
+            remaining.extend(item.values())
+        elif isinstance(item, list):
+            remaining.extend(item)
+    return True
 
 def scan(data, mime):
     if mime not in FORMATS or not 12 <= len(data) <= LIMIT:
@@ -36,8 +77,8 @@ def scan(data, mime):
         if not command(clam + [str(path)]):
             return False
         if mime == "application/pdf":
-            # Parse structural integrity and render every page under sandbox limits.
-            if not command(["qpdf", "--check", str(path)]):
+            # Validate structure and policy before rendering in the sandbox.
+            if not command(["qpdf", "--check", str(path)]) or not passive_pdf(path):
                 return False
             return command(["mutool", "draw", "-F", "png", "-r", "36", "-w", "1500", "-h", "1500", "-o", os.devnull, str(path)])
         from PIL import Image
