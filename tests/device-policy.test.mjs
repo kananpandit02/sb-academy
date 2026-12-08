@@ -19,13 +19,25 @@ test('multi-role accounts share the strictest verified limits',()=>{
  assert.deepEqual(effectiveDevicePolicy(['educator','developer','admin','super_admin','free_student']),{registeredDevices:2,simultaneousSessions:1});
  assert.deepEqual(effectiveDevicePolicy(['educator']),{registeredDevices:3,simultaneousSessions:2});
 });
-test('workspace and privileged guard retain pilot gate and validation',async()=>{
+test('workspace and privileged guard retain explicit release gate and validation',async()=>{
  for(const path of ['apps/web/app/[locale]/account/page.tsx','apps/web/lib/auth/privileged-access.ts']){
   const code=await read(path);
-  assert.match(code,/NODE_ENV!=='production'/);
-  assert.match(code,/AUTH_DEVICE_MANAGEMENT_PILOT==='true'/);
+  assert.match(code,/deviceManagementEnabled\(\)/);
   assert.match(code,/await validateCurrentDevice\(\)/);
  }
+ const gate=await read('apps/web/lib/auth/device-release-gate.ts');
+ const gateJs=ts.transpileModule(gate.replace("import 'server-only';",''),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+ const {deviceManagementEnabled}=await import('data:text/javascript;base64,'+Buffer.from(gateJs).toString('base64'));
+ const keys=['NODE_ENV','AUTH_DEVICE_MANAGEMENT_ENABLED','AUTH_DEVICE_MANAGEMENT_PILOT'];
+ const prior=keys.map(k=>process.env[k]);
+ try{
+  for(const mode of ['production','development'])for(const enabled of [undefined,'false','true'])for(const pilot of [undefined,'false','true']){
+   process.env.NODE_ENV=mode;
+   if(enabled===undefined)delete process.env.AUTH_DEVICE_MANAGEMENT_ENABLED;else process.env.AUTH_DEVICE_MANAGEMENT_ENABLED=enabled;
+   if(pilot===undefined)delete process.env.AUTH_DEVICE_MANAGEMENT_PILOT;else process.env.AUTH_DEVICE_MANAGEMENT_PILOT=pilot;
+   assert.equal(deviceManagementEnabled(),mode==='production'?enabled==='true':pilot==='true');
+  }
+ }finally{keys.forEach((k,i)=>{if(prior[i]===undefined)delete process.env[k];else process.env[k]=prior[i];});}
  const action=await read('apps/web/app/[locale]/account/mfa-actions.ts');
  assert.ok(action.indexOf('challengeAndVerify')<action.indexOf('await admitCurrentDevice()'));
 });
