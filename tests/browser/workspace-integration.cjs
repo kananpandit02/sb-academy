@@ -183,6 +183,8 @@ async function measureWorkspaceRequests(sessions) {
   let totalFailures = 0;
   for (const clients of [10, 50, 100, 250, 500, 1000]) {
     const durations = [];
+    const failureKinds = {};
+    const recordFailure = kind => { failureKinds[kind]=(failureKinds[kind]??0)+1; };
     const byWorkspace = new Map(sessions.map(({title}) => [title, []]));
     const start = performance.now();
     await Promise.all(Array.from({length:clients}, async (_,index) => {
@@ -197,8 +199,8 @@ async function measureWorkspaceRequests(sessions) {
           const elapsed = performance.now() - started;
           durations.push(elapsed);
           byWorkspace.get(title).push(elapsed);
-        }
-      } catch {}
+        } else recordFailure(response.status===200 ? 'workspace_not_rendered' : 'http_'+response.status);
+      } catch(error) { recordFailure(error.name ?? 'request_error'); }
     }));
     const p95 = samples => {
       samples.sort((a,b) => a - b);
@@ -207,7 +209,7 @@ async function measureWorkspaceRequests(sessions) {
     const failures = clients - durations.length;
     totalFailures += failures;
     console.log(JSON.stringify({
-      concurrentRequests:clients, failures,
+      concurrentRequests:clients, failures, failureKinds,
       p95Ms:p95(durations),
       workspaceP95Ms:Object.fromEntries([...byWorkspace].map(([title, samples]) => [title, p95(samples)])),
       durationMs:Math.round(performance.now() - start),
