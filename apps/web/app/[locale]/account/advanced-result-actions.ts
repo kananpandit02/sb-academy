@@ -17,6 +17,7 @@ export async function loadAdvancedScorecard(id:unknown,exam:unknown){
  if(!uuid(id)||!uuid(exam))return null;
  try{const a=await student();if(!a)return null;const {data:d,error}=await a.client.rpc('my_advanced_scorecard',{p_attempt:id});
  if(error||!d||d.id!==id||d.exam_id!==exam||(d.series_id!==null&&!uuid(d.series_id))||!num(d.score)||d.score<0||!Array.isArray(d.questions)||d.questions.length>100||!d.questions.every((q:any)=>count(q.position)&&q.position>0&&q.position<=100&&num(q.maximum)&&q.maximum>0&&num(q.awarded)&&q.awarded>=0&&q.awarded<=q.maximum&&(q.feedback===null||typeof q.feedback==='string'&&q.feedback.length<=4000)))return null;
+ if(new Set(d.questions.map((q:{position:number})=>q.position)).size!==d.questions.length||d.score>d.questions.reduce((total:number,q:{maximum:number})=>total+q.maximum,0))return null;
  let rank:{rank:number;participants:number}|null=null;
  if(process.env.ADVANCED_RANKINGS_PILOT==='true'){const r=await a.client.rpc('my_advanced_exam_rank',{p_exam:exam});if(!r.error&&count(r.data?.rank)&&count(r.data?.participants)&&r.data.rank>0&&r.data.rank<=r.data.participants)rank={rank:r.data.rank,participants:r.data.participants};}
  return {seriesId:d.series_id as string|null,score:Number(d.score),questions:(d.questions as {position:number;maximum:number;awarded:number;feedback:string|null}[]).map(q=>({position:Number(q.position),maximum:Number(q.maximum),awarded:Number(q.awarded),feedback:q.feedback as string|null})),rank};
@@ -27,7 +28,7 @@ export async function releaseAdvancedResults(id:unknown,confirmed:unknown){if(!u
 
 export async function loadAdvancedScopeRank(exam:unknown,scope:unknown){
  if(process.env.ADVANCED_RANKINGS_PILOT!=='true'||!uuid(exam)||typeof scope!=='string'||!['exam','series','batch','academy','week','month','improvement','subject'].includes(scope))return null;
- try{const a=await student();if(!a)return null;const {data:d,error}=await (scope==='subject'?a.client.rpc('my_advanced_subject_rank',{p_exam:exam}):a.client.rpc('my_advanced_scope_rank',{p_exam:exam,p_scope:scope}));return !error&&count(d?.rank)&&count(d?.participants)&&count(d?.exams)&&d.rank>0&&d.rank<=d.participants?{rank:Number(d.rank),participants:Number(d.participants),exams:Number(d.exams)}:null;}catch{return null;}
+ try{const a=await student();if(!a)return null;const {data:d,error}=await (scope==='subject'?a.client.rpc('my_advanced_subject_rank',{p_exam:exam}):a.client.rpc('my_advanced_scope_rank',{p_exam:exam,p_scope:scope}));return !error&&count(d?.rank)&&count(d?.participants)&&count(d?.exams)&&d.exams>0&&d.rank>0&&d.rank<=d.participants?{rank:Number(d.rank),participants:Number(d.participants),exams:Number(d.exams)}:null;}catch{return null;}
 }
 
 export async function loadAdvancedSeriesPerformance(series:unknown){
