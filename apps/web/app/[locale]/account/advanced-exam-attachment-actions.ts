@@ -1,4 +1,5 @@
 'use server';
+import {detectExamFile} from '../../../lib/learning/exam-file-validation';
 import {currentAccount} from '../../../lib/auth/server';
 import {readDeviceCredential} from '../../../lib/auth/device-credential';
 import {trustedAuthBackend} from '../../../lib/auth/otp-server';
@@ -24,13 +25,6 @@ function result(data:unknown,id:string,expected:'ready'|'discarded'):Result{
  if(d.status==='invalid'||d.status==='pending'||d.status==='quota'||d.status==='expired')return {status:d.status};
  return {status:'unavailable'};
 }
-function detect(bytes:Uint8Array){
- if(bytes.length<12||bytes.length>2097152)return null;
- if(bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff&&bytes[bytes.length-2]===0xff&&bytes[bytes.length-1]===0xd9)return {format:'jpg',mime:'image/jpeg'};
- if([137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v))return {format:'png',mime:'image/png'};
- if([37,80,68,70,45].every((v,i)=>bytes[i]===v))return {format:'pdf',mime:'application/pdf'};
- return null;
-}
 // Never promote or upload unscanned bytes. A scanner integration is a release blocker.
 // This function is deliberately fail-closed until an approved scanner is implemented.
 async function contentScan(_bytes:Uint8Array,_mime:string):Promise<boolean>{return false;}
@@ -39,7 +33,7 @@ export async function uploadAdvancedExamAttachment(attempt:unknown,question:unkn
  try{
  const c=await context();if(!c)return {status:'unavailable'};
  const file=form.get('file');if(!(file instanceof File)||file.size<12||file.size>2097152)return {status:'invalid'};
- const bytes=new Uint8Array(await file.arrayBuffer()),kind=detect(bytes);
+ const bytes=new Uint8Array(await file.arrayBuffer()),kind=detectExamFile(bytes);
  if(!kind||file.type!==kind.mime)return {status:'invalid'};
  if(!await contentScan(bytes,kind.mime))return {status:'scan_required'};
  const {backend,identity}=c;
@@ -60,4 +54,13 @@ export async function discardAdvancedExamAttachment(attempt:unknown,id:unknown,r
  const {data,error}=await c.backend.rpc('sb_discard_exam_attachment',{...c.identity,p_attempt:attempt,p_attachment:id,p_revision:rev});
  return error?{status:'unavailable'}:result(data,id,'discarded');
  }catch{return {status:'unavailable'};}
+}
+
+export async function listAdvancedExamAttachments(attempt:unknown):Promise<{id:string;question_id:string;format:string;byte_size:number;ready:boolean}[]|null>{
+ if(!uuid(attempt))return null;
+ try{const c=await context();if(!c)return null;const {data,error}=await c.backend.rpc('sb_list_exam_attachments',{...c.identity,p_attempt:attempt});
+ if(error||!Array.isArray(data)||data.length>10)return null;
+ if(!data.every(r=>uuid(r.id)&&uuid(r.question_id)&&['pdf','jpg','png'].includes(r.format)&&Number.isInteger(r.byte_size)&&r.byte_size>=12&&r.byte_size<=2097152&&typeof r.ready==='boolean'))return null;
+ return data.map(r=>({id:r.id,question_id:r.question_id,format:r.format,byte_size:r.byte_size,ready:r.ready}));
+ }catch{return null;}
 }
