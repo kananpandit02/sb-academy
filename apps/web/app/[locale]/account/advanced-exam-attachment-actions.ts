@@ -1,4 +1,5 @@
 'use server';
+import {scanExamContent} from '../../../lib/learning/exam-content-scan';
 import {detectExamFile} from '../../../lib/learning/exam-file-validation';
 import {currentAccount} from '../../../lib/auth/server';
 import {readDeviceCredential} from '../../../lib/auth/device-credential';
@@ -27,7 +28,7 @@ function result(data:unknown,id:string,expected:'ready'|'discarded'):Result{
 }
 // Never promote or upload unscanned bytes. A scanner integration is a release blocker.
 // This function is deliberately fail-closed until an approved scanner is implemented.
-async function contentScan(_bytes:Uint8Array,_mime:string):Promise<boolean>{return false;}
+async function contentScan(bytes:Uint8Array,mime:string):Promise<boolean>{return scanExamContent(bytes,mime);}
 export async function uploadAdvancedExamAttachment(attempt:unknown,question:unknown,rev:unknown,replace:unknown,form:FormData):Promise<Result>{
  if(!uuid(attempt)||!uuid(question)||!revision(rev)||(replace!==null&&!uuid(replace))||!(form instanceof FormData))return {status:'invalid'};
  try{

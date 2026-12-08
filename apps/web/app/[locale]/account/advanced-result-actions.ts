@@ -1,0 +1,26 @@
+'use server';
+import {currentAccount} from '../../../lib/auth/server';
+import {validateCurrentDevice} from '../../../lib/auth/device-session';
+import {privilegedAccount} from '../../../lib/auth/privileged-access';
+const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(v);
+const num=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v);
+const count=(v:unknown):v is number=>num(v)&&Number.isSafeInteger(v)&&v>=0;
+const enabled=()=>process.env.NODE_ENV!=='production'&&['ADVANCED_EXAM_PILOT','ADVANCED_RESULTS_PILOT','AUTH_DEVICE_MANAGEMENT_PILOT'].every(k=>process.env[k]==='true');
+async function student(){if(!enabled())return null;const a=await currentAccount();return a?.profile.role==='student'&&a.profile.status==='active'&&await validateCurrentDevice()?a:null;}
+async function teacher(){return enabled()?privilegedAccount(['educator']):null;}
+export async function loadAdvancedResults(after:unknown=null){
+ if(after!==null&&!uuid(after))return null;
+ try{const a=await student();if(!a)return null;const {data,error}=await a.client.rpc('my_advanced_results',{p_after:after});if(error||!Array.isArray(data)||data.length>51||!data.every(r=>uuid(r.id)&&uuid(r.exam_id)&&typeof r.title==='string'&&r.title.length<=200&&num(r.score)&&num(r.maximum)&&r.maximum>0&&typeof r.released_at==='string'&&Number.isFinite(Date.parse(r.released_at))))return null;
+ const rows=data.slice(0,50).map(r=>({id:String(r.id),exam_id:String(r.exam_id),title:String(r.title),score:Number(r.score),maximum:Number(r.maximum),released_at:String(r.released_at)}));return {rows,next:data.length===51?rows[49].id:null};}catch{return null;}
+}
+export async function loadAdvancedScorecard(id:unknown,exam:unknown){
+ if(!uuid(id)||!uuid(exam))return null;
+ try{const a=await student();if(!a)return null;const {data:d,error}=await a.client.rpc('my_advanced_scorecard',{p_attempt:id});
+ if(error||!d||d.id!==id||!num(d.score)||!Array.isArray(d.questions)||d.questions.length>100||!d.questions.every((q:any)=>count(q.position)&&q.position>0&&q.position<=100&&num(q.maximum)&&q.maximum>0&&num(q.awarded)&&q.awarded<=q.maximum&&(q.feedback===null||typeof q.feedback==='string'&&q.feedback.length<=4000)))return null;
+ let rank:{rank:number;participants:number}|null=null;
+ if(process.env.ADVANCED_RANKINGS_PILOT==='true'){const r=await a.client.rpc('my_advanced_exam_rank',{p_exam:exam});if(!r.error&&count(r.data?.rank)&&count(r.data?.participants)&&r.data.rank>0&&r.data.rank<=r.data.participants)rank={rank:r.data.rank,participants:r.data.participants};}
+ return {score:Number(d.score),questions:d.questions.map((q:any)=>({position:Number(q.position),maximum:Number(q.maximum),awarded:Number(q.awarded),feedback:q.feedback as string|null})),rank};
+ }catch{return null;}
+}
+export async function loadAdvancedExamStatistics(id:unknown){if(!uuid(id))return null;try{const a=await teacher();if(!a)return null;const {data:d,error}=await a.client.rpc('advanced_exam_statistics',{p_exam:id});if(error||!d||!count(d.attempts)||!count(d.submitted)||!count(d.graded)||d.graded>d.submitted||d.submitted>d.attempts||(d.average!==null&&!num(d.average))||!num(d.maximum)||typeof d.released!=='boolean')return null;return {attempts:Number(d.attempts),submitted:Number(d.submitted),graded:Number(d.graded),average:d.average as number|null,maximum:Number(d.maximum),released:Boolean(d.released)};}catch{return null;}}
+export async function releaseAdvancedResults(id:unknown,confirmed:unknown){if(!uuid(id)||confirmed!==true)return 'invalid';try{const a=await teacher();if(!a)return 'unavailable';const {data,error}=await a.client.rpc('release_advanced_exam_results',{p_exam:id,p_confirmed:true});return !error&&['released','invalid','incomplete'].includes(data)?String(data):'unavailable';}catch{return 'unavailable';}}
