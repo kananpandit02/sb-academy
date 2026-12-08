@@ -7,7 +7,7 @@ create function private.exam_auth_session() returns uuid
 language plpgsql stable security definer set search_path='' as $$
 declare sid text:=auth.jwt()->>'session_id'; actor uuid:=auth.uid(); result uuid;
 begin
- if actor is null or sid is null or sid !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then raise exception 'Session unavailable' using errcode='42501';end if;
+ if private.has_admitted_session() is distinct from true or actor is null or sid is null or sid !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then raise exception 'Session unavailable' using errcode='42501';end if;
  select s.id into result from auth.sessions s where s.id=sid::uuid and s.user_id=actor and (s.not_after is null or s.not_after>statement_timestamp());
  if not found then raise exception 'Session unavailable' using errcode='42501';end if;
  return result;

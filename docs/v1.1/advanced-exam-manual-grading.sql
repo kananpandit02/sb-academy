@@ -30,6 +30,7 @@ create function public.advanced_grading_queue(p_exam uuid,p_after uuid default n
 returns table(id uuid,student_id uuid,submitted_at timestamptz,revision integer,pending bigint,complete boolean)
 language plpgsql security definer set search_path='' as $$
 begin
+ if private.has_admitted_session() is distinct from true then raise exception 'Session unavailable' using errcode='42501';end if;
  if not exists(select 1 from private.advanced_exams e where e.id=p_exam and private.assessment_teacher(e.batch_id)) then raise exception 'Not authorized' using errcode='42501';end if;
  return query select t.id,t.student_id,t.submitted_at,t.grading_revision,
  (select count(*) from private.advanced_exam_answers a where a.attempt_id=t.id and a.marks is null),t.score is not null
@@ -39,6 +40,7 @@ create function public.advanced_grading_detail(p_attempt uuid) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare t private.advanced_exam_attempts%rowtype; e private.advanced_exams%rowtype;
 begin
+ if private.has_admitted_session() is distinct from true then raise exception 'Session unavailable' using errcode='42501';end if;
  select * into t from private.advanced_exam_attempts where id=p_attempt and submitted_at is not null for share;
  if not found then raise exception 'Not authorized' using errcode='42501';end if;
  select * into strict e from private.advanced_exams where id=t.exam_id;
@@ -53,6 +55,7 @@ create function public.save_advanced_grade_draft(p_attempt uuid,p_revision integ
 language plpgsql security definer set search_path='' as $$
 declare t private.advanced_exam_attempts%rowtype; e private.advanced_exams%rowtype; q private.advanced_exam_questions%rowtype;
 begin
+ if private.has_admitted_session() is distinct from true then raise exception 'Session unavailable' using errcode='42501';end if;
  select * into t from private.advanced_exam_attempts where id=p_attempt and submitted_at is not null for update;
  if not found then raise exception 'Not authorized' using errcode='42501';end if;
  select * into strict e from private.advanced_exams where id=t.exam_id;
@@ -73,6 +76,7 @@ create function public.commit_advanced_grades(p_attempt uuid,p_revision integer,
 language plpgsql security definer set search_path='' as $$
 declare t private.advanced_exam_attempts%rowtype; e private.advanced_exams%rowtype; total numeric; changes jsonb;
 begin
+ if private.has_admitted_session() is distinct from true then raise exception 'Session unavailable' using errcode='42501';end if;
  select * into t from private.advanced_exam_attempts where id=p_attempt and submitted_at is not null for update;
  if not found then raise exception 'Not authorized' using errcode='42501';end if;
  select * into strict e from private.advanced_exams where id=t.exam_id;

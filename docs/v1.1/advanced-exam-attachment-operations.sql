@@ -12,12 +12,13 @@ create function public.educator_exam_attachment_catalog(p_exam uuid,p_after uuid
 returns table(id uuid,attempt_id uuid,question_id uuid,student_id uuid,format text,byte_size integer)
 language plpgsql security definer set search_path='' as $$
 begin
+ if private.has_admitted_session() is distinct from true then raise exception 'Session unavailable' using errcode='42501';end if;
  if not exists(select 1 from private.advanced_exams e where e.id=p_exam and private.assessment_teacher(e.batch_id)) then raise exception 'Not authorized' using errcode='42501';end if;
  return query select a.id,a.attempt_id,a.question_id,a.student_id,a.format,a.byte_size from private.advanced_exam_attachments a join private.advanced_exam_attempts t on t.id=a.attempt_id where a.exam_id=p_exam and t.submitted_at is not null and a.ready_at is not null and a.discarded_at is null and (p_after is null or a.id>p_after) order by a.id limit 51;
 end $$;
 create function public.educator_exam_attachment_path(p_id uuid) returns text
 language sql stable security definer set search_path='' as $$
- select a.object_path from private.advanced_exam_attachments a join private.advanced_exam_attempts t on t.id=a.attempt_id join private.advanced_exams e on e.id=a.exam_id where a.id=p_id and t.submitted_at is not null and a.ready_at is not null and a.discarded_at is null and private.assessment_teacher(e.batch_id)
+ select a.object_path from private.advanced_exam_attachments a join private.advanced_exam_attempts t on t.id=a.attempt_id join private.advanced_exams e on e.id=a.exam_id where private.has_admitted_session() and a.id=p_id and t.submitted_at is not null and a.ready_at is not null and a.discarded_at is null and private.assessment_teacher(e.batch_id)
 $$;
 alter table private.advanced_exam_attachments add column purged_at timestamptz;
 -- Cleanup candidates: discarded files or abandoned pending reservations of closed attempts.
