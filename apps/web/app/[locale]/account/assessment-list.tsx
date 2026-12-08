@@ -3,13 +3,17 @@ import type {currentAccount} from '../../../lib/auth/server';
 import AssessmentForm from './assessment-form';
 import ExamAttempt from './exam-attempt';
 import AssessmentBuilder from './assessment-builder';
+import TestSeriesWorkspace,{type SeriesRow} from './test-series-workspace';
 import AdvancedQuestionBuilder from './advanced-question-builder';
 import AdvancedQuestionLibrary from './advanced-question-library';
 import QuestionBankWorkspace from './question-bank-workspace';
 type Account=NonNullable<Awaited<ReturnType<typeof currentAccount>>>;
 export default async function AssessmentList({locale,account,batches=[]}:{locale:string;account:Account;batches?:{id:string;title:string}[]}){
  const c=account.client,teacher=account.profile.role==='educator';
+ const managedSeries=process.env.NODE_ENV!=='production'&&process.env.TEST_SERIES_MANAGEMENT_PILOT==='true';
  const [assessments,series,attempts]=await Promise.all([c.from('assessments').select('*').order('opens_at',{ascending:false}).limit(50),c.from('test_series').select('*').limit(100),c.from('assessment_attempts').select('id,assessment_id,student_id,deadline,submitted_at').limit(500)]);
+ const managedRows=(series.data??[]).filter(s=>typeof s.description==='string'&&['draft','published','archived'].includes(s.lifecycle)&&['free','freemium','premium'].includes(s.access_model)&&Number.isSafeInteger(s.revision)) as SeriesRow[];
+ const seriesReady=!series.error&&managedRows.length===(series.data??[]).length;
  const bank=teacher?await c.rpc('list_question_bank'):null;
  const ids=(assessments.data??[]).map(a=>a.id),tids=(attempts.data??[]).map(t=>t.id);
  const [questions,answers]=await Promise.all([ids.length?c.from('assessment_questions').select('*').in('assessment_id',ids).order('position').limit(5000):null,tids.length?c.from('assessment_answers').select('attempt_id,question_id,answer').in('attempt_id',tids).limit(5000):null]);
@@ -17,7 +21,7 @@ export default async function AssessmentList({locale,account,batches=[]}:{locale
  const scoreMap=new Map<string,number|null>((scores.data??[]).map((x:{attempt_id:string;score:number|null})=>[x.attempt_id,x.score]));
  const markMap=new Map<string,number|null>((marks.data??[]).map((x:{attempt_id:string;question_id:string;marks:number|null})=>[x.attempt_id+':'+x.question_id,x.marks]));
  const fmt=(v:string)=>new Date(v).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST';
- return <section className="info-panel"><h2>Assessments &amp; test series</h2>{teacher&&process.env.NODE_ENV!=='production'&&process.env.QUESTION_BANK_MANAGEMENT_PILOT==='true'&&<QuestionBankWorkspace locale={locale}/>}{teacher&&process.env.NODE_ENV!=='production'&&process.env.ADVANCED_QUESTION_PILOT==='true'&&<><AdvancedQuestionBuilder locale={locale}/><AdvancedQuestionLibrary locale={locale}/></>}{teacher&&<AssessmentBuilder locale={locale} batches={batches} series={series.data??[]} bank={bank?.data??[]}/>}
+ return <section className="info-panel"><h2>Assessments &amp; test series</h2>{teacher&&process.env.NODE_ENV!=='production'&&process.env.QUESTION_BANK_MANAGEMENT_PILOT==='true'&&<QuestionBankWorkspace locale={locale}/>}{teacher&&process.env.NODE_ENV!=='production'&&process.env.ADVANCED_QUESTION_PILOT==='true'&&<><AdvancedQuestionBuilder locale={locale}/><AdvancedQuestionLibrary locale={locale}/></>}{teacher&&managedSeries&&(seriesReady&&!assessments.error?<TestSeriesWorkspace locale={locale} batches={batches} series={managedRows} tests={(assessments.data??[]).map(a=>({id:a.id,series_id:a.series_id,title:a.title,published:a.published,opens_at:a.opens_at,closes_at:a.closes_at,duration_minutes:a.duration_minutes}))} partial={managedRows.length>=100||(assessments.data?.length??0)>=50}/>:<p role="alert">Test series management temporarily unavailable.</p>)}{teacher&&<AssessmentBuilder locale={locale} batches={batches} managedSeries={managedSeries} series={managedSeries?managedRows.filter(s=>s.lifecycle!=='archived'&&s.access_model==='free'):series.data??[]} bank={bank?.data??[]}/>}
  {scores.error||marks.error||performance?.error||bank?.error||assessments.error||series.error||attempts.error||questions?.error||answers?.error?<p role="alert">Assessment information unavailable.</p>:(assessments.data??[]).map(a=>{
  const qs=(questions?.data??[]).filter(q=>q.assessment_id===a.id),ts=(attempts.data??[]).filter(t=>t.assessment_id===a.id),t=ts[0];
  const total=qs.reduce((n,q)=>n+q.marks,0);
