@@ -6,6 +6,8 @@ import {revalidatePath} from 'next/cache';
 import {validateQuestionBank} from '../../../lib/learning/question-bank-validation';
 export async function assessmentAction(locale:string,kind:string,f:FormData):Promise<boolean>{
  if(!isLocale(locale))return false;
+ const managedSeries=process.env.NODE_ENV!=='production'&&process.env.TEST_SERIES_MANAGEMENT_PILOT==='true';
+ if(managedSeries&&kind==='series')return false;
  try{
  const student=kind==='start'||kind==='submit'||kind==='autosave'||kind==='expire';
  const a=student?await currentAccount():await privilegedAccount(['educator']);
@@ -15,6 +17,7 @@ export async function assessmentAction(locale:string,kind:string,f:FormData):Pro
  if(kind==='bank'){if(s('questions').length>1000000)return false;const bank=validateQuestionBank(JSON.parse(s('questions')));if(!bank.ok)return false;r=await a.client.rpc('save_question_bank',{p_title:s('title'),p_questions:bank.questions});}
  else if(kind==='series')r=await a.client.rpc('create_test_series',{p_batch:s('batch'),p_title:s('title')});
  else if(kind==='create'){
+ if(managedSeries&&s('series')){const series=await a.client.from('test_series').select('id,lifecycle,access_model').eq('id',s('series')).eq('batch_id',s('batch')).single();if(series.error||!series.data||!['draft','published'].includes(series.data.lifecycle)||series.data.access_model!=='free')return false;}
  if(s('questions').length>1000000)return false;
  const bank=validateQuestionBank(JSON.parse(s('questions')));if(!bank.ok)return false;
  r=await a.client.rpc('create_assessment',{p_batch:s('batch'),p_series:s('series')||null,p_title:s('title'),p_duration:Number(s('duration')),p_open:new Date(s('open')+'+05:30').toISOString(),p_close:new Date(s('close')+'+05:30').toISOString(),p_questions:bank.questions});
