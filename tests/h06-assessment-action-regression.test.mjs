@@ -28,6 +28,10 @@ function actions(file, exports, options = {}) {
   const context = vm.createContext({
     process:{env}, currentAccount:async()=>account,
     validateCurrentDevice:async()=>options.device !== false,
+    admitCurrentDevice:async()=>{
+      calls.push({name:'admitCurrentDevice'});
+      return options.device !== false;
+    },
     privilegedAccount:async(roles)=>roles.includes(account.profile.role)&&account.profile.status==='active'?account:null,
     isLocale:v=>['en','bn','hi'].includes(v), revalidatePath:()=>{}
   });
@@ -109,4 +113,21 @@ test('negative marking survives every result view without weakening score bounds
  assert.equal((await api.loadAdvancedSeriesPerformance(exam)).earned,-2);
  const stats=results({role:'educator',responses:{advanced_exam_statistics:{attempts:1,submitted:1,graded:1,average:-2,maximum:10,released:true}}});
  assert.equal((await stats.api.loadAdvancedExamStatistics(exam)).average,-2);
+});
+
+test('legacy assessment start requires device admission in a production build',async()=>{
+  const form = new FormData();
+  form.set('id',exam);
+  for(const [options, expectedCalls] of [
+    [{status:'pending'}, []],
+    [{role:'educator'}, []],
+    [{device:false}, ['admitCurrentDevice']],
+    [{}, ['admitCurrentDevice','start_assessment']]
+  ]){
+    const {api,calls}=actions('assessment-actions.ts',['assessmentAction'],{
+      env:{NODE_ENV:'production'}, responses:{start_assessment:attempt}, ...options
+    });
+    assert.equal(await api.assessmentAction('en','start',form),expectedCalls.includes('start_assessment'));
+    assert.deepEqual(calls.map(call=>call.name),expectedCalls);
+  }
 });

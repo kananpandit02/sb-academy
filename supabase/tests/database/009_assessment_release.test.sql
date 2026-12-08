@@ -1,11 +1,13 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(25);
 insert into auth.users(id,email,email_confirmed_at) values
 ('60000000-0000-4000-8000-000000000001','exam-owner@example.invalid',now()),
 ('60000000-0000-4000-8000-000000000002','exam-other@example.invalid',now()),
 ('60000000-0000-4000-8000-000000000003','exam-student@example.invalid',now()),
 ('60000000-0000-4000-8000-000000000004','exam-outsider@example.invalid',now());
+insert into auth.sessions(id,user_id,created_at,updated_at) values
+('60000000-0000-4000-8000-000000000023','60000000-0000-4000-8000-000000000003',now(),now());
 update public.profiles set role='educator',status='active' where id in ('60000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000002');
 update public.profiles set status='active' where id in ('60000000-0000-4000-8000-000000000003','60000000-0000-4000-8000-000000000004');
 insert into public.courses(id,title,academic_level,teaching_locale,status) values ('60000000-0000-4000-8000-000000000011','Exam mathematics','UG','en','published');
@@ -35,6 +37,15 @@ set local request.jwt.claims='{"sub":"60000000-0000-4000-8000-000000000003","rol
 select is((select count(*) from public.assessment_questions),0::bigint,'questions hidden before start');
 select ok(public.submit_assignment((select id from public.assignments),'Solution'),'student submission');
 select ok(not public.submit_assignment((select id from public.assignments),'Duplicate'),'duplicate denied');
+select throws_ok($q$select public.start_assessment((select id from public.assessments))$q$,'42501','Session unavailable','student without an admitted session cannot start');
+reset role;
+set local role service_role;
+select is(public.sb_admit_device(
+  '60000000-0000-4000-8000-000000000003','60000000-0000-4000-8000-000000000023',repeat('a',64),'CI browser'
+),'admitted','trusted backend admits the student session');
+reset role;
+set local role authenticated;
+set local request.jwt.claims='{"sub":"60000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal1","session_id":"60000000-0000-4000-8000-000000000023"}';
 select lives_ok($q$select public.start_assessment((select id from public.assessments))$q$,'student starts exam');
 select ok(public.save_assessment_answers((select id from public.assessment_attempts),jsonb_build_object((select id::text from public.assessment_questions),'0')),'autosave answer');
 select ok(public.submit_assessment((select id from public.assessment_attempts),jsonb_build_object((select id::text from public.assessment_questions),'0')),'submit exam');

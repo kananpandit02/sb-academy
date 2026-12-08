@@ -1,4 +1,5 @@
 'use server';
+import {admitCurrentDevice} from '../../../lib/auth/device-session';
 import {currentAccount} from '../../../lib/auth/server';
 import {privilegedAccount} from '../../../lib/auth/privileged-access';
 import {isLocale} from '@sb/i18n';
@@ -35,7 +36,12 @@ export async function assessmentAction(locale:string,kind:string,f:FormData):Pro
  }
  r=await a.client.rpc('publish_assessment',{p_id:s('id')});
  }
- else if(kind==='start')r=await a.client.rpc('start_assessment',{p_id:s('id')});
+ else if(kind==='start'){
+ const assessmentId=s('id');
+ if(a.profile.status!=='active'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(assessmentId))return false;
+ if(!await admitCurrentDevice())return false;
+ r=await a.client.rpc('start_assessment',{p_id:assessmentId});
+ }
  else if(kind==='expire')r=await a.client.rpc('submit_assessment',{p_attempt:s('id'),p_answers:null});
  else if(kind==='submit'||kind==='autosave'){const answers:Record<string,string>={};for(const [k,v] of f.entries())if(k.startsWith('q:')&&typeof v==='string')answers[k.slice(2)]=v;r=await a.client.rpc(kind==='autosave'?'save_assessment_answers':'submit_assessment',{p_attempt:s('id'),p_answers:answers});}
  else if(kind==='release'){r=await a.client.rpc('release_assessment_results',{p_id:s('id')});revalidatePath('/'+locale+'/account');}
