@@ -191,8 +191,13 @@ async function verifyWorkspaces(page) {
       console.log('Free test series draft created through real educator workflow');
       const studio=page.getByRole('heading',{name:'Advanced examination studio',exact:true}).locator('..');
       await studio.getByRole('button',{name:'Load examinations and question collections',exact:true}).click();
+      await studio.getByLabel('Teaching batch',{exact:true}).or(studio.getByRole('alert')).first().waitFor();
+      assert.equal(await studio.getByRole('alert').count(),0,await studio.innerText());
       await studio.getByLabel('Teaching batch',{exact:true}).selectOption({label:'CI Mathematics batch'});
-      await studio.getByLabel('Reviewed question collection',{exact:true}).selectOption({label:'CI Algebra question collection · 1 Questions · 1 Marks · v1'});
+      const collection=studio.getByLabel('Reviewed question collection',{exact:true});
+      const collectionOption=collection.locator('option').filter({hasText:'CI Algebra question collection'});
+      await collectionOption.waitFor({state:'attached'});
+      await collection.selectOption(await collectionOption.getAttribute('value'));
       await studio.getByLabel('Examination title',{exact:true}).fill('CI Advanced Algebra exam');
       const ist = offset => new Date(Date.now()+19800000+offset*60000).toISOString().slice(0,16);
       await studio.getByLabel('Opens (IST)',{exact:true}).fill(ist(30));
