@@ -1,9 +1,10 @@
 import 'server-only';
+import {cache} from 'react';
 import {primaryAccount} from './server';
 
 import {isWorkspaceRole, workspaceRoles, type WorkspaceRole} from './workspace-cookie';
 
-export async function discoverWorkspaces(): Promise<{
+export const discoverWorkspaces = cache(async function(): Promise<{
  current: WorkspaceRole;
  available: WorkspaceRole[];
  membershipReady: boolean;
@@ -19,4 +20,4 @@ export async function discoverWorkspaces(): Promise<{
  if (error || !data) return {current,available:[current],membershipReady:false};
  const available = workspaceRoles.filter(role => role === current || data.some(row => row.role === role));
  return {current,available,membershipReady:true};
-}
+});

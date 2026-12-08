@@ -16,16 +16,15 @@ export default async function AssessmentList({locale,account,batches=[]}:{locale
  const managedSeries=process.env.NODE_ENV!=='production'&&process.env.TEST_SERIES_MANAGEMENT_PILOT==='true';
  const scheduling=managedSeries&&process.env.TEST_SCHEDULING_PILOT==='true';
  const accessPilot=scheduling&&process.env.TEST_ACCESS_PILOT==='true';
- const [assessments,series,attempts]=await Promise.all([c.from('assessments').select('*').order('opens_at',{ascending:false}).limit(50),c.from('test_series').select('*').limit(100),c.from('assessment_attempts').select('id,assessment_id,student_id,deadline,submitted_at').limit(500)]);
+ const [assessments,series,attempts,bank,scores,marks,performance]=await Promise.all([c.from('assessments').select('*').order('opens_at',{ascending:false}).limit(50),c.from('test_series').select('*').limit(100),c.from('assessment_attempts').select('id,assessment_id,student_id,deadline,submitted_at').limit(500),
+ teacher?c.rpc('list_question_bank'):null,c.rpc('visible_assessment_scores'),c.rpc('visible_answer_marks'),teacher?null:c.rpc('student_performance')]);
  const managedRows=(series.data??[]).filter(s=>typeof s.description==='string'&&['draft','published','archived'].includes(s.lifecycle)&&['free','freemium','premium'].includes(s.access_model)&&Number.isSafeInteger(s.revision)) as SeriesRow[];
  const seriesReady=!series.error&&managedRows.length===(series.data??[]).length;
  const scheduleRows=(assessments.data??[]).filter(a=>Number.isSafeInteger(a.scheduling_revision)&&a.scheduling_revision>0&&(a.series_position===null||Number.isSafeInteger(a.series_position))).map(a=>({id:a.id,title:a.title,series_id:a.series_id,published:a.published,opens_at:a.opens_at,closes_at:a.closes_at,duration_minutes:a.duration_minutes,scheduling_revision:a.scheduling_revision,series_position:a.series_position})) as ScheduledTest[];
  const scheduleReady=!assessments.error&&scheduleRows.length===(assessments.data??[]).length;
  const accessReady=scheduleReady&&(assessments.data??[]).every(a=>a.access_model==='free'||a.access_model==='premium');
- const bank=teacher?await c.rpc('list_question_bank'):null;
  const ids=(assessments.data??[]).map(a=>a.id),tids=(attempts.data??[]).map(t=>t.id);
  const [questions,answers]=await Promise.all([ids.length?c.from('assessment_questions').select('*').in('assessment_id',ids).order('position').limit(5000):null,tids.length?c.from('assessment_answers').select('attempt_id,question_id,answer').in('attempt_id',tids).limit(5000):null]);
- const [scores,marks,performance]=await Promise.all([c.rpc('visible_assessment_scores'),c.rpc('visible_answer_marks'),teacher?null:c.rpc('student_performance')]);
  const scoreMap=new Map<string,number|null>((scores.data??[]).map((x:{attempt_id:string;score:number|null})=>[x.attempt_id,x.score]));
  const markMap=new Map<string,number|null>((marks.data??[]).map((x:{attempt_id:string;question_id:string;marks:number|null})=>[x.attempt_id+':'+x.question_id,x.marks]));
  const fmt=(v:string)=>new Date(v).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST';

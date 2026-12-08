@@ -37,8 +37,7 @@ export default async function OperationsWorkspace({locale, role}: {locale: Local
   const courses = await account.client.from('courses').select('id', {count:'exact', head:true}).eq('status', 'published');
   metrics = [{label:t.courses, value:courses.count ?? t.unavailable}];
  } else {
-  const connection = await account.client.from('profiles').select('id').eq('id', account.user.id).single();
-  metrics = [{label:t.data, value:connection.data ? t.connected : t.unavailable}, {label:t.auth, value:t.verified}];
+  metrics = [{label:t.data, value:t.connected}, {label:t.auth, value:t.verified}];
  }
  return <section className="student-workspace" aria-label={title}>
   <header className="info-panel"><h2>{title}</h2>

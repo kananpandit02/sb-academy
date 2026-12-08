@@ -176,6 +176,7 @@ async function measureWorkspaceRequests(sessions) {
   let totalFailures = 0;
   for (const clients of [10, 50, 100, 250, 500, 1000]) {
     const durations = [];
+    const byWorkspace = new Map(sessions.map(({title}) => [title, []]));
     const start = performance.now();
     await Promise.all(Array.from({length:clients}, async (_,index) => {
       const {cookie,title} = sessions[index % sessions.length];
@@ -186,16 +187,22 @@ async function measureWorkspaceRequests(sessions) {
         });
         const html = await response.text();
         if (response.status === 200 && html.includes('>' + title + '</h2>')) {
-          durations.push(performance.now() - started);
+          const elapsed = performance.now() - started;
+          durations.push(elapsed);
+          byWorkspace.get(title).push(elapsed);
         }
       } catch {}
     }));
-    durations.sort((a,b) => a - b);
+    const p95 = samples => {
+      samples.sort((a,b) => a - b);
+      return samples.length ? Math.round(samples[Math.ceil(samples.length * .95) - 1]) : null;
+    };
     const failures = clients - durations.length;
     totalFailures += failures;
     console.log(JSON.stringify({
       concurrentRequests:clients, failures,
-      p95Ms:durations.length ? Math.round(durations[Math.ceil(durations.length * .95) - 1]) : null,
+      p95Ms:p95(durations),
+      workspaceP95Ms:Object.fromEntries([...byWorkspace].map(([title, samples]) => [title, p95(samples)])),
       durationMs:Math.round(performance.now() - start),
     }));
   }
