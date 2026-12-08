@@ -94,4 +94,47 @@ begin
  begin perform public.correct_advanced_grade(a,q,2,9,'ok','Reviewed answer',true); raise exception 'MFA correction bypass'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+-- A second examination begins with an ungraded written answer and a negative objective mark.
+insert into private.advanced_exams(id,batch_id,series_id,title,lifecycle,closes_at,floor_at_zero) values
+ ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','Second exam','published',now()-interval '1 hour',false);
+insert into private.advanced_exam_questions(id,exam_id,marks,position,kind) values
+ ('40000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000002',10,1,'written'),
+ ('40000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000002',5,2,'single');
+insert into private.advanced_exam_attempts(id,exam_id,student_id,submitted_at,deadline,score) values
+ ('50000000-0000-0000-0000-000000000004','20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000002',now(),now(),null),
+ ('50000000-0000-0000-0000-000000000005','20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003',now(),now(),-2);
+insert into private.advanced_exam_answers(attempt_id,question_id,marks) values
+ ('50000000-0000-0000-0000-000000000004','40000000-0000-0000-0000-000000000002',null),
+ ('50000000-0000-0000-0000-000000000004','40000000-0000-0000-0000-000000000003',-5),
+ ('50000000-0000-0000-0000-000000000005','40000000-0000-0000-0000-000000000002',0),
+ ('50000000-0000-0000-0000-000000000005','40000000-0000-0000-0000-000000000003',-2);
+set local role authenticated;
+do $lifecycle$
+declare e uuid:='20000000-0000-0000-0000-000000000002'; a uuid:='50000000-0000-0000-0000-000000000004'; q uuid:='40000000-0000-0000-0000-000000000002'; r jsonb;
+begin
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+ perform set_config('request.jwt.claims','{"session_id":"90000000-0000-0000-0000-000000000001","aal":"aal2"}',true);
+ if public.release_advanced_exam_results(e,true) is distinct from 'incomplete' then raise exception 'Ungraded exam published';end if;
+ if public.commit_advanced_grades(a,1,true)->>'status' is distinct from 'incomplete' then raise exception 'Missing draft accepted';end if;
+ if public.save_advanced_grade_draft(a,1,q,11,'invalid')->>'status' is distinct from 'invalid' then raise exception 'Overmaximum draft accepted';end if;
+ r:=public.save_advanced_grade_draft(a,1,q,1,'Reviewed written answer');
+ if r is distinct from '{"status":"saved","revision":2}'::jsonb then raise exception 'Draft save failed: %',r;end if;
+ if public.save_advanced_grade_draft(a,1,q,2,'stale')->>'status' is distinct from 'conflict' then raise exception 'Stale draft accepted';end if;
+ if public.commit_advanced_grades(a,2,false)->>'status' is distinct from 'invalid' then raise exception 'Unconfirmed grading accepted';end if;
+ r:=public.commit_advanced_grades(a,2,true);
+ if r is distinct from '{"status":"committed","revision":3}'::jsonb then raise exception 'Grade commitment failed: %',r;end if;
+ if (public.advanced_grading_detail(a)->>'score')::numeric is distinct from -4::numeric then raise exception 'Negative total lost';end if;
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+ perform set_config('request.jwt.claims','{"session_id":"90000000-0000-0000-0000-000000000002","aal":"aal1"}',true);
+ if public.my_advanced_scorecard(a) is not null then raise exception 'Committed but unpublished grade exposed';end if;
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+ perform set_config('request.jwt.claims','{"session_id":"90000000-0000-0000-0000-000000000001","aal":"aal2"}',true);
+ if public.release_advanced_exam_results(e,true) is distinct from 'released' then raise exception 'Graded exam publication failed';end if;
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+ perform set_config('request.jwt.claims','{"session_id":"90000000-0000-0000-0000-000000000002","aal":"aal1"}',true);
+ if (public.my_advanced_scorecard(a)->>'score')::numeric is distinct from -4::numeric then raise exception 'Published negative result missing';end if;
+ r:=public.my_advanced_scope_rank(e,'improvement');
+ if r is distinct from '{"rank":2,"participants":2,"exams":2}'::jsonb then raise exception 'Improvement ranking failed: %',r;end if;
+end $lifecycle$;
+reset role;
 rollback;
