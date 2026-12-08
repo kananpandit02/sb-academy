@@ -65,3 +65,16 @@ export async function removeCurrentAccountDevice(deviceId:unknown):Promise<boole
   return !error&&data===true;
  }catch{return false;}
 }
+
+export async function recoverCurrentStudentExam(attemptId:unknown):Promise<'recovered'|'active'|'expired'|'submitted'|'limit'|'unavailable'>{
+ if(!managementEnabled()||process.env.ADVANCED_EXAM_RECOVERY_PILOT!=='true'||typeof attemptId!=='string'||!uuid.test(attemptId))return 'unavailable';
+ try{
+  const account=await currentAccount();
+  if(!account||account.profile.role!=='student'||account.profile.status!=='active')return 'unavailable';
+  const identity=await verifiedIdentity(),digest=await readDeviceCredential();
+  if(!identity||identity.user!==account.user.id||!digest)return 'unavailable';
+  const {data,error}=await trustedAuthBackend().rpc('sb_recover_advanced_exam',{p_user:identity.user,p_session:identity.session,p_digest:digest,p_attempt:attemptId});
+  if(error)return 'unavailable';
+  return data==='recovered'||data==='active'||data==='expired'||data==='submitted'||data==='limit'?data:'unavailable';
+ }catch{return 'unavailable';}
+}
