@@ -1,7 +1,7 @@
 name: Authenticated workspace integration
 on:
   push:
-    branches: [feat/v1.1-complete-release]
+    branches: [feat/v1.1-complete-release, fix/v1.1-production-experience]
     paths:
       - 'apps/web/**'
       - 'supabase/migrations/**'

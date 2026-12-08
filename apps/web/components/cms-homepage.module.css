@@ -23,3 +23,5 @@
 .universeChoices button{border:1px solid #73679b;border-radius:999px;background:#171b35;color:#eeeaff;padding:.65rem 1rem;min-height:44px;cursor:pointer;font:inherit}
 .universeChoices button[aria-pressed="true"]{background:#40316b;border-color:#d8c2ff;color:#fff}
 .universeChoices button:focus-visible{outline:2px solid #67e8f9;outline-offset:3px}
+
+.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.secondary{background:transparent;border:1px solid #a78bfa;color:white}.hero{padding:clamp(2rem,6vw,5rem) max(24px,calc((100vw - 1200px)/2));min-height:32rem}.hero h1{font-size:clamp(2.5rem,5vw,4.5rem)}.section[data-kind="campaign"]{max-width:min(75rem,calc(100% - 2rem))}.section :global(.course){background:#151e36;color:#f3f4ff;border-color:#465374}.section :global(.course p),.section :global(.course-head){color:#cbd5ee}.section :global(.card-link){color:#e0d7ff}@media(max-width:760px){.hero{min-height:auto;padding:2.5rem 1.25rem}}

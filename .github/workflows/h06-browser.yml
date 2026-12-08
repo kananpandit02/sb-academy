@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   pull_request:
   push:
-    branches: [feat/v1.1-complete-release]
+    branches: [feat/v1.1-complete-release, fix/v1.1-production-experience]
 permissions:
   contents: read
 jobs:
