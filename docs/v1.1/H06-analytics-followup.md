@@ -1,0 +1,2 @@
+# H.06 analytics follow-up
+Adds subject-specific private rank candidate, immutable subject classification after release, own advanced-series aggregate RPC, weighted metric unit tests and student attachment translations. No database grants. Subject assignment UI and series analytics UI are not implemented. Subject configuration must be reviewed before release; cross-cohort ranking needs privacy/comparability review. Scanner deployment, automated maintenance scheduling, actual storage telemetry and full security/build/browser testing remain blockers. No production changes.
