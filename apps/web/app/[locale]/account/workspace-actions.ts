@@ -18,14 +18,13 @@ export async function switchWorkspace(locale: string, form: FormData) {
  }
  if (!isWorkspaceRole(role) || account.profile.status !== 'active') redirect(path + '?workspaceError=1');
 
- const {data, error} = await account.client.auth.getClaims();
- const claims = data?.claims;
- if (error || claims?.aal !== 'aal2' || typeof claims.session_id !== 'string') redirect(path + '?workspaceError=1');
+ const {aal,sessionId}=account.claims;
+ if(aal!=='aal2'||!sessionId)redirect(path+'?workspaceError=1');
 
  const client = await authClient(role);
  const selection = await client.rpc('selected_account_workspace');
  if (selection.error || selection.data !== role) redirect(path + '?workspaceError=1');
 
- await setWorkspaceSelection({session: claims.session_id, role});
+ await setWorkspaceSelection({session: sessionId, role});
  redirect(path);
 }

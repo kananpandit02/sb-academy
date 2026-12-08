@@ -12,11 +12,17 @@ export async function authClient(workspace?: WorkspaceRole){
 export const primaryAccount=cache(async function(){
  if(!authConfigured())return null;
  const client=await authClient();
- const {data:{user},error}=await client.auth.getUser();
+ const {data:sessionData,error:sessionError}=await client.auth.getSession();
+ const token=sessionData.session?.access_token;
+ if(sessionError||!token)return null;
+ // Validate this exact token with Auth before reading its assurance or session ID.
+ const {data:{user},error}=await client.auth.getUser(token);
  if(error||!user||!user.email_confirmed_at)return null;
+ const claims=readVerifiedClaims(token,user.id);
+ if(!claims)return null;
  const {data:profile,error:profileError}=await client.from('profiles').select('id,display_name,role,status').eq('id',user.id).single();
  if(profileError||!profile)return null;
- return {client,user,profile};
+ return {client,user,profile,claims};
 });
 
 export const currentAccount=cache(async function(){
@@ -24,10 +30,20 @@ export const currentAccount=cache(async function(){
  if(!primary)return null;
  const selected=await workspaceSelection();
  if(!selected)return primary;
- const claims=await primary.client.auth.getClaims();
- if(claims.error||claims.data?.claims.session_id!==selected.session)return primary;
+ if(primary.claims.sessionId!==selected.session)return primary;
  const client=await authClient(selected.role);
  const {data,error}=await client.rpc('selected_account_workspace');
  if(error||data!==selected.role)return null;
  return {...primary,client,profile:{...primary.profile,role:selected.role}};
 });
+
+
+function readVerifiedClaims(token:string,userId:string){
+ try{
+  const payload:unknown=JSON.parse(Buffer.from(token.split('.')[1]??'','base64url').toString('utf8'));
+  if(!payload||typeof payload!=='object'||!('sub' in payload)||payload.sub!==userId)return null;
+  const aal='aal' in payload&&(payload.aal==='aal1'||payload.aal==='aal2')?payload.aal:null;
+  const sessionId='session_id' in payload&&typeof payload.session_id==='string'?payload.session_id:null;
+  return {aal,sessionId};
+ }catch{return null;}
+}

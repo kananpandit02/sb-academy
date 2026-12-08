@@ -8,8 +8,7 @@ import {validateCurrentDevice} from './device-session';
 export async function privilegedAccount(allowedRoles:readonly string[]){
  const account=await currentAccount();
  if(!account||account.profile.status!=='active'||account.profile.role==='student'||!allowedRoles.includes(account.profile.role))return null;
- const {data,error}=await account.client.auth.mfa.getAuthenticatorAssuranceLevel();
- if(error||data?.currentLevel!=='aal2')return null;
+ if(account.claims.aal!=='aal2')return null;
  if(process.env.NODE_ENV!=='production'&&process.env.AUTH_DEVICE_MANAGEMENT_PILOT==='true'&&!await validateCurrentDevice())return null;
  return account;
 }

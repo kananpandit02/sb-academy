@@ -13,7 +13,7 @@ test('membership foundation restricts client access to self reads',()=>{
 test('workspace discovery requires active account and MFA for staff',()=>{
  const source=read('apps/web/lib/auth/workspace-memberships.ts');
  assert.match(source,/profile\.status !== 'active'/);
- assert.match(source,/currentLevel !== 'aal2'/);
+ assert.match(source,/claims\.aal !== 'aal2'/);
  assert.match(source,/eq\('user_id',account\.user\.id\)/);
  assert.match(source,/if \(error \|\| !data\)/);
  assert.match(source,/membershipReady:false/);
@@ -21,5 +21,13 @@ test('workspace discovery requires active account and MFA for staff',()=>{
 test('existing privileged guard remains authoritative',()=>{
  const source=read('apps/web/lib/auth/privileged-access.ts');
  assert.match(source,/allowedRoles\.includes\(account\.profile\.role\)/);
- assert.match(source,/currentLevel!=='aal2'/);
+ assert.match(source,/claims\.aal!=='aal2'/);
+});
+
+test('server authenticates the exact bearer before using its claims',()=>{
+ const source=read('apps/web/lib/auth/server.ts');
+ assert.match(source,/const token=sessionData\.session\?\.access_token/);
+ assert.match(source,/getUser\(token\)[\s\S]*?if\(error\|\|!user\|\|!user\.email_confirmed_at\)return null;\s*const claims=readVerifiedClaims\(token,user\.id\)/);
+ assert.match(source,/payload\.sub!==userId/);
+ assert.match(source,/client\.rpc\('selected_account_workspace'\)/);
 });
