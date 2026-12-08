@@ -4,11 +4,13 @@ on:
   pull_request:
     paths:
       - 'docs/v1.1/**.sql'
+      - 'tests/sql/**'
       - '.github/workflows/h06-database.yml'
   push:
     branches: [feat/v1.1-complete-release]
     paths:
       - 'docs/v1.1/**.sql'
+      - 'tests/sql/**'
       - '.github/workflows/h06-database.yml'
 permissions:
   contents: read
@@ -48,4 +50,8 @@ jobs:
             psql -X -v ON_ERROR_STOP=1 -f "docs/v1.1/${migration}.sql"
           done
       - name: Assert candidate permissions and RLS
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/v1.1/H06-database-permission-regression.sql
+      - name: Exercise candidate behavior with isolated actors
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/h06-behavior.sql
+      - name: Recheck permissions after rollback
         run: psql -X -v ON_ERROR_STOP=1 -f docs/v1.1/H06-database-permission-regression.sql
