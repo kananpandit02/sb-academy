@@ -1,0 +1,33 @@
+name: H06 browser smoke
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [feat/v1.1-complete-release]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Install isolated browser tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/h06-browser" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/h06-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Browser smoke on local build without credentials
+        run: |
+          npm run start -w @sb/web -- --hostname 127.0.0.1 --port 3100 > "$RUNNER_TEMP/h06-web.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat "$RUNNER_TEMP/h06-web.log"' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3100/en >/dev/null; then break; fi
+            sleep 1
+          done
+          NODE_PATH="$RUNNER_TEMP/h06-browser/node_modules" node tests/browser/h06-smoke.cjs
