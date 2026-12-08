@@ -10,6 +10,9 @@ const equal=(a:Answer|undefined,b:Answer|undefined)=>JSON.stringify(a??null)===J
 export default function AdvancedCbtAttempt({locale,initial,onExit}:{locale:string;initial:Attempt;onExit:()=>void}){
  const t=copy[locale as keyof typeof copy]??copy.en;
  const [attempt,setAttempt]=useState(initial),[answers,setAnswers]=useState(initial.answers),[index,setIndex]=useState(0),[review,setReview]=useState<string[]>([]),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[confirm,setConfirm]=useState(false),[remaining,setRemaining]=useState(Math.max(0,Date.parse(initial.deadline)-Date.parse(initial.server_now))),[numericDraft,setNumericDraft]=useState<Record<string,string>>({}),[invalidNumbers,setInvalidNumbers]=useState<string[]>([]);
+ const [online,setOnline]=useState(true),[reconciling,setReconciling]=useState(false);
+ const network=useRef(true),uncertain=useRef(false);
+ const net=({en:{offline:'Offline — answers remain in this open page. Reconnect before the deadline.',reconnect:'Connection restored. Checking saved answers…',retry:'Retry synchronization',pending:'Unsaved answers remain on this page; they may be lost if you close or refresh it.'},bn:{offline:'অফলাইন — উত্তর এই খোলা পৃষ্ঠায় আছে। সময় শেষ হওয়ার আগে সংযোগ করুন।',reconnect:'সংযোগ ফিরে এসেছে। সংরক্ষিত উত্তর যাচাই হচ্ছে…',retry:'আবার সিঙ্ক করুন',pending:'অসংরক্ষিত উত্তর এই পৃষ্ঠায় আছে। বন্ধ বা রিফ্রেশ করলে হারাতে পারে।'},hi:{offline:'ऑफ़लाइन — उत्तर इस खुले पृष्ठ पर हैं। समय सीमा से पहले कनेक्ट करें।',reconnect:'कनेक्शन लौट आया। सहेजे उत्तर जाँचे जा रहे हैं…',retry:'फिर सिंक करें',pending:'असहेजे उत्तर इस पृष्ठ पर हैं। बंद या रीफ्रेश करने पर खो सकते हैं।'}} as const)[locale as 'en'|'bn'|'hi'];
  const current=useRef(initial.answers),saved=useRef(initial.answers),rev=useRef(initial.revision),lock=useRef(false),clock=useRef({remaining:Date.parse(initial.deadline)-Date.parse(initial.server_now),base:performance.now()}),closed=useRef(!!initial.submitted_at),blocked=useRef(false);
  const dirty=Object.keys({...saved.current,...answers}).some(k=>!equal(saved.current[k],answers[k]));
  const expired=remaining<=0,submitted=status==='submitted'||!!attempt.submitted_at;
@@ -18,7 +21,8 @@ export default function AdvancedCbtAttempt({locale,initial,onExit}:{locale:strin
  function change(id:string,v:Answer){if(lock.current||closed.current||blocked.current||clock.current.remaining-(performance.now()-clock.current.base)<=0)return;current.current={...current.current,[id]:v};setAnswers(current.current);setConfirm(false);}
  function delta(){const out:Record<string,Answer>={};for(const k of Object.keys({...saved.current,...current.current}))if(!equal(saved.current[k],current.current[k]))out[k]=current.current[k]??null;return out;}
  async function perform(final=false,leave=false){
- if(lock.current||closed.current||blocked.current)return;
+ if(lock.current||closed.current||blocked.current||!network.current)return;
+ if(uncertain.current){await reconcile();return;}
  const timeEnded=clock.current.remaining-(performance.now()-clock.current.base)<=0;
  if(timeEnded&&!final){setStatus('expired');return;}
  if(invalidNumbers.length&&!timeEnded&&final){setStatus('invalid');return;}
@@ -28,20 +32,38 @@ export default function AdvancedCbtAttempt({locale,initial,onExit}:{locale:strin
  try{
  const r=final?await submitStudentAdvancedExam(locale,attempt.id,rev.current,timeEnded?null:changes,true):await saveStudentAdvancedAnswers(attempt.id,rev.current,changes);
  setStatus(r.status);
+ if(r.status==='unavailable')uncertain.current=true;
  if(r.status==='saved'){rev.current=r.revision;saved.current={...saved.current,...changes};sync(r.server_now,r.deadline,performance.now()-sentAt);if(leave)onExit();}
  if(r.status==='conflict')blocked.current=true;
  if(r.status==='expired'){clock.current={remaining:0,base:performance.now()};setRemaining(0);}
  if(r.status==='submitted'){closed.current=true;setConfirm(false);setAnswers({});current.current={};saved.current={};setInvalidNumbers([]);setNumericDraft({});}
- }catch{setStatus('unavailable');}finally{lock.current=false;setBusy(false);}
+ }catch{uncertain.current=true;setStatus('unavailable');}finally{lock.current=false;setBusy(false);}
  }
- async function reload(){if(lock.current)return;lock.current=true;setBusy(true);const sentAt=performance.now();try{const a=await readStudentAdvancedAttempt(attempt.id);if(!a){setStatus('conflict');return;}setAttempt(a);setAnswers(a.answers);current.current=a.answers;saved.current=a.answers;rev.current=a.revision;closed.current=!!a.submitted_at;blocked.current=false;setNumericDraft({});setInvalidNumbers([]);setConfirm(false);setIndex(0);sync(a.server_now,a.deadline,performance.now()-sentAt);setStatus(a.submitted_at?'submitted':'saved');}catch{setStatus('conflict');}finally{lock.current=false;setBusy(false);}}
+ async function reconcile(){
+ if(lock.current||closed.current||blocked.current||!network.current)return;
+ lock.current=true;setBusy(true);setReconciling(true);const sentAt=performance.now();
+ try{
+ const a=await readStudentAdvancedAttempt(attempt.id);
+ if(!a||a.exam_id!==attempt.exam_id){setStatus('unavailable');return;}
+ sync(a.server_now,a.deadline,performance.now()-sentAt);
+ if(a.submitted_at){closed.current=true;setAttempt(a);setStatus('submitted');current.current={};saved.current={};setAnswers({});setInvalidNumbers([]);return;}
+ if(Date.parse(a.server_now)>=Date.parse(a.deadline)){uncertain.current=false;setStatus('expired');return;}
+ // Acknowledgement may have been lost. Accept only a remote revision that matches
+ // either the prior acknowledged baseline or the exact local changes.
+ const local=current.current,base=saved.current;
+ if(a.revision<rev.current||Object.keys({...base,...local,...a.answers}).some(k=>!equal(a.answers[k],base[k])&&!equal(a.answers[k],local[k]))){blocked.current=true;setStatus('conflict');return;}
+ saved.current=a.answers;rev.current=a.revision;uncertain.current=false;setStatus('saved');
+ }catch{setStatus('unavailable');}finally{lock.current=false;setBusy(false);setReconciling(false);}
+ }
+ async function reload(){if(lock.current)return;lock.current=true;setBusy(true);const sentAt=performance.now();try{const a=await readStudentAdvancedAttempt(attempt.id);if(!a){setStatus('conflict');return;}setAttempt(a);setAnswers(a.answers);current.current=a.answers;saved.current=a.answers;rev.current=a.revision;closed.current=!!a.submitted_at;blocked.current=false;uncertain.current=false;setNumericDraft({});setInvalidNumbers([]);setConfirm(false);setIndex(0);sync(a.server_now,a.deadline,performance.now()-sentAt);setStatus(a.submitted_at?'submitted':'saved');}catch{setStatus('conflict');}finally{lock.current=false;setBusy(false);}}
  useEffect(()=>{const timer=setInterval(()=>setRemaining(Math.max(0,clock.current.remaining-(performance.now()-clock.current.base))),500);return()=>clearInterval(timer);},[]);
  // Keep one interval per mounted attempt. Countdown renders must not reset the autosave clock.
- const latestPerform=useRef(perform);useEffect(()=>{latestPerform.current=perform;});
- useEffect(()=>{if(submitted||expired||status==='conflict')return;const timer=setInterval(()=>{void latestPerform.current();},10000);return()=>clearInterval(timer);},[submitted,expired,status==='conflict']);
+ const latestPerform=useRef(perform),latestReconcile=useRef(reconcile);useEffect(()=>{latestPerform.current=perform;latestReconcile.current=reconcile;});
+ useEffect(()=>{const update=()=>{network.current=navigator.onLine;setOnline(network.current);if(network.current&&!closed.current&&!blocked.current){uncertain.current=true;void latestReconcile.current();}};const offline=()=>{network.current=false;setOnline(false);};network.current=navigator.onLine;setOnline(network.current);window.addEventListener('online',update);window.addEventListener('offline',offline);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',offline);};},[]);
+ useEffect(()=>{if(submitted||expired||status==='conflict'||!online)return;const timer=setInterval(()=>{void latestPerform.current();},10000);return()=>clearInterval(timer);},[submitted,expired,status==='conflict',online]);
  // At expiry, finalize only the persisted answers. A disconnected client can retry manually.
  const expiryAttempted=useRef(false);
- useEffect(()=>{if(!expired||submitted||busy||status==='conflict'||expiryAttempted.current)return;expiryAttempted.current=true;void latestPerform.current(true);},[expired,submitted,busy,status]);
+ useEffect(()=>{if(!expired||submitted||busy||!online||status==='conflict'||expiryAttempted.current)return;expiryAttempted.current=true;void latestPerform.current(true);},[expired,submitted,busy,status,online]);
  useEffect(()=>{if(!dirty&&!invalidNumbers.length)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty,invalidNumbers.length]);
  const seconds=Math.ceil(remaining/1000),time=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
  const render=(s:string,math:boolean)=>math?<MathPreview source={s} locale={locale}/>:<span style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{s}</span>;
@@ -56,6 +78,6 @@ export default function AdvancedCbtAttempt({locale,initial,onExit}:{locale:strin
  {(q.kind==='blank'||q.kind==='written')&&<label>{t.written}<textarea rows={q.kind==='written'?8:2} maxLength={q.kind==='written'?20000:1000} value={typeof value==='string'?value:''} onChange={e=>change(q.id,e.target.value)}/></label>}
  {q.kind==='matching'&&q.options?.map((o,i)=>{const pairs=Array.isArray(value)?value:Array(q.options!.length).fill(null) as (number|null)[];return <label key={i}>{render(o,q.math)}<select value={pairs[i]??''} onChange={e=>{const p=[...pairs];p[i]=e.target.value===''?null:Number(e.target.value);change(q.id,p);}}><option value="">{t.choose}</option>{q.rightOptions?.map((r,j)=><option key={j} value={j} disabled={pairs.some((v,k)=>k!==i&&v===j)}>{r}</option>)}</select></label>;})}
  <button type="button" onClick={()=>{change(q.id,null);setNumericDraft(old=>({...old,[q.id]:''}));setInvalidNumbers(old=>old.filter(x=>x!==q.id));}}>{t.clear}</button></fieldset><button type="button" disabled={busy} onClick={()=>setReview(old=>old.includes(q.id)?old.filter(x=>x!==q.id):[...old,q.id])}>{review.includes(q.id)?t.unreview:t.review}</button><div style={{display:'flex',flexWrap:'wrap',gap:8}}><button type="button" disabled={index===0||busy} onClick={()=>{setIndex(i=>i-1);setConfirm(false);}}>{t.prev}</button><button type="button" disabled={index>=attempt.questions.length-1||busy} onClick={()=>{setIndex(i=>i+1);setConfirm(false);}}>{t.next}</button></div></div>}</>}
- <p role="status">{busy?t.saving:status&&status!=='saved'?(t[status as keyof typeof t]??t.unavailable):dirty?t.dirty:t.saved}</p>{status==='conflict'?<button type="button" disabled={busy} onClick={()=>void reload()}>{t.reload}</button>:<><button type="button" disabled={disabled||!dirty||!!invalidNumbers.length} onClick={()=>void perform()}>{t.save}</button>{confirm?<><p>{t.warning}</p><button type="button" disabled={busy||(!expired&&!!invalidNumbers.length)} onClick={()=>void perform(true)}>{t.confirm}</button><button type="button" disabled={busy} onClick={()=>setConfirm(false)}>{t.cancel}</button></>:<button type="button" disabled={busy||(!expired&&!!invalidNumbers.length)} onClick={()=>setConfirm(true)}>{t.submit}</button>}</>}
- <button type="button" disabled={busy||dirty||!!invalidNumbers.length||confirm} onClick={onExit}>{t.back}</button>{!expired&&dirty&&status!=='conflict'&&<button type="button" disabled={busy||!!invalidNumbers.length} onClick={()=>void perform(false,true)}>{t.leave}</button>}</section>;
+ {!online&&<p role="alert">{net?.offline??'Offline — keep this page open.'}</p>}{reconciling&&<p role="status">{net?.reconnect??'Checking saved answers…'}</p>}{dirty&&<p className="note">{net?.pending??t.dirty}</p>}{online&&status==='unavailable'&&<button type="button" disabled={busy} onClick={()=>void reconcile()}>{net?.retry??t.save}</button>}<p role="status">{busy?t.saving:status&&status!=='saved'?(t[status as keyof typeof t]??t.unavailable):dirty?t.dirty:t.saved}</p>{status==='conflict'?<button type="button" disabled={busy} onClick={()=>void reload()}>{t.reload}</button>:<><button type="button" disabled={disabled||!online||!dirty||!!invalidNumbers.length} onClick={()=>void perform()}>{t.save}</button>{confirm?<><p>{t.warning}</p><button type="button" disabled={busy||!online||(!expired&&!!invalidNumbers.length)} onClick={()=>void perform(true)}>{t.confirm}</button><button type="button" disabled={busy} onClick={()=>setConfirm(false)}>{t.cancel}</button></>:<button type="button" disabled={busy||!online||(!expired&&!!invalidNumbers.length)} onClick={()=>setConfirm(true)}>{t.submit}</button>}</>}
+ <button type="button" disabled={busy||dirty||!!invalidNumbers.length||confirm} onClick={onExit}>{t.back}</button>{!expired&&dirty&&status!=='conflict'&&<button type="button" disabled={busy||!online||!!invalidNumbers.length} onClick={()=>void perform(false,true)}>{t.leave}</button>}</section>;
 }
