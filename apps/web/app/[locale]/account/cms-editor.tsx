@@ -13,6 +13,7 @@ export default function CmsEditor({locale,versions,publishedId,initial}:{locale:
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[preview,setPreview]=useState(false);
  const [savedId,setSavedId]=useState<string|null>(null);
  const [selected,setSelected]=useState('');
+ const [previewDate,setPreviewDate]=useState('');
  const [publicationBase,setPublicationBase]=useState(publishedId);
  const publicationChanged=publicationBase!==publishedId;
  const change=(id:string,patch:Partial<HomepageSection>)=>{setSections(old=>old.map(s=>s.id===id?{...s,...patch}:s));setSavedId(null);setMessage('');};
@@ -24,6 +25,8 @@ export default function CmsEditor({locale,versions,publishedId,initial}:{locale:
  async function publish(){if(operation.current||!savedId||publicationChanged||!window.confirm('Publish this saved version? This replaces the current pilot homepage.'))return;operation.current=true;setBusy(true);try{const ok=await publishCmsVersion(locale,savedId,publicationBase);setMessage(ok?'Version published.':'Publication failed or another administrator published first. Refresh and review.');if(ok){setPublicationBase(savedId);setSavedId(null);router.refresh();}}catch{setMessage('Publication failed.');}finally{operation.current=false;setBusy(false);}}
  function resetToPublished(){if(operation.current)return;const version=versions.find(v=>v.id===publishedId);const content=version?.content??initial;setSections(content.sections);setSeoTitle(content.seo?.title??'');setSeoDescription(content.seo?.description??'');setSavedId(null);setSelected(version?.id??'');setPublicationBase(publishedId);setMessage('Editor reloaded from the current published version.');}
  const valid=normalized();
+ const previewTime=previewDate?new Date(previewDate):new Date();
+ const previewTimeValid=Number.isFinite(previewTime.getTime());
  const visibleCount=valid?visibleHomepageSections(valid).length:0;
  return <section className="info-panel" aria-labelledby="cms-heading" style={{display:'grid',gap:16}}>
  <header><p className="eyebrow">SΣB ACADEMY · CMS PILOT</p><h2 id="cms-heading">Homepage Content Studio</h2><p>Content locale: {locale.toUpperCase()}. Save an immutable draft before publishing.</p></header>
@@ -45,6 +48,6 @@ export default function CmsEditor({locale,versions,publishedId,initial}:{locale:
  <button type="button" onClick={()=>remove(s.id)}>Remove section</button></fieldset>)}
  <div style={{display:'flex',flexWrap:'wrap',gap:10}}><button type="button" disabled={busy||sections.length>=40} onClick={add}>Add section</button><button type="button" disabled={!valid||busy} onClick={()=>setPreview(!preview)}>{preview?'Hide preview':'Preview content'}</button><ActionButton type="button" busy={busy} disabled={!valid} pendingLabel="Working…" onClick={save}>Save draft</ActionButton><ActionButton type="button" disabled={!savedId||busy||publicationChanged} pendingLabel="Publishing…" onClick={publish}>Publish saved version</ActionButton></div>
  {message&&<p role="status">{message}</p>}
- {preview&&valid&&<section aria-label="Content preview"><h3>Visible sections · preview only</h3>{visibleHomepageSections(valid).map(s=><article key={s.id} className="info-panel"><h4>{s.title}</h4><p style={{whiteSpace:'pre-wrap'}}>{s.description}</p>{s.ctaLabel&&<p>{s.ctaLabel} · {s.ctaHref}</p>}</article>)}</section>}
+ {preview&&valid&&<section aria-label="Content preview"><h3>Visible sections · preview only</h3><label>Preview at local date and time (optional)<input type="datetime-local" value={previewDate} onChange={e=>setPreviewDate(e.target.value)}/></label><p className="note">Preview time affects this preview only, not publication or scheduling.</p>{!previewTimeValid&&<p role="alert">Choose a valid preview date.</p>}{visibleHomepageSections(valid,previewTime).map(s=><article key={s.id} className="info-panel"><h4>{s.title}</h4><p style={{whiteSpace:'pre-wrap'}}>{s.description}</p>{s.ctaLabel&&<p>{s.ctaLabel} · {s.ctaHref}</p>}</article>)}</section>}
  </section>;
 }
