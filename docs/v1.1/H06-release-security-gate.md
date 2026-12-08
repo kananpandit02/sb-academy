@@ -15,3 +15,8 @@ Candidate branch only. No production grants, merge or deployment.
 - Verify multi-session concurrency and expired attempt processing with real schema, localization and eligibility administration. Review grant allowlist and rollback; no production grant until approval.
 - Free-first: disposable CI only; existing institution hardware may host scanner if approved. No paid services provisioned.
 Final decision: HOLD until evidence for all blocking gates is recorded.
+
+## Development baseline checkpoint (2026-12-08)
+- Commit 12a698f: web #126, browser #2 and isolated database #10 passed; scanner #4 passed on previous revision. Authenticated browser and actual scanner endpoint still unverified.
+- Supabase development inspection: 10 registered V1 migrations, 24 application tables with RLS, private study-materials bucket only. Advanced-exam and device schema not activated. Security advisor flagged anonymous execution of rls_auto_enable, 26 authenticated SECURITY DEFINER endpoints (including that function), seven private tables without policies and disabled leaked-password protection. Review permissions, not blanket revoke legitimate authenticated RPCs.
+- Run `tests/sql/h06-staging-preflight.sql` against operator-confirmed development DB before any schema change. It is read-only and reports baseline dependencies, RPC privileges, RLS and storage metadata; it is not a migration runner or UAT substitute. No production deployment. Payments and customer support excluded from V1.1.
