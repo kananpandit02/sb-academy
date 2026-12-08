@@ -14,29 +14,34 @@ export default function AdvancedCbtAttempt({locale,initial,onExit}:{locale:strin
  const dirty=Object.keys({...saved.current,...answers}).some(k=>!equal(saved.current[k],answers[k]));
  const expired=remaining<=0,submitted=status==='submitted'||!!attempt.submitted_at;
  const q=attempt.questions[index],disabled=busy||expired||submitted||status==='conflict';
- function sync(server:string,deadline:string){clock.current={remaining:Date.parse(deadline)-Date.parse(server),base:performance.now()};setRemaining(Math.max(0,clock.current.remaining));}
+ function sync(server:string,deadline:string,roundTrip=0){const now=performance.now();const previous=clock.current.remaining-(now-clock.current.base);clock.current={remaining:Math.max(0,Math.min(previous,Date.parse(deadline)-Date.parse(server)-Math.max(0,roundTrip))),base:now};setRemaining(clock.current.remaining);}
  function change(id:string,v:Answer){if(lock.current||closed.current||blocked.current||clock.current.remaining-(performance.now()-clock.current.base)<=0)return;current.current={...current.current,[id]:v};setAnswers(current.current);setConfirm(false);}
  function delta(){const out:Record<string,Answer>={};for(const k of Object.keys({...saved.current,...current.current}))if(!equal(saved.current[k],current.current[k]))out[k]=current.current[k]??null;return out;}
  async function perform(final=false,leave=false){
  if(lock.current||closed.current||blocked.current)return;
  const timeEnded=clock.current.remaining-(performance.now()-clock.current.base)<=0;
  if(timeEnded&&!final){setStatus('expired');return;}
- if(invalidNumbers.length&&!timeEnded){setStatus('invalid');return;}
- const changes=delta();
+ if(invalidNumbers.length&&!timeEnded&&final){setStatus('invalid');return;}
+ const changes=delta();if(!final){for(const id of invalidNumbers)delete changes[id];if(leave&&invalidNumbers.length)return;}
  if(!final&&!Object.keys(changes).length){if(leave)onExit();return;}
- lock.current=true;setBusy(true);
+ lock.current=true;setBusy(true);const sentAt=performance.now();
  try{
  const r=final?await submitStudentAdvancedExam(locale,attempt.id,rev.current,timeEnded?null:changes,true):await saveStudentAdvancedAnswers(attempt.id,rev.current,changes);
  setStatus(r.status);
- if(r.status==='saved'){rev.current=r.revision;saved.current={...current.current};sync(r.server_now,r.deadline);if(leave)onExit();}
+ if(r.status==='saved'){rev.current=r.revision;saved.current={...saved.current,...changes};sync(r.server_now,r.deadline,performance.now()-sentAt);if(leave)onExit();}
  if(r.status==='conflict')blocked.current=true;
- if(r.status==='expired')setRemaining(0);
- if(r.status==='submitted'){closed.current=true;setConfirm(false);setAnswers({});current.current={};saved.current={};}
+ if(r.status==='expired'){clock.current={remaining:0,base:performance.now()};setRemaining(0);}
+ if(r.status==='submitted'){closed.current=true;setConfirm(false);setAnswers({});current.current={};saved.current={};setInvalidNumbers([]);setNumericDraft({});}
  }catch{setStatus('unavailable');}finally{lock.current=false;setBusy(false);}
  }
- async function reload(){if(lock.current)return;lock.current=true;setBusy(true);try{const a=await readStudentAdvancedAttempt(attempt.id);if(!a){setStatus('conflict');return;}setAttempt(a);setAnswers(a.answers);current.current=a.answers;saved.current=a.answers;rev.current=a.revision;closed.current=!!a.submitted_at;blocked.current=false;setNumericDraft({});setInvalidNumbers([]);setConfirm(false);setIndex(0);sync(a.server_now,a.deadline);setStatus(a.submitted_at?'submitted':'saved');}catch{setStatus('conflict');}finally{lock.current=false;setBusy(false);}}
+ async function reload(){if(lock.current)return;lock.current=true;setBusy(true);const sentAt=performance.now();try{const a=await readStudentAdvancedAttempt(attempt.id);if(!a){setStatus('conflict');return;}setAttempt(a);setAnswers(a.answers);current.current=a.answers;saved.current=a.answers;rev.current=a.revision;closed.current=!!a.submitted_at;blocked.current=false;setNumericDraft({});setInvalidNumbers([]);setConfirm(false);setIndex(0);sync(a.server_now,a.deadline,performance.now()-sentAt);setStatus(a.submitted_at?'submitted':'saved');}catch{setStatus('conflict');}finally{lock.current=false;setBusy(false);}}
  useEffect(()=>{const timer=setInterval(()=>setRemaining(Math.max(0,clock.current.remaining-(performance.now()-clock.current.base))),500);return()=>clearInterval(timer);},[]);
- useEffect(()=>{if(submitted||expired||status==='conflict'||invalidNumbers.length)return;const timer=setInterval(()=>{void perform();},10000);return()=>clearInterval(timer);});
+ // Keep one interval per mounted attempt. Countdown renders must not reset the autosave clock.
+ const latestPerform=useRef(perform);useEffect(()=>{latestPerform.current=perform;});
+ useEffect(()=>{if(submitted||expired||status==='conflict')return;const timer=setInterval(()=>{void latestPerform.current();},10000);return()=>clearInterval(timer);},[submitted,expired,status==='conflict']);
+ // At expiry, finalize only the persisted answers. A disconnected client can retry manually.
+ const expiryAttempted=useRef(false);
+ useEffect(()=>{if(!expired||submitted||busy||status==='conflict'||expiryAttempted.current)return;expiryAttempted.current=true;void latestPerform.current(true);},[expired,submitted,busy,status]);
  useEffect(()=>{if(!dirty&&!invalidNumbers.length)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty,invalidNumbers.length]);
  const seconds=Math.ceil(remaining/1000),time=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
  const render=(s:string,math:boolean)=>math?<MathPreview source={s} locale={locale}/>:<span style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{s}</span>;
