@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(35);
 
 insert into auth.users(id,email,email_confirmed_at) values
 ('b1000000-0000-4000-8000-000000000001','operator@example.invalid',now()),
@@ -68,5 +68,57 @@ select ok(exists(select 1 from public.enrollments where student_id='b1000000-000
 select is((select count(*) from private.approval_audit where target_id='b1000000-0000-4000-8000-000000000002'),2::bigint,'both transitions are audited exactly once');
 select is((select count(*) from private.advanced_rank_eligibility_audit where student_id='b1000000-0000-4000-8000-000000000002'
  and not was_eligible and is_eligible),1::bigint,'ranking eligibility change is audited');
+
+insert into public.account_role_memberships(user_id,role) values('b1000000-0000-4000-8000-000000000001','educator');
+insert into public.course_educators(course_id,educator_id) values
+('b1000000-0000-4000-8000-000000000031','b1000000-0000-4000-8000-000000000001');
+select ok(not has_function_privilege('authenticated','public.grade_assignment(uuid,uuid,integer,text)','execute'),'legacy grade publishing cannot bypass review');
+select ok(not has_function_privilege('authenticated','private.publish_assignment_grades(uuid,uuid[],integer[])','execute'),'internal assignment publication cannot be called directly');
+set local role authenticated;
+set local request.headers='{"x-sb-workspace":"educator"}';
+do $$
+begin
+ perform set_config('sb_test.assignment',public.create_assignment_draft('b1000000-0000-4000-8000-000000000032',
+ 'Text assignment','Explain the calculation.',now()+interval '1 hour',10)::text,true);
+end $$;
+select is((select lifecycle from public.assignments where id=current_setting('sb_test.assignment')::uuid),'draft',
+ 'assigned educator can read the draft');
+set local request.headers='{"x-sb-workspace":"admin"}';
+select throws_ok($$select public.manage_assignment(current_setting('sb_test.assignment')::uuid,0,'publish')$$,
+ '42501','Not authorized','Admin cannot publish on behalf of the educator');
+set local request.headers='{"x-sb-workspace":"educator"}';
+select is(public.manage_assignment(current_setting('sb_test.assignment')::uuid,0,'publish'),'updated','assigned educator publishes the draft');
+set local request.headers='{}';
+set local request.jwt.claims='{"sub":"b1000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal1","session_id":"b1000000-0000-4000-8000-000000000013"}';
+select throws_ok($$select public.submit_assignment(current_setting('sb_test.assignment')::uuid,'Not enrolled')$$,
+ '42501','Not authorized','student outside the batch cannot submit');
+set local request.jwt.claims='{"sub":"b1000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1","session_id":"b1000000-0000-4000-8000-000000000012"}';
+select ok(public.submit_assignment(current_setting('sb_test.assignment')::uuid,'The answer is justified.'),'enrolled student submits a text answer');
+set local request.jwt.claims='{"sub":"b1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","session_id":"b1000000-0000-4000-8000-000000000011"}';
+set local request.headers='{"x-sb-workspace":"educator"}';
+select is(public.save_assignment_grade_draft(current_setting('sb_test.assignment')::uuid,
+ 'b1000000-0000-4000-8000-000000000002',9,'Clear reasoning.',0),'updated','educator saves a private draft grade');
+select throws_ok($$select public.publish_assignment_grades(current_setting('sb_test.assignment')::uuid,
+ array['b1000000-0000-4000-8000-000000000002'::uuid],array[1])$$,
+ '22023','Publication unavailable','publication is denied before the deadline');
+set local request.headers='{}';
+set local request.jwt.claims='{"sub":"b1000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1","session_id":"b1000000-0000-4000-8000-000000000012"}';
+select is((select marks from public.assignment_submissions where assignment_id=current_setting('sb_test.assignment')::uuid),
+ null::integer,'student does not see the draft grade');
+reset role;
+update public.assignments set due_at=now()-interval '1 minute' where id=current_setting('sb_test.assignment')::uuid;
+set local role authenticated;
+set local request.jwt.claims='{"sub":"b1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","session_id":"b1000000-0000-4000-8000-000000000011"}';
+set local request.headers='{"x-sb-workspace":"educator"}';
+select is(public.publish_assignment_grades(current_setting('sb_test.assignment')::uuid,
+ array['b1000000-0000-4000-8000-000000000002'::uuid],array[1]),1,'educator publishes the reviewed revision');
+set local request.headers='{}';
+set local request.jwt.claims='{"sub":"b1000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1","session_id":"b1000000-0000-4000-8000-000000000012"}';
+select is((select marks from public.assignment_submissions where assignment_id=current_setting('sb_test.assignment')::uuid),
+ 9,'student sees the released grade');
+select is((select count(*) from public.assignment_result_notifications where assignment_id=current_setting('sb_test.assignment')::uuid),
+ 1::bigint,'result publication produces one private notification');
+select ok(public.read_assignment_result_notification((select id from public.assignment_result_notifications
+ where assignment_id=current_setting('sb_test.assignment')::uuid)),'recipient acknowledges the notification');
 select * from finish();
 rollback;

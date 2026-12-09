@@ -35,7 +35,7 @@ function actions(file, exports, options = {}) {
     privilegedAccount:async(roles)=>roles.includes(account.profile.role)&&account.profile.status==='active'?account:null,
     isLocale:v=>['en','bn','hi'].includes(v), revalidatePath:()=>{}
   });
-  const gateSource = ['auth/device-release-gate.ts','learning/test-series-release-gate.ts','learning/advanced-question-release-gate.ts','learning/advanced-exam-release-gate.ts','learning/advanced-grading-release-gate.ts','learning/advanced-results-release-gate.ts'].map(path=>readFileSync(new URL('../apps/web/lib/'+path,import.meta.url),'utf8').replace(/^import .*;\s*$/gm,'').replace(/^export function /gm,'function ')).join('\n');
+  const gateSource = ['auth/device-release-gate.ts','learning/test-series-release-gate.ts','learning/advanced-question-release-gate.ts','learning/advanced-exam-release-gate.ts','learning/advanced-grading-release-gate.ts','learning/advanced-results-release-gate.ts','learning/assignment-release-gate.ts'].map(path=>readFileSync(new URL('../apps/web/lib/'+path,import.meta.url),'utf8').replace(/^import .*;\s*$/gm,'').replace(/^export function /gm,'function ')).join('\n');
   vm.runInContext(stripTypeScriptTypes(gateSource,{mode:'strip'}),context);
   const api = vm.runInContext(js+'\n({'+exports.join(',')+'})', context);
   return {api,calls};

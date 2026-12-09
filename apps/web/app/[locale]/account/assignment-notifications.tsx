@@ -1,10 +1,11 @@
 import 'server-only';
+import {assignmentNotificationsEnabled} from '../../../lib/learning/assignment-release-gate';
 import type {currentAccount} from '../../../lib/auth/server';
 import AssignmentNotificationRead from './assignment-notification-read';
 type Account=NonNullable<Awaited<ReturnType<typeof currentAccount>>>;
 const copy={en:{title:'Result notifications',unread:'Unread',event:'Assignment result published',view:'View assignment results',empty:'No result notifications yet.',limited:'Showing the latest 20 notifications.',failed:'Notifications temporarily unavailable.'},bn:{title:'ফলাফলের বিজ্ঞপ্তি',unread:'অপঠিত',event:'অ্যাসাইনমেন্টের ফল প্রকাশিত',view:'অ্যাসাইনমেন্টের ফল দেখুন',empty:'এখনও ফলাফলের বিজ্ঞপ্তি নেই।',limited:'সর্বশেষ ২০টি বিজ্ঞপ্তি দেখানো হচ্ছে।',failed:'বিজ্ঞপ্তি সাময়িকভাবে উপলব্ধ নয়।'},hi:{title:'परिणाम सूचनाएँ',unread:'अपठित',event:'असाइनमेंट परिणाम प्रकाशित',view:'असाइनमेंट परिणाम देखें',empty:'अभी कोई परिणाम सूचना नहीं है।',limited:'नवीनतम 20 सूचनाएँ दिखाई जा रही हैं।',failed:'सूचनाएँ अस्थायी रूप से उपलब्ध नहीं हैं।'}};
 export default async function AssignmentNotifications({locale,account}:{locale:keyof typeof copy;account:Account}){
- if(account.profile.role!=='student'||account.profile.status!=='active'||process.env.NODE_ENV==='production'||process.env.ASSIGNMENT_LIFECYCLE_PILOT!=='true'||process.env.ASSIGNMENT_GRADE_PILOT!=='true'||process.env.ASSIGNMENT_NOTIFICATION_PILOT!=='true')return null;
+ if(account.profile.role!=='student'||account.profile.status!=='active'||!assignmentNotificationsEnabled())return null;
  const t=copy[locale],c=account.client;
  const [inbox,unread]=await Promise.all([c.from('assignment_result_notifications').select('id,assignment_id,published_at,read_at').eq('student_id',account.user.id).order('published_at',{ascending:false}).order('id',{ascending:false}).limit(20),c.from('assignment_result_notifications').select('id',{count:'exact',head:true}).eq('student_id',account.user.id).is('read_at',null)]);
  if(inbox.error||unread.error)return <section className="info-panel" id="student-notifications"><h2>{t.title}</h2><p role="alert">{t.failed}</p></section>;

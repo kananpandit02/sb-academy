@@ -1,4 +1,5 @@
 import 'server-only';
+import {assignmentLifecycleEnabled} from '../../../lib/learning/assignment-release-gate';
 import type {currentAccount} from '../../../lib/auth/server';
 type Account=NonNullable<Awaited<ReturnType<typeof currentAccount>>>;
 const labels={en:{title:'Upcoming academic activities',class:'Live class',assignment:'Assignment deadline',exam:'Exam opens',empty:'No upcoming activities in the next 7 days.',error:'Some activities could not be loaded.',note:'Upcoming dates only; check the full resource lists for current activities.'},bn:{title:'আসন্ন শিক্ষামূলক কার্যক্রম',class:'লাইভ ক্লাস',assignment:'অ্যাসাইনমেন্টের সময়সীমা',exam:'পরীক্ষা শুরু',empty:'আগামী ৭ দিনে কোনো আসন্ন কার্যক্রম নেই।',error:'কিছু কার্যক্রম লোড করা যায়নি।',note:'চলমান কার্যক্রমের জন্য সম্পূর্ণ তালিকা দেখুন।'},hi:{title:'आगामी शैक्षणिक गतिविधियाँ',class:'लाइव कक्षा',assignment:'असाइनमेंट की समय-सीमा',exam:'परीक्षा शुरू',empty:'अगले 7 दिनों में कोई आगामी गतिविधि नहीं है।',error:'कुछ गतिविधियाँ लोड नहीं हो सकीं।',note:'वर्तमान गतिविधियों के लिए पूरी सूची देखें।'}} as const;
@@ -8,7 +9,7 @@ export default async function StudentAgenda({account,locale}:{account:Account;lo
  const classQuery=c.from('live_classes').select('id,title,starts_at').gte('starts_at',start).lt('starts_at',end);
  const pilot=process.env.NODE_ENV!=='production'&&process.env.LIVE_CLASS_PILOT==='true';
  const assignmentQuery=c.from('assignments').select('id,title,due_at').gte('due_at',start).lt('due_at',end);
- const assignmentPilot=process.env.NODE_ENV!=='production'&&process.env.ASSIGNMENT_LIFECYCLE_PILOT==='true';
+ const assignmentPilot=assignmentLifecycleEnabled();
  const [classes,assignments,exams]=await Promise.all([
  (pilot?classQuery.is('cancelled_at',null):classQuery).order('starts_at').limit(20),
  (assignmentPilot?assignmentQuery.eq('lifecycle','published'):assignmentQuery).order('due_at').limit(20),
