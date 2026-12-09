@@ -66,3 +66,26 @@ html[lang=bn],html[lang=hi]{letter-spacing:normal}
 html[lang=bn] :where(h1,h2,h3,button),html[lang=hi] :where(h1,h2,h3,button){letter-spacing:normal;line-height:1.45}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.button{transition:none}}
 @media(forced-colors:active){:where(a,button,input,select,textarea,summary):focus-visible{outline:3px solid Highlight;outline-offset:3px}}
+
+/* Emerald Signature X: approved public navigation; authentication remains server-controlled. */
+.signature-header{position:sticky;top:0;z-index:40;display:grid;gap:0;padding:0 max(16px,calc((100vw - 1240px)/2));background:#062B27;color:#F8F6F0;border-bottom:1px solid #396359;box-shadow:0 4px 16px #062b271a}
+.signature-header-top,.signature-header-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:10px 0}
+.signature-header-bottom{border-top:1px solid #396359}
+.signature-header .brand-lockup strong{color:#F5DFA7}.signature-header .brand-lockup span{color:#D4E5DD}
+.signature-header .header-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+.signature-header .header-tools nav{display:flex;gap:2px}.signature-header .header-tools nav a{min-height:44px;padding:8px;color:#F8F6F0}
+.signature-header .header-tools nav a[aria-current]{background:#095746;color:#fff}
+.signature-header .theme-control select{background:#062B27;color:#F8F6F0;border:1px solid #6B9285;min-height:44px}
+.signature-header .primary-nav{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:4px;min-width:0;flex:1}
+.signature-header .primary-nav a,.signature-header .mobile-nav nav a{color:#F8F6F0;min-height:44px;padding:8px 12px;border-radius:8px;text-decoration:none}
+.signature-header .primary-nav a:hover,.signature-header .mobile-nav nav a:hover{background:#095746}
+.signature-header .signature-auth{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:none}
+.signature-header .signature-auth a{display:inline-flex;justify-content:center;align-items:center;gap:6px;min-height:44px;padding:10px 16px;border-radius:10px;font-weight:650;text-decoration:none;line-height:1.4;overflow-wrap:anywhere}
+.signature-header .signature-signin{border:1px solid #F5DFA7;color:#F5DFA7;background:transparent}.signature-header .signature-signup{border:1px solid #F5DFA7;color:#062B27;background:#F5DFA7}
+.signature-header .signature-signin:hover{background:#095746}.signature-header .signature-signup:hover{background:#fff0c8}
+.signature-header :where(a,summary,select):focus-visible{outline:3px solid #F5DFA7;outline-offset:3px}
+.signature-header .mobile-nav{display:none}.signature-header .mobile-nav summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;list-style:none;color:#F8F6F0}.signature-header .mobile-nav summary::-webkit-details-marker{display:none}
+@media(max-width:850px){.signature-header .desktop-nav{display:none}.signature-header .mobile-nav{display:block;min-width:0}.signature-header .mobile-nav[open] nav{position:absolute;left:12px;right:12px;top:100%;padding:12px;display:grid;gap:4px;background:#062B27;border:1px solid #396359;border-radius:12px;box-shadow:0 10px 24px #0003}.signature-header .signature-auth{flex:1;justify-content:flex-end}.signature-header .signature-header-top{flex-wrap:wrap}.signature-header .header-tools{margin-inline-start:auto}}
+@media(max-width:480px){.signature-header-top,.signature-header-bottom{gap:8px;padding:8px 0}.signature-header .header-tools{justify-content:flex-start;margin:0}.signature-header .header-tools nav a{padding:6px}.signature-header .signature-auth a{padding:8px 12px;flex:1}.signature-header .signature-auth{flex-wrap:nowrap}.signature-header .brand-lockup strong{font-size:1.1rem}.signature-header .brand img{width:38px;height:38px}.signature-header .mobile-nav summary{font-size:.85rem}}
+@media(max-height:500px){.signature-header{position:relative}}
+html{scroll-padding-top:160px}
