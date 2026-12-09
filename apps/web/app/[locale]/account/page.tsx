@@ -6,6 +6,7 @@ import PublicPage from '../../../components/public-page';
 import {currentAccount,primaryAccount} from '../../../lib/auth/server';
 import OperationsWorkspace from './operations-workspace';
 import TeacherStudio from './teacher-studio';
+import CourseDetails from './course-details';
 import StudentDashboard from './student-dashboard';
 import MfaPanel from './mfa-panel';
 import DevicePanel from './device-panel';
@@ -17,11 +18,11 @@ import {validateCurrentDevice} from '../../../lib/auth/device-session';
 import {logout} from '../login/actions';
 export const dynamic='force-dynamic';
 const labels={en:{title:'Your account',pending:'Academic access is unavailable. Check your registration or account status.',active:'Your account is active. Learning portals are under development.',privileged:'Your staff workspace is being prepared.',logout:'Sign out'},bn:{title:'আপনার অ্যাকাউন্ট',pending:'শিক্ষার সুবিধা এখন পাওয়া যাচ্ছে না। আপনার নিবন্ধন বা অ্যাকাউন্টের অবস্থা যাচাই করুন।',active:'আপনার অ্যাকাউন্ট সক্রিয়। শিক্ষার পোর্টাল নির্মাণাধীন।',privileged:'আপনার স্টাফ ওয়ার্কস্পেস প্রস্তুত করা হচ্ছে।',logout:'লগ আউট'},hi:{title:'आपका खाता',pending:'शैक्षणिक पहुँच उपलब्ध नहीं है। अपना पंजीकरण या खाते की स्थिति जाँचें।',active:'आपका खाता सक्रिय है। शिक्षण पोर्टल विकासाधीन हैं।',privileged:'आपका स्टाफ कार्यक्षेत्र तैयार किया जा रहा है।',logout:'साइन आउट'}};
-export default async function Account({params,searchParams}:{params:Promise<{locale:string}>;searchParams:Promise<{deviceStatus?:string|string[],workspaceError?:string}>}){
+export default async function Account({params,searchParams}:{params:Promise<{locale:string}>;searchParams:Promise<{deviceStatus?:string|string[],workspaceError?:string,course?:string|string[]}>}){
  const {locale}=await params;if(!isLocale(locale))notFound();
  const primary=await primaryAccount();if(!primary)redirect('/'+locale+'/login');
  const t=labels[locale];
- const {deviceStatus,workspaceError}=await searchParams;
+ const {deviceStatus,workspaceError,course}=await searchParams;
  const [account,workspaces]=await Promise.all([currentAccount(),discoverWorkspaces()]);
  if(!account){
   const role=primary.profile.role;
@@ -39,8 +40,8 @@ export default async function Account({params,searchParams}:{params:Promise<{loc
  if(!admitted)return <PublicPage label="SΣB Academy" title={t.title}><div className="info-panel account-workspace"><p role="alert">{{en:'Register this device before opening your workspace.',bn:'ওয়ার্কস্পেস খোলার আগে এই ডিভাইস নিবন্ধন করুন।',hi:'कार्यक्षेत्र खोलने से पहले इस डिवाइस को पंजीकृत करें।'}[locale]}</p><DevicePanel locale={locale} status={typeof deviceStatus==='string'?deviceStatus:undefined}/><form action={logout.bind(null,locale)}><FormActionButton type="submit" pendingLabel={{en:"Signing out…",bn:"লগ আউট হচ্ছে…",hi:"साइन आउट हो रहा है…"}[locale]}>{t.logout}</FormActionButton></form></div></PublicPage>;
  const switcher=workspaces&&isWorkspaceRole(p.role)?<WorkspaceSwitcher locale={locale} current={p.role} available={workspaces.available} denied={workspaceError==='1'}/>:null;
  if(!isWorkspaceRole(p.role))redirect('/'+locale+'/login');
- return <WorkspaceShell locale={locale} role={p.role} showAcademic={readyForWorkspace} switcher={switcher} security={<>{(student||(staff&&assured))&&<DevicePanel locale={locale} status={typeof deviceStatus==='string'?deviceStatus:undefined}/>}<form action={logout.bind(null,locale)}><FormActionButton type="submit" pendingLabel={{en:'Signing out securely…',bn:'নিরাপদে লগ আউট হচ্ছে…',hi:'सुरक्षित रूप से साइन आउट हो रहा है…'}[locale]}>{t.logout}</FormActionButton></form></>}>
- {student&&<StudentDashboard locale={locale} account={account}/>}
+ return <WorkspaceShell locale={locale} role={p.role} showAcademic={readyForWorkspace} studentDetail={student&&course!==undefined} switcher={switcher} security={<>{(student||(staff&&assured))&&<DevicePanel locale={locale} status={typeof deviceStatus==='string'?deviceStatus:undefined}/>}<form action={logout.bind(null,locale)}><FormActionButton type="submit" pendingLabel={{en:'Signing out securely…',bn:'নিরাপদে লগ আউট হচ্ছে…',hi:'सुरक्षित रूप से साइन आउट हो रहा है…'}[locale]}>{t.logout}</FormActionButton></form></>}>
+ {student&&(course!==undefined?<CourseDetails locale={locale} account={account} id={course}/>:<StudentDashboard locale={locale} account={account}/>)}
  {!student&&!staff&&<p>{p.status!=='active'?t.pending:p.role==='student'?t.active:t.privileged}</p>}
  {staff&&<MfaPanel locale={locale} factors={factors.map(f=>({id:f.id,status:f.status,factor_type:f.factor_type}))} assured={assured}/>}
  {staff&&p.role==='educator'&&assured&&<TeacherStudio locale={locale}/>}
