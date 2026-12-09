@@ -13,7 +13,6 @@ import AnnouncementList from './announcement-list';
 import MaterialList from './material-list';
 import LiveClassList from './live-class-list';
 import SupportCentre from './support-centre';
-import StudentProfile from './student-profile';
 import StudentCertificates from './student-certificates';
 import StudentAgenda from './student-agenda';
 import StudentPerformance from './student-performance';
@@ -57,7 +56,7 @@ export default async function StudentDashboard({locale,account}:{locale:keyof ty
  <StudentPerformance locale={locale} account={account}/>{advancedExamPilot&&advancedResultsEnabled()&&<AdvancedStudentResults/>}
  <PurchaseHistory locale={locale} account={account}/>
  <StudentCertificates locale={locale} account={account}/>
- <StudentProfile locale={locale} account={account}/>
+
  <SupportCentre locale={locale}/>
 
  {seriesEnabled&&<><IndependentSeriesCatalog locale={locale}/><IndependentSeriesProgress locale={locale} account={account}/></>}
