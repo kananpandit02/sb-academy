@@ -7,6 +7,7 @@ import {currentAccount,primaryAccount} from '../../../lib/auth/server';
 import OperationsWorkspace from './operations-workspace';
 import TeacherStudio from './teacher-studio';
 import CourseDetails from './course-details';
+import AccountProfile from './account-profile';
 import StudentDashboard from './student-dashboard';
 import MfaPanel from './mfa-panel';
 import DevicePanel from './device-panel';
@@ -40,7 +41,7 @@ export default async function Account({params,searchParams}:{params:Promise<{loc
  if(!admitted)return <PublicPage label="SΣB Academy" title={t.title}><div className="info-panel account-workspace"><p role="alert">{{en:'Register this device before opening your workspace.',bn:'ওয়ার্কস্পেস খোলার আগে এই ডিভাইস নিবন্ধন করুন।',hi:'कार्यक्षेत्र खोलने से पहले इस डिवाइस को पंजीकृत करें।'}[locale]}</p><DevicePanel locale={locale} status={typeof deviceStatus==='string'?deviceStatus:undefined}/><form action={logout.bind(null,locale)}><FormActionButton type="submit" pendingLabel={{en:"Signing out…",bn:"লগ আউট হচ্ছে…",hi:"साइन आउट हो रहा है…"}[locale]}>{t.logout}</FormActionButton></form></div></PublicPage>;
  const switcher=workspaces&&isWorkspaceRole(p.role)?<WorkspaceSwitcher locale={locale} current={p.role} available={workspaces.available} denied={workspaceError==='1'}/>:null;
  if(!isWorkspaceRole(p.role))redirect('/'+locale+'/login');
- return <WorkspaceShell locale={locale} role={p.role} showAcademic={readyForWorkspace} studentDetail={student&&course!==undefined} switcher={switcher} security={<>{(student||(staff&&assured))&&<DevicePanel locale={locale} status={typeof deviceStatus==='string'?deviceStatus:undefined}/>}<form action={logout.bind(null,locale)}><FormActionButton type="submit" pendingLabel={{en:'Signing out securely…',bn:'নিরাপদে লগ আউট হচ্ছে…',hi:'सुरक्षित रूप से साइन आउट हो रहा है…'}[locale]}>{t.logout}</FormActionButton></form></>}>
+ return <WorkspaceShell locale={locale} role={p.role} showAcademic={readyForWorkspace} studentDetail={student&&course!==undefined} switcher={switcher} security={<>{readyForWorkspace&&<AccountProfile locale={locale} account={account}/>}{(student||(staff&&assured))&&<DevicePanel locale={locale} status={typeof deviceStatus==='string'?deviceStatus:undefined}/>}<form action={logout.bind(null,locale)}><FormActionButton type="submit" pendingLabel={{en:'Signing out securely…',bn:'নিরাপদে লগ আউট হচ্ছে…',hi:'सुरक्षित रूप से साइन आउट हो रहा है…'}[locale]}>{t.logout}</FormActionButton></form></>}>
  {student&&(course!==undefined?<CourseDetails locale={locale} account={account} id={course}/>:<StudentDashboard locale={locale} account={account}/>)}
  {!student&&!staff&&<p>{p.status!=='active'?t.pending:p.role==='student'?t.active:t.privileged}</p>}
  {staff&&<MfaPanel locale={locale} factors={factors.map(f=>({id:f.id,status:f.status,factor_type:f.factor_type}))} assured={assured}/>}
