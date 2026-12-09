@@ -133,3 +133,6 @@ html[lang=bn] .executive-login .login-card h1,html[lang=hi] .executive-login .lo
 
 /* Teacher Studio uses the approved shared emerald workspace primitives. */
 .teacher-workspace .teacher-course-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}.teacher-workspace .teacher-course-list>article{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--surface);min-width:0;overflow-wrap:anywhere}.teacher-hero{background:linear-gradient(120deg,#062B27,#095746 65%,#217C65)}@media(max-width:760px){.teacher-command-shell{padding-bottom:24px}}
+
+/* Admin Control Centre — scoped presentation only. */
+.admin-hero{background:linear-gradient(115deg,#062B27,#095746 72%,#217C65)}.admin-unavailable-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin-top:18px}.admin-unavailable-grid article{border:1px dashed var(--line);border-radius:12px;padding:14px;min-width:0}.admin-unavailable-grid h3{margin:0 0 8px;font-size:1rem}.admin-control-centre [id]{scroll-margin-top:100px}@media(max-width:760px){.admin-command-shell{padding-bottom:24px}}
