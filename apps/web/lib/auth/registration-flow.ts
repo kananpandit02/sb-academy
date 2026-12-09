@@ -4,7 +4,7 @@ import {productionAuthRequest,publishedConsentVersions} from './production-reque
 import {passwordValid} from './password-policy';
 import {createClient} from '@supabase/supabase-js';
 import {parseRegistration,validateRegistration} from './registration-validation';
-import {reserveOtp,reserveVerification,closeVerification,trustedAuthBackend,otpEmailKey} from './otp-server';
+import {renewRegistrationOtp,reserveOtp,reserveVerification,closeVerification,trustedAuthBackend,otpEmailKey} from './otp-server';
 
 // Every flow checks its own runtime boundary, even when called internally.
 async function assertFlow(ip?:string,consent?:{terms:string;privacy:string}){
@@ -80,4 +80,17 @@ export async function finishRecovery(email:string,challengeId:string,code:string
   const revoked=await client.auth.signOut({scope:'global'});
   return !revoked.error;
  }finally{await client.auth.signOut({scope:'local'});}
+}
+
+export async function resendRegistration(email:string,id:string,ip:string,captchaToken:string,terms:string,privacy:string){
+ await assertFlow(ip,{terms,privacy});
+ const normalized=email.trim().toLowerCase();
+ if(!captchaToken)return {ok:false} as const;
+ const quota=await renewRegistrationOtp(id,normalized,ip,terms,privacy);
+ if(!quota.allowed)return {ok:false} as const;
+ // The provider verifies the fresh CAPTCHA. Return the replacement challenge
+ // even on provider rejection, since the previous challenge is already closed.
+ // Do not disclose provider account existence or claim confirmed delivery.
+ await provider().auth.resend({type:'signup',email:normalized,options:{captchaToken}}).catch(()=>undefined);
+ return {ok:true,challengeId:quota.challengeId} as const;
 }
