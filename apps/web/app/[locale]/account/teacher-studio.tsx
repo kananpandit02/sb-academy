@@ -11,6 +11,7 @@ import TeacherCourseFilter from './teacher-course-filter';
 import BatchSummary from './batch-summary';
 import CourseLifecycle from './course-lifecycle';
 import LiveClassForm from './live-class-form';
+import SupportCentre from './support-centre';
 import AcademicForms from './academic-forms';
 import {privilegedAccount} from '../../../lib/auth/privileged-access';
 const copy={
@@ -49,5 +50,6 @@ export default async function TeacherStudio({locale}:{locale:keyof typeof copy})
  <div id="teacher-assessments"><AssessmentList locale={locale} account={a} batches={publishedBatches}/></div>
  <div id="teacher-announcements"><AnnouncementList locale={locale} account={a}/><AnnouncementForm locale={locale} batches={publishedBatches}/></div>
  </>}
+ <SupportCentre locale={locale} educator/>
  </section>;
 }
