@@ -28,6 +28,10 @@ function provider(){
  if(!url||!key)throw new Error('Auth unavailable');
  return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
 }
+// Cleanup is best effort: a transport exception must not mask the flow outcome.
+async function providerSessionCleanup(client:ReturnType<typeof provider>){
+ try{await client.auth.signOut({scope:'local'});}catch{/* No session is transferred to the browser. */}
+}
 export async function beginRegistration(raw:unknown,ip:string,captchaToken:string,termsVersion:string,privacyVersion:string){
  await assertFlow(ip,{terms:termsVersion,privacy:privacyVersion});
  const input=parseRegistration(raw);
@@ -44,10 +48,14 @@ export async function beginRegistration(raw:unknown,ip:string,captchaToken:strin
  const proofHash=createHash('sha256').update(proof,'utf8').digest('hex');
  const permit=await trustedAuthBackend().rpc('sb_authorize_signup',{p_id:quota.challengeId,p_email_key:otpEmailKey(checked.email),p_email:checked.email,p_proof_hash:proofHash});
  if(permit.error||permit.data!==true)throw new Error('Registration authorization unavailable');
- const {data,error}=await provider().auth.signUp({email:checked.email,password:input.password,options:{captchaToken,data:{sb_signup_proof:proof}}});
+ const signupClient=provider();
+ const {data,error}=await signupClient.auth.signUp({email:checked.email,password:input.password,options:{captchaToken,data:{sb_signup_proof:proof}}});
  // Never expose provider errors, identities or existence of an account.
  // A session at signup indicates unsafe confirmation configuration.
- if(data.session)throw new Error('Email confirmation required');
+ if(data.session){
+  await providerSessionCleanup(signupClient);
+  throw new Error('Email confirmation required');
+ }
  return {ok:true,challengeId:quota.challengeId,deliveryAccepted:!error} as const;
 }
 // Profile and consent are read only from the immutable staged registration.
@@ -57,7 +65,10 @@ export async function finishRegistration(email:string,challengeId:string,code:st
  if(!/^\d{6}$/.test(code)||!await reserveVerification(challengeId,'registration',normalized))return false;
  const client=provider();
  const {data,error}=await client.auth.verifyOtp({email:normalized,token:code,type:'signup'});
- if(error||!data.user?.email_confirmed_at||!data.session||data.user.email?.toLowerCase()!==normalized)return false;
+ if(error||!data.user?.email_confirmed_at||!data.session||data.user.email?.toLowerCase()!==normalized){
+  if(data.session)await providerSessionCleanup(client);
+  return false;
+ }
  let sessionTransferred=false;
  try{
   const result=await trustedAuthBackend().rpc('complete_student_registration',{p_id:challengeId,p_email_key:otpEmailKey(normalized),p_user_id:data.user.id,p_email:normalized});
@@ -67,7 +78,7 @@ export async function finishRegistration(email:string,challengeId:string,code:st
   if(established.error||established.data.user?.id!==data.user.id||!established.data.session)return false;
   sessionTransferred=true;
   return true;
- }finally{if(!sessionTransferred)await client.auth.signOut({scope:'local'});}
+ }finally{if(!sessionTransferred)await providerSessionCleanup(client);}
 }
 export async function beginRecovery(email:string,ip:string,captchaToken:string){
  await assertFlow(ip);
@@ -85,14 +96,17 @@ export async function finishRecovery(email:string,challengeId:string,code:string
  if(!await reserveVerification(challengeId,'recovery',normalized))return false;
  const client=provider();
  const {data,error}=await client.auth.verifyOtp({email:normalized,token:code,type:'recovery'});
- if(error||!data.user||!data.session||data.user.email?.toLowerCase()!==normalized)return false;
+ if(error||!data.user||!data.session||data.user.email?.toLowerCase()!==normalized){
+  if(data.session)await providerSessionCleanup(client);
+  return false;
+ }
  try{
   if(!await closeVerification(challengeId,'recovery',normalized))return false;
   const result=await client.auth.updateUser({password});
   if(result.error)return false;
   const revoked=await client.auth.signOut({scope:'global'});
   return !revoked.error;
- }finally{await client.auth.signOut({scope:'local'});}
+ }finally{await providerSessionCleanup(client);}
 }
 
 export async function resendRegistration(email:string,id:string,ip:string,captchaToken:string,terms:string,privacy:string){
