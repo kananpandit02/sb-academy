@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(35);
 
 insert into auth.users(id,email,email_confirmed_at) values
 ('c1000000-0000-4000-8000-000000000001','graded-educator@example.invalid',now()),
@@ -51,8 +51,15 @@ begin
  if public.manage_advanced_exam_draft(exam,1,'publish') <> 'updated' then raise exception 'Could not publish fixture examination';end if;
  perform set_config('sb_test.exam_id',exam::text,true);
 end $$;
+select is(jsonb_array_length(public.advanced_exam_subject_options(current_setting('sb_test.exam_id')::uuid)->'choices'),
+ 8,'assigned educator can load the academy taxonomy');
+select is(public.set_advanced_exam_subject(current_setting('sb_test.exam_id')::uuid,null,'unconfigured'),
+ 'invalid','subject must be in the configured taxonomy');
+select is(public.set_advanced_exam_subject(current_setting('sb_test.exam_id')::uuid,null,'mathematics'),
+ 'updated','assigned educator maps the exam subject');
+select is(public.set_advanced_exam_subject(current_setting('sb_test.exam_id')::uuid,null,'algebra'),
+ 'conflict','stale subject edits do not overwrite the mapping');
 reset role;
-insert into private.advanced_exam_subjects(exam_id,subject) values(current_setting('sb_test.exam_id')::uuid,'mathematics');
 update private.advanced_exams set opens_at=now()-interval '1 hour',closes_at=now()+interval '1 hour'
 where id=current_setting('sb_test.exam_id')::uuid;
 do $$
@@ -76,6 +83,8 @@ update private.advanced_exams set closes_at=now()-interval '1 minute' where id=c
 
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c1000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal2","session_id":"c1000000-0000-4000-8000-000000000013"}';
+select throws_ok($$select public.set_advanced_exam_subject(current_setting('sb_test.exam_id')::uuid,'mathematics','algebra')$$,
+ '42501','Not authorized','unassigned educator cannot edit the subject mapping');
 select throws_ok($$select public.advanced_grading_detail(current_setting('sb_test.attempt_id')::uuid)$$,
  '42501','Not authorized','unassigned educator cannot access written answers');
 set local request.jwt.claims='{"sub":"c1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","session_id":"c1000000-0000-4000-8000-000000000011"}';
@@ -91,6 +100,8 @@ select is(public.correct_advanced_grade(current_setting('sb_test.attempt_id')::u
 select is(public.advanced_exam_statistics(current_setting('sb_test.exam_id')::uuid)->>'average',
  '4.00','educator statistics use the corrected score');
 select is(public.release_advanced_exam_results(current_setting('sb_test.exam_id')::uuid,true),'released','educator publishes result');
+select is(public.set_advanced_exam_subject(current_setting('sb_test.exam_id')::uuid,'mathematics','algebra'),
+ 'locked','subject mapping is immutable after results release');
 select is(public.correct_advanced_grade(current_setting('sb_test.attempt_id')::uuid,current_setting('sb_test.question_id')::uuid,
  4,5,'After release','Reviewed the original proof.',true),'locked','released grades are immutable');
 reset role;

@@ -27,6 +27,29 @@ export async function loadAdvancedScorecard(id:unknown,exam:unknown){
 export async function loadAdvancedExamStatistics(id:unknown){if(!uuid(id))return null;try{const a=await teacher();if(!a)return null;const {data:d,error}=await a.client.rpc('advanced_exam_statistics',{p_exam:id});if(error||!d||!count(d.attempts)||!count(d.submitted)||!count(d.graded)||d.graded>d.submitted||d.submitted>d.attempts||(d.average!==null&&!num(d.average))||!num(d.maximum)||d.maximum<=0||(d.average!==null&&(d.average< -d.maximum||d.average>d.maximum))||typeof d.released!=='boolean')return null;return {attempts:Number(d.attempts),submitted:Number(d.submitted),graded:Number(d.graded),average:d.average as number|null,maximum:Number(d.maximum),released:Boolean(d.released)};}catch{return null;}}
 export async function releaseAdvancedResults(id:unknown,confirmed:unknown){if(!uuid(id)||confirmed!==true)return 'invalid';try{const a=await teacher();if(!a)return 'unavailable';const {data,error}=await a.client.rpc('release_advanced_exam_results',{p_exam:id,p_confirmed:true});return !error&&['released','invalid','incomplete'].includes(data)?String(data):'unavailable';}catch{return 'unavailable';}}
 
+const subjectCode=(v:unknown):v is string=>typeof v==='string'&&/^[a-z][a-z0-9-]{0,63}$/.test(v);
+type SubjectChoice={code:string;en:string;bn:string;hi:string};
+export async function loadAdvancedExamSubjects(exam:unknown){
+ if(!advancedRankingsEnabled()||!uuid(exam))return null;
+ try {
+  const a=await teacher();if(!a)return null;
+  const {data,error}=await a.client.rpc('advanced_exam_subject_options',{p_exam:exam});
+  const choices:unknown=data?.choices;
+  if(error||!data||!(data.current===null||subjectCode(data.current))||typeof data.locked!=='boolean'
+   ||!Array.isArray(choices)||!choices.every(x=>x&&subjectCode(x.code)
+    &&typeof x.en==='string'&&typeof x.bn==='string'&&typeof x.hi==='string'))return null;
+  return {current:data.current as string|null,locked:data.locked,choices:choices as SubjectChoice[]};
+ }catch{return null;}
+}
+export async function saveAdvancedExamSubject(exam:unknown,expected:unknown,subject:unknown){
+ if(!advancedRankingsEnabled()||!uuid(exam)||!(expected===null||subjectCode(expected))||!subjectCode(subject))return 'invalid';
+ try {
+  const a=await teacher();if(!a)return 'unavailable';
+  const {data,error}=await a.client.rpc('set_advanced_exam_subject',{p_exam:exam,p_expected:expected,p_subject:subject});
+  return !error&&(data==='updated'||data==='locked'||data==='conflict'||data==='invalid')?data:'unavailable';
+ }catch{return 'unavailable';}
+}
+
 export async function loadAdvancedScopeRank(exam:unknown,scope:unknown){
  if(!advancedRankingsEnabled()||!uuid(exam)||typeof scope!=='string'||!['exam','series','batch','academy','week','month','improvement','subject'].includes(scope))return null;
  try{const a=await student();if(!a)return null;const {data:d,error}=await (scope==='subject'?a.client.rpc('my_advanced_subject_rank',{p_exam:exam}):a.client.rpc('my_advanced_scope_rank',{p_exam:exam,p_scope:scope}));return !error&&count(d?.rank)&&count(d?.participants)&&count(d?.exams)&&d.exams>0&&d.rank>0&&d.rank<=d.participants?{rank:Number(d.rank),participants:Number(d.participants),exams:Number(d.exams)}:null;}catch{return null;}
