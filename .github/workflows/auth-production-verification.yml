@@ -18,8 +18,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
-      - run: npm ci
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            echo '::warning::No committed lockfile; this run is diagnostic only.'
+            npm install --no-audit --no-fund
+          fi
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
+      - name: Require committed lockfile for release verification
+        run: git ls-files --error-unmatch package-lock.json
