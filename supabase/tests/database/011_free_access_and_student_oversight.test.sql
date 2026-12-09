@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(41);
 
 insert into auth.users(id,email,email_confirmed_at) values
 ('b1000000-0000-4000-8000-000000000001','operator@example.invalid',now()),
@@ -120,5 +120,26 @@ select is((select count(*) from public.assignment_result_notifications where ass
  1::bigint,'result publication produces one private notification');
 select ok(public.read_assignment_result_notification((select id from public.assignment_result_notifications
  where assignment_id=current_setting('sb_test.assignment')::uuid)),'recipient acknowledges the notification');
+
+reset role;
+update public.batches set capacity=2 where id='b1000000-0000-4000-8000-000000000032';
+insert into public.enrollments(batch_id,student_id,status) values
+('b1000000-0000-4000-8000-000000000032','b1000000-0000-4000-8000-000000000003','approved');
+set local role authenticated;
+set local request.jwt.claims='{"sub":"b1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","session_id":"b1000000-0000-4000-8000-000000000011"}';
+set local request.headers='{"x-sb-workspace":"admin"}';
+select throws_ok($$select public.educator_batch_students('b1000000-0000-4000-8000-000000000032')$$,
+ '42501','Not authorized','Admin workspace cannot read the educator roster');
+set local request.headers='{"x-sb-workspace":"educator"}';
+select is((select occupied from public.educator_batch_summary('b1000000-0000-4000-8000-000000000032')),
+ 2::bigint,'assigned educator sees occupied capacity');
+select is((select count(*) from public.educator_batch_students('b1000000-0000-4000-8000-000000000032')),
+ 2::bigint,'assigned educator sees enrolled students');
+select is(public.update_educator_batch('b1000000-0000-4000-8000-000000000032','Free mathematics batch',1,'One seat',2),
+ 'capacity_below_enrollment','batch cannot evict existing enrollments by lowering capacity');
+select is(public.update_educator_batch('b1000000-0000-4000-8000-000000000032','Free mathematics batch',3,'One seat',2),
+ 'updated','assigned educator can add capacity');
+select is(public.update_educator_batch('b1000000-0000-4000-8000-000000000032','Stale name',4,'One seat',2),
+ 'conflict','stale batch edit is rejected');
 select * from finish();
 rollback;

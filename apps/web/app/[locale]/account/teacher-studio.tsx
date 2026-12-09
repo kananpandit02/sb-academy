@@ -1,4 +1,5 @@
 import 'server-only';
+import {batchManagementEnabled} from '../../../lib/learning/batch-release-gate';
 import AssessmentList from './assessment-list';
 import AssignmentList from './assignment-list';
 import AnnouncementForm from './announcement-form';
@@ -29,6 +30,7 @@ export default async function TeacherStudio({locale}:{locale:keyof typeof copy})
  const error=Boolean(assigned.error||courses?.error||batches?.error);
  const status:Record<string,string>={draft:t.draft,published:t.published,archived:t.archived};
  const labels={en:{overview:'Teaching overview',nav:'Teaching workspace navigation',create:'Create course or batch',assignments:'Assignments',assessments:'Tests & question bank',announcements:'Announcements',classes:'Live classes',materials:'Study materials',limit:'Showing up to 100 assigned records per category',course:'Course'},bn:{overview:'শিক্ষাদানের সারসংক্ষেপ',nav:'শিক্ষাদানের নেভিগেশন',create:'কোর্স বা ব্যাচ তৈরি করুন',assignments:'অ্যাসাইনমেন্ট',assessments:'পরীক্ষা ও প্রশ্নব্যাংক',announcements:'ঘোষণা',classes:'লাইভ ক্লাস',materials:'পাঠ্যসামগ্রী',limit:'প্রতি বিভাগে সর্বাধিক ১০০টি নির্ধারিত রেকর্ড',course:'কোর্স'},hi:{overview:'शिक्षण अवलोकन',nav:'शिक्षण कार्यक्षेत्र नेविगेशन',create:'पाठ्यक्रम या बैच बनाएँ',assignments:'असाइनमेंट',assessments:'परीक्षाएँ और प्रश्न बैंक',announcements:'घोषणाएँ',classes:'लाइव कक्षाएँ',materials:'अध्ययन सामग्री',limit:'प्रति श्रेणी अधिकतम 100 आवंटित रिकॉर्ड',course:'पाठ्यक्रम'}}[locale];
+ const batchManagement=batchManagementEnabled();
  const courseRows=courses?.data??[],batchRows=batches?.data??[];
  const publishedBatches=batchRows.filter(b=>courseRows.some(c=>c.id===b.course_id&&c.status==='published'));
  const metrics=[{label:t.courses,value:courseRows.length},{label:t.published,value:courseRows.filter(c=>c.status==='published').length},{label:t.draft,value:courseRows.filter(c=>c.status==='draft').length},{label:t.batches,value:batchRows.length}];
@@ -39,7 +41,7 @@ export default async function TeacherStudio({locale}:{locale:keyof typeof copy})
  <section className="info-panel"><h2>{labels.overview}</h2><div className="student-metrics">{metrics.map(m=><article key={m.label}><strong>{m.value}</strong><span>{m.label}</span></article>)}</div><p className="note">{labels.limit}</p></section>
  <nav className="student-resource-nav" aria-label={labels.nav}>{sections.map(([id,label])=><a key={id} href={'#teacher-'+id}>{label}</a>)}</nav>
  <section id="teacher-courses" className="info-panel"><h2>{t.courses}</h2>{!courseRows.length?<p>{t.empty}</p>:<TeacherCourseFilter locale={locale} entries={courseRows.map(c=>({id:c.id,title:c.title,status:c.status,body:<><p className="note">{status[c.status]??c.status}</p><h3>{c.title}</h3><p>{c.academic_level} · {c.teaching_locale.toUpperCase()}</p>{c.status==='draft'&&<CourseLifecycle locale={locale} course={c} hasBatch={batchRows.some(b=>b.course_id===c.id)}/>}</>}))}/>}</section>
- <section id="teacher-batches" className="info-panel"><h2>{t.batches}</h2>{!batchRows.length?<p>{t.noBatches}</p>:<div className="teacher-course-list">{batchRows.map(b=><article key={b.id}><h3>{b.title}</h3><p>{labels.course}: {courseRows.find(c=>c.id===b.course_id)?.title??'—'}</p><p>{t.capacity}: {b.capacity??t.unlimited}</p><BatchSummary account={a} locale={locale} batch={b} editable={courseRows.some(c=>c.id===b.course_id&&(c.status==='draft'||c.status==='published'))}/></article>)}</div>}</section>
+ <section id="teacher-batches" className="info-panel"><h2>{t.batches}</h2>{!batchRows.length?<p>{t.noBatches}</p>:<div className="teacher-course-list">{batchRows.map(b=><article key={b.id}><h3>{b.title}</h3><p>{labels.course}: {courseRows.find(c=>c.id===b.course_id)?.title??'—'}</p><p>{t.capacity}: {b.capacity??t.unlimited}</p>{batchManagement&&<BatchSummary key={b.id+':'+b.title+':'+b.capacity} locale={locale} batch={b} editable={courseRows.some(c=>c.id===b.course_id&&(c.status==='draft'||c.status==='published'))}/>}</article>)}</div>}</section>
  <div id="teacher-create"><AcademicForms locale={locale} courses={courseRows.filter(c=>c.status==='draft').map(c=>({id:c.id,title:c.title}))}/></div>
  <div id="teacher-classes"><LiveClassList locale={locale} account={a}/><LiveClassForm locale={locale} batches={publishedBatches}/></div>
  <div id="teacher-materials"><MaterialList locale={locale} account={a}/><MaterialUpload locale={locale} batches={publishedBatches} multiFormat={process.env.NODE_ENV!=='production'&&process.env.MATERIAL_MANAGEMENT_PILOT==='true'&&process.env.MATERIAL_FORMATS_PILOT==='true'}/></div>
