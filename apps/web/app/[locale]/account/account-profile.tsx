@@ -6,6 +6,6 @@ export default function AccountProfile({account,locale}:{account:Account;locale:
  const t=copy[locale],p=account.profile;
  if(p.status!=='active'||!(p.role in t.roles)||(p.role!=='student'&&account.claims.aal!=='aal2'))return null;
  const role=t.roles[p.role as keyof typeof t.roles],name=p.display_name?.trim()||t.unset;
- const initials=p.display_name?.trim().split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]).join('').toLocaleUpperCase()||'Σ';
+ const initials=p.display_name?.trim().split(/\s+/).slice(0,2).map((w:string)=>Array.from(w)[0]).join('').toLocaleUpperCase()||'Σ';
  return <section id="account-profile" className="info-panel personal-command"><header className="personal-command-hero"><span className="personal-avatar" aria-hidden="true">{initials}</span><div><p className="eyebrow">SΣB ACADEMY · {t.title}</p><h2>{name}</h2><p>{role} · {t.active}</p></div></header><dl className="student-profile-fields">{[[t.name,name],[t.email,account.user.email??t.unset],[t.role,role],[t.status,t.active]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl><p className="note">{t.note}</p><nav aria-label={t.language} className="personal-language">{[['en','English'],['bn','বাংলা'],['hi','हिन्दी']].map(([id,label])=><a key={id} href={'/'+id+'/account#account-profile'} aria-current={id===locale?'page':undefined} lang={id}>{label}</a>)}</nav><a href="#workspace-security">{t.security} ↓</a></section>;
 }
