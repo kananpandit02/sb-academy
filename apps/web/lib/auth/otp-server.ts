@@ -43,3 +43,14 @@ export async function closeVerification(challengeId:string,purpose:OtpPurpose,em
  if(error)throw new Error('OTP completion unavailable');
  return data===true;
 }
+
+/** Rotate a staged signup challenge under the same database quota lock. */
+export async function renewRegistrationOtp(id:string,email:string,trustedIp:string,terms:string,privacy:string){
+ if(!isIP(trustedIp))throw new Error('Trusted client address unavailable');
+ const {data,error}=await trustedAuthBackend().rpc('renew_registration_otp',{p_id:id,p_email_key:otpEmailKey(email),p_ip_key:digest('ip',trustedIp),p_terms:terms,p_privacy:privacy});
+ if(error||!Array.isArray(data)||data.length!==1)throw new Error('OTP renewal unavailable');
+ const row=data[0];
+ if(row.allowed!==true)return {allowed:false,retryAfter:Number(row.retry_after_seconds)||900} as const;
+ if(typeof row.challenge_id!=='string')throw new Error('Invalid OTP renewal');
+ return {allowed:true,challengeId:row.challenge_id,retryAfter:60} as const;
+}
