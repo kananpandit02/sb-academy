@@ -1,10 +1,24 @@
 'use server';
+import {securedLiveClassesEnabled} from '../../../lib/learning/live-class-release-gate';
 import {privilegedAccount} from '../../../lib/auth/privileged-access';
+import {currentAccount} from '../../../lib/auth/server';
+import {validateCurrentDevice} from '../../../lib/auth/device-session';
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const enabled=()=>process.env.NODE_ENV!=='production'&&process.env.LIVE_CLASS_PILOT==='true';
+const enabled=()=>securedLiveClassesEnabled();
 export type AttendanceStatus='present'|'absent'|'excused';
 export type AttendanceRow={student_id:string;display_name:string|null;requested_at:string|null;attendance_status:AttendanceStatus|null};
 const validStatus=(v:unknown):v is AttendanceStatus=>v==='present'||v==='absent'||v==='excused';
+export async function loadMyClassAttendance(){
+ if(!enabled())return null;
+ try{
+  const account=await currentAccount();
+  if(!account||account.profile.role!=='student'||account.profile.status!=='active'||!await validateCurrentDevice())return null;
+  const {data,error}=await account.client.rpc('my_recent_class_attendance');
+  if(error||!Array.isArray(data)||data.length>50||!data.every(row=>row&&uuid(row.id)
+   &&typeof row.title==='string'&&Number.isFinite(Date.parse(row.starts_at))&&validStatus(row.attendance_status)))return null;
+  return data as {id:string;title:string;starts_at:string;attendance_status:AttendanceStatus}[];
+ }catch{return null;}
+}
 export async function loadAttendance(id:unknown,after:unknown=null):Promise<{rows:AttendanceRow[];next:string|null}|null>{
  if(!enabled()||!uuid(id)||(after!==null&&!uuid(after)))return null;
  try{const a=await privilegedAccount(['educator']);if(!a)return null;

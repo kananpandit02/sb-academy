@@ -1,4 +1,5 @@
 import 'server-only';
+import {securedLiveClassesEnabled} from '../../../lib/learning/live-class-release-gate';
 import {assignmentLifecycleEnabled} from '../../../lib/learning/assignment-release-gate';
 import type {currentAccount} from '../../../lib/auth/server';
 type Account=NonNullable<Awaited<ReturnType<typeof currentAccount>>>;
@@ -7,7 +8,7 @@ export default async function StudentAgenda({account,locale}:{account:Account;lo
  if(account.profile.role!=='student'||account.profile.status!=='active')return null;
  const t=labels[locale],now=new Date(),start=now.toISOString(),end=new Date(now.getTime()+7*86400000).toISOString(),c=account.client;
  const classQuery=c.from('live_classes').select('id,title,starts_at').gte('starts_at',start).lt('starts_at',end);
- const pilot=process.env.NODE_ENV!=='production'&&process.env.LIVE_CLASS_PILOT==='true';
+ const pilot=securedLiveClassesEnabled();
  const assignmentQuery=c.from('assignments').select('id,title,due_at').gte('due_at',start).lt('due_at',end);
  const assignmentPilot=assignmentLifecycleEnabled();
  const [classes,assignments,exams]=await Promise.all([
