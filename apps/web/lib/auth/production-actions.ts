@@ -14,7 +14,9 @@ const denied={ok:false} as const;
 export async function productionStartRegistration(raw:unknown,token:unknown){
  try{
   const request=await productionAuthRequest(),consent=publishedConsentVersions();
-  if(!request||!consent||!tokenValid(token))return denied;
+  if(!request||!consent||!tokenValid(token)||!raw||typeof raw!=='object'||Array.isArray(raw))return denied;
+  const submitted=raw as Record<string,unknown>;
+  if(submitted.consent!==true||submitted.termsVersion!==consent.terms||submitted.privacyVersion!==consent.privacy)return denied;
   const result=await beginRegistration(raw,request.ip,token,consent.terms,consent.privacy);
   return result.ok?{ok:true,challengeId:result.challengeId} as const:denied;
  }catch{return denied;}
