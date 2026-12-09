@@ -1,6 +1,6 @@
 'use server';
 import {productionAuthRequest,publishedConsentVersions} from './production-request';
-import {beginRegistration,finishRegistration,beginRecovery,finishRecovery} from './registration-flow';
+import {beginRegistration,finishRegistration,resendRegistration,beginRecovery,finishRecovery} from './registration-flow';
 import {admitCurrentDevice} from './device-session';
 import {deviceManagementEnabled} from './device-release-gate';
 
@@ -41,4 +41,13 @@ export async function productionConfirmRecovery(email:unknown,id:unknown,code:un
   if(!await productionAuthRequest()||!emailValid(email)||!challengeValid(id)||!codeValid(code)||typeof password!=='string'||typeof confirm!=='string'||password.length>72||confirm.length>72)return false;
   return await finishRecovery(email,id,code,password,confirm);
  }catch{return false;}
+}
+
+export async function productionResendRegistration(email:unknown,id:unknown,token:unknown){
+ try{
+  const request=await productionAuthRequest(),consent=publishedConsentVersions();
+  if(!request||!consent||!emailValid(email)||!challengeValid(id)||!tokenValid(token))return denied;
+  const result=await resendRegistration(email,id,request.ip,token,consent.terms,consent.privacy);
+  return result.ok?{ok:true,challengeId:result.challengeId} as const:denied;
+ }catch{return denied;}
 }
