@@ -24,9 +24,13 @@ export async function productionAuthRequest(){
  return validateTrustedRequest(await headers());
 }
 
+// Only reviewed, published policy pairs may be listed here. Empty until the
+// academy approves and publishes the actual policy documents. Environment
+// variables alone must never turn preview consent into production consent.
+const approvedPolicyPairs: ReadonlyArray<{terms:string;privacy:string}>=[];
 export function publishedConsentVersions(){
  const terms=process.env.AUTH_TERMS_VERSION;
  const privacy=process.env.AUTH_PRIVACY_VERSION;
  const valid=(value:string|undefined):value is string=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(value)&&!/^pilot|^test|^draft/i.test(value);
- return valid(terms)&&valid(privacy)?{terms,privacy}:null;
+ return valid(terms)&&valid(privacy)&&approvedPolicyPairs.some(pair=>pair.terms===terms&&pair.privacy===privacy)?{terms,privacy}:null;
 }
