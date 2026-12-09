@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(19);
 
 insert into auth.users(id,email,email_confirmed_at) values
 ('a1000000-0000-4000-8000-000000000001','workspace-owner@example.invalid',now()),
@@ -44,6 +44,39 @@ delete from public.account_role_memberships where user_id='a1000000-0000-4000-80
 set local role authenticated;
 set local request.jwt.claims='{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","session_id":"a1000000-0000-4000-8000-000000000011"}';
 select is(public.selected_account_workspace()::text,null,'revoked membership stops authorizing immediately');
+
+
+reset role;
+insert into public.batches(id,course_id,title)
+select 'a1000000-0000-4000-8000-000000000021',id,'Workspace exam batch'
+from public.courses where title='Workspace test course';
+insert into public.enrollments(batch_id,student_id,status) values
+('a1000000-0000-4000-8000-000000000021','a1000000-0000-4000-8000-000000000001','approved');
+insert into private.advanced_question_sets(id,educator_id,title) values
+('a1000000-0000-4000-8000-000000000022','a1000000-0000-4000-8000-000000000001','Workspace exam questions');
+insert into private.advanced_exams(id,batch_id,source_set_id,source_revision,created_by,title,opens_at,closes_at,duration_minutes,lifecycle) values
+('a1000000-0000-4000-8000-000000000023','a1000000-0000-4000-8000-000000000021',
+ 'a1000000-0000-4000-8000-000000000022',1,'a1000000-0000-4000-8000-000000000001',
+ 'Workspace examination',now()-interval '1 hour',now()+interval '1 hour',30,'published');
+
+set local role authenticated;
+set local request.headers='{"x-sb-workspace":"student"}';
+select throws_ok($sql$select public.start_advanced_exam('a1000000-0000-4000-8000-000000000023')$sql$,
+ '42501',null,'selected student workspace cannot start without device admission');
+reset role;
+insert into private.registered_devices(id,user_id,credential_digest,display_label) values
+('a1000000-0000-4000-8000-000000000024','a1000000-0000-4000-8000-000000000001',repeat('a',64),'Disposable test device');
+insert into private.device_sessions(session_id,user_id,device_id) values
+('a1000000-0000-4000-8000-000000000011','a1000000-0000-4000-8000-000000000001','a1000000-0000-4000-8000-000000000024');
+set local role authenticated;
+set local request.headers='{"x-sb-workspace":"educator"}';
+select throws_ok($sql$select public.start_advanced_exam('a1000000-0000-4000-8000-000000000023')$sql$,
+ '42501','Not authorized','admitted educator workspace cannot start a student attempt');
+set local request.headers='{"x-sb-workspace":"student"}';
+select is((select count(*) from public.student_advanced_exam_catalog()),1::bigint,
+ 'eligible selected student workspace sees the examination');
+select lives_ok($sql$select public.start_advanced_exam('a1000000-0000-4000-8000-000000000023')$sql$,
+ 'admitted student workspace can start even though the primary role is developer');
 
 select * from finish();
 rollback;

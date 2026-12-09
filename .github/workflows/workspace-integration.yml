@@ -21,7 +21,7 @@ jobs:
           node-version: '22'
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
       - run: npm install --no-audit --no-fund
       - name: Install browser
         run: |
