@@ -32,7 +32,7 @@ grant usage on schema private to supabase_auth_admin;
 -- Definer helper is callable only by the provider hook role; no direct OTP
 -- table access is granted to that role. Lock the challenge before consuming.
 create function private.sb_consume_signup_permit(p_email text,p_hash text)
-returns boolean language plpgsql security definer set search_path='' as $
+returns boolean language plpgsql security definer set search_path='' as $$
 declare candidate uuid;
 begin
  select challenge_id into candidate from private.signup_permits
@@ -45,11 +45,11 @@ begin
  update private.signup_permits set consumed_at=clock_timestamp()
  where challenge_id=candidate and email=p_email and proof_hash=p_hash and consumed_at is null and expires_at>clock_timestamp();
  return found;
-end;$;
+end;$$;
 revoke all on function private.sb_consume_signup_permit(text,text) from public,anon,authenticated,service_role;
 grant execute on function private.sb_consume_signup_permit(text,text) to supabase_auth_admin;
 create function public.sb_before_user_created(event jsonb)
-returns jsonb language plpgsql security invoker set search_path='' as $
+returns jsonb language plpgsql security invoker set search_path='' as $$
 declare
  proof text:=event->'user'->'user_metadata'->>'sb_signup_proof';
  email_address text:=lower(trim(event->'user'->>'email'));
