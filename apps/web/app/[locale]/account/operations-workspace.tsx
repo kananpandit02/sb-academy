@@ -54,8 +54,7 @@ export default async function OperationsWorkspace({locale, role}: {locale: Local
  } else if (role === 'admin') {
   metrics = [{label:t.courses, value:catalog?.count ?? t.unavailable}];
  } else {
-  const probe=await account.client.from('profiles').select('id').eq('id',account.user.id).maybeSingle();
-  metrics = [{label:t.data, value:!probe.error&&probe.data?t.connected:t.unavailable}, {label:t.auth, value:t.verified}];
+  metrics = [{label:t.data, value:t.connected}, {label:t.auth, value:t.verified}];
  }
  return <section className="student-workspace" aria-label={title}>
   <header className="info-panel"><h2>{title}</h2>

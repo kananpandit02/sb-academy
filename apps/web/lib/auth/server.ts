@@ -20,9 +20,23 @@ export const primaryAccount=cache(async function(){
  if(error||!user||!user.email_confirmed_at)return null;
  const claims=readVerifiedClaims(token,user.id);
  if(!claims)return null;
+ // Fetch the caller's memberships with its profile after MFA. The embedded
+ // rows are for the switcher; selected-workspace authorization is still a
+ // separate session-bound RPC.
+ if(claims.aal==='aal2'){
+  const {data,error}=await client.from('profiles')
+   .select('id,display_name,role,status,memberships:account_role_memberships!account_role_memberships_user_id_fkey(role)')
+   .eq('id',user.id).single();
+  if(!error&&data){
+   const {memberships,...profile}=data;
+   if(Array.isArray(memberships))return {client,user,profile,claims,memberships};
+  }
+ }
+ // A missing or unavailable membership relation must not lock out the primary
+ // workspace. Explicit workspace selections still need database authorization.
  const {data:profile,error:profileError}=await client.from('profiles').select('id,display_name,role,status').eq('id',user.id).single();
  if(profileError||!profile)return null;
- return {client,user,profile,claims};
+ return {client,user,profile,claims,memberships:null};
 });
 
 export const currentAccount=cache(async function(){

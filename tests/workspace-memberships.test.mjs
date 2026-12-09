@@ -14,8 +14,9 @@ test('workspace discovery requires active account and MFA for staff',()=>{
  const source=read('apps/web/lib/auth/workspace-memberships.ts');
  assert.match(source,/profile\.status !== 'active'/);
  assert.match(source,/claims\.aal !== 'aal2'/);
- assert.match(source,/eq\('user_id',account\.user\.id\)/);
- assert.match(source,/if \(error \|\| !data\)/);
+ assert.match(source,/if \(!memberships\)/);
+ const account=read('apps/web/lib/auth/server.ts');
+ assert.match(account,/claims\.aal==='aal2'[\s\S]*?account_role_memberships!account_role_memberships_user_id_fkey\(role\)'\)\s*\.eq\('id',user\.id\)/);
  assert.match(source,/membershipReady:false/);
 });
 test('existing privileged guard remains authoritative',()=>{
