@@ -1,8 +1,9 @@
 'use server';
+import {advancedExamEnabled} from '../../../lib/learning/advanced-exam-release-gate';
 import {privilegedAccount} from '../../../lib/auth/privileged-access';
 import {isLocale} from '@sb/i18n';
 import {revalidatePath} from 'next/cache';
-const enabled=()=>process.env.NODE_ENV!=='production'&&process.env.ADVANCED_QUESTION_PILOT==='true'&&process.env.TEST_SERIES_MANAGEMENT_PILOT==='true'&&process.env.ADVANCED_EXAM_PILOT==='true';
+const enabled=advancedExamEnabled;
 const uuid=(x:unknown):x is string=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 const integer=(x:unknown,min:number,max:number):x is number=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=min&&x<=max;
 function ist(v:unknown){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v))return null;const n=Date.parse(v+':00+05:30');return Number.isFinite(n)&&new Date(n+19800000).toISOString().slice(0,16)===v?new Date(n).toISOString():null;}
@@ -10,7 +11,7 @@ type Exam={id:string;batch_id:string;series_id:string|null;title:string;lifecycl
 function valid(x:unknown):x is Exam{if(!x||typeof x!=='object')return false;const r=x as Exam;return uuid(r.id)&&uuid(r.batch_id)&&(r.series_id===null||uuid(r.series_id))&&typeof r.title==='string'&&r.title.length>=1&&r.title.length<=200&&['draft','published','archived'].includes(r.lifecycle)&&integer(r.revision,1,2147483647)&&typeof r.opens_at==='string'&&Number.isFinite(Date.parse(r.opens_at))&&typeof r.closes_at==='string'&&Number.isFinite(Date.parse(r.closes_at))&&integer(r.duration_minutes,1,240)&&integer(r.question_count,1,100)&&typeof r.total_marks==='number'&&Number.isFinite(r.total_marks)&&r.total_marks>=0.01&&r.total_marks<=10000&&typeof r.negative_marking==='boolean'&&typeof r.floor_at_zero==='boolean';}
 export async function loadAdvancedExams(after:unknown=null):Promise<{rows:Exam[];next:string|null}|null>{
  if(!enabled()||(after!==null&&!uuid(after)))return null;
- try{const a=await privilegedAccount(['educator']);if(!a)return null;const {data,error}=await a.client.rpc('advanced_exam_catalog',{p_after:after});if(error||!Array.isArray(data)||data.length>51||!data.every(valid)||new Set(data.map(r=>r.id)).size!==data.length)return null;
+ try{const a=await privilegedAccount(['educator']);if(!a)return null;const {data,error}=await a.client.rpc('advanced_exam_catalog',{p_after:after});if(error){console.warn('Advanced examination catalog RPC failed',error.code);return null;}if(!Array.isArray(data)||data.length>51||!data.every(valid)||new Set(data.map(r=>r.id)).size!==data.length){console.warn('Advanced examination catalog returned invalid data');return null;}
  const rows=data.slice(0,50).map(r=>({id:r.id,batch_id:r.batch_id,series_id:r.series_id,title:r.title,lifecycle:r.lifecycle,revision:r.revision,opens_at:r.opens_at,closes_at:r.closes_at,duration_minutes:r.duration_minutes,question_count:r.question_count,total_marks:r.total_marks,negative_marking:r.negative_marking,floor_at_zero:r.floor_at_zero}));return {rows,next:data.length===51?rows[49].id:null};
  }catch{return null;}
 }

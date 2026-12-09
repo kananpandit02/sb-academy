@@ -1,4 +1,5 @@
 'use server';
+import {deviceManagementEnabled} from '../../../lib/auth/device-release-gate';
 import {primaryAccount} from '../../../lib/auth/server';
 import {admitCurrentDevice} from '../../../lib/auth/device-session';
 const roles=['educator','admin','developer','super_admin'];
@@ -26,7 +27,7 @@ export async function verifyStaffAuthenticator(id:unknown,code:unknown){
  if(error)return false;
  // MFA success remains distinct from device admission; the account page blocks
  // workspace access on denial and offers the pilot registration fallback.
- if(process.env.NODE_ENV!=='production'&&process.env.AUTH_DEVICE_MANAGEMENT_PILOT==='true')await admitCurrentDevice();
+ if(deviceManagementEnabled())await admitCurrentDevice();
  return true;
  }catch{return false;}
 }

@@ -130,7 +130,14 @@ async function verifyWorkspaces(page) {
   if (Date.now() % 30000 > 27000) await delay(3200);
   await page.getByLabel('Six-digit authenticator code').fill(totp(secret));
   await page.getByRole('button', {name:'Verify authenticator'}).click();
+  // A stale pre-MFA server snapshot may require explicit device enrollment.
+  await page.getByRole('heading', {name:'Developer Console'}).or(page.getByRole('button', {name:'Register this browser',exact:true})).first().waitFor();
+  const register=page.getByRole('button',{name:'Register this browser',exact:true});
+  if(await register.count())await register.click();
   await page.getByRole('heading', {name:'Developer Console'}).waitFor();
+  await page.getByRole('heading',{name:'Registered devices',exact:true}).waitFor();
+  assert.ok((await page.context().cookies(app)).some(c=>c.name==='__Host-sb-device'&&c.httpOnly&&c.secure),'Production device cookie must be HttpOnly and Secure');
+  console.log('Production-mode device admission passed in the disposable environment');
 
   const selector = page.getByRole('combobox', {name:'Switch Workspace'});
   const roles = [
@@ -156,6 +163,49 @@ async function verifyWorkspaces(page) {
       await course.getByRole('button',{name:'Create draft course'}).click();
       await page.getByRole('heading',{name:'Workspace CI Mathematics',exact:true}).waitFor();
       console.log('Educator created a draft through the real course form');
+      await page.getByText('Advanced question builder',{exact:true}).click();
+      await page.getByLabel('Collection title',{exact:true}).fill('CI Algebra question collection');
+      await page.getByLabel('Question text',{exact:true}).fill('What is 2 + 2?');
+      await page.getByLabel('Option 1',{exact:true}).fill('4');
+      await page.getByLabel('Option 2',{exact:true}).fill('5');
+      await page.getByLabel('I have reviewed the questions, answer keys and marking rules.').check();
+      await page.getByRole('button',{name:'Save advanced collection',exact:true}).click();
+      await page.getByText('Advanced question collection saved.',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Load collections',exact:true}).click();
+      await page.getByRole('heading',{name:'CI Algebra question collection',exact:true}).waitFor();
+      await page.getByRole('button',{name:'Review questions and keys',exact:true}).click();
+      await page.getByText('What is 2 + 2?',{exact:true}).waitFor();
+      console.log('Advanced question creation, catalog and owned question review passed');
+      const batchForm=page.getByRole('heading',{name:'Create a batch',exact:true}).locator('..');
+      await batchForm.getByLabel('Select a draft course').selectOption({label:'Workspace CI Mathematics'});
+      await batchForm.getByLabel('Title',{exact:true}).fill('CI Mathematics batch');
+      await batchForm.getByRole('button',{name:'Create batch',exact:true}).click();
+      await page.getByRole('heading',{name:'CI Mathematics batch',exact:true}).waitFor();
+      const courseCard=page.getByRole('heading',{name:'Workspace CI Mathematics',exact:true}).locator('..');
+      await courseCard.getByLabel('I confirm that this course can be visible to active students.').check();
+      await courseCard.getByRole('button',{name:'Publish course',exact:true}).click();
+      const seriesPanel=page.getByRole('heading',{name:'Test series management',exact:true}).locator('..');
+      await seriesPanel.getByLabel('Series title',{exact:true}).fill('CI Free Algebra series');
+      await seriesPanel.getByRole('button',{name:'Create draft series',exact:true}).click();
+      await seriesPanel.getByRole('heading',{name:'CI Free Algebra series',exact:true}).waitFor();
+      console.log('Free test series draft created through real educator workflow');
+      const studio=page.getByRole('heading',{name:'Advanced examination studio',exact:true}).locator('..');
+      await studio.getByRole('button',{name:'Load examinations and question collections',exact:true}).click();
+      await studio.getByLabel('Teaching batch',{exact:true}).or(studio.getByRole('alert')).first().waitFor();
+      assert.equal(await studio.getByRole('alert').count(),0,await studio.innerText());
+      await studio.getByLabel('Teaching batch',{exact:true}).selectOption({label:'CI Mathematics batch'});
+      const collection=studio.getByLabel('Reviewed question collection',{exact:true});
+      const collectionOption=collection.locator('option').filter({hasText:'CI Algebra question collection'});
+      await collectionOption.waitFor({state:'attached'});
+      await collection.selectOption(await collectionOption.getAttribute('value'));
+      await studio.getByLabel('Examination title',{exact:true}).fill('CI Advanced Algebra exam');
+      const ist = offset => new Date(Date.now()+19800000+offset*60000).toISOString().slice(0,16);
+      await studio.getByLabel('Opens (IST)',{exact:true}).fill(ist(30));
+      await studio.getByLabel('Closes (IST)',{exact:true}).fill(ist(150));
+      await studio.getByLabel('Confirm creation of an immutable question snapshot').check();
+      await studio.getByRole('button',{name:'Create examination draft',exact:true}).click();
+      await studio.getByText('Draft created. Reload to see updated records.',{exact:true}).waitFor();
+      console.log('Advanced examination draft and immutable question snapshot created');
     }
     const cookies = await page.context().cookies(app);
     sessions.push({title, cookie:cookies.map(({name,value}) => name + '=' + value).join('; ')});
@@ -176,6 +226,8 @@ async function measureWorkspaceRequests(sessions) {
   let totalFailures = 0;
   for (const clients of [10, 50, 100, 250, 500, 1000]) {
     const durations = [];
+    const failureKinds = {};
+    const recordFailure = kind => { failureKinds[kind]=(failureKinds[kind]??0)+1; };
     const byWorkspace = new Map(sessions.map(({title}) => [title, []]));
     const start = performance.now();
     await Promise.all(Array.from({length:clients}, async (_,index) => {
@@ -190,8 +242,8 @@ async function measureWorkspaceRequests(sessions) {
           const elapsed = performance.now() - started;
           durations.push(elapsed);
           byWorkspace.get(title).push(elapsed);
-        }
-      } catch {}
+        } else recordFailure(response.status===200 ? 'workspace_not_rendered' : 'http_'+response.status);
+      } catch(error) { recordFailure(error.name ?? 'request_error'); }
     }));
     const p95 = samples => {
       samples.sort((a,b) => a - b);
@@ -200,7 +252,7 @@ async function measureWorkspaceRequests(sessions) {
     const failures = clients - durations.length;
     totalFailures += failures;
     console.log(JSON.stringify({
-      concurrentRequests:clients, failures,
+      concurrentRequests:clients, failures, failureKinds,
       p95Ms:p95(durations),
       workspaceP95Ms:Object.fromEntries([...byWorkspace].map(([title, samples]) => [title, p95(samples)])),
       durationMs:Math.round(performance.now() - start),
@@ -232,6 +284,15 @@ async function main() {
     NEXT_PUBLIC_SUPABASE_URL:local(config.API_URL),
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:config.PUBLISHABLE_KEY ?? config.ANON_KEY,
     NEXT_TELEMETRY_DISABLED:'1',
+    AUTH_DEVICE_MANAGEMENT_ENABLED:'true',
+    ADVANCED_QUESTION_ENABLED:'true',
+    TEST_SERIES_MANAGEMENT_ENABLED:'true',
+    TEST_SCHEDULING_ENABLED:'true',
+    TEST_ACCESS_ENABLED:'true',
+    ADVANCED_EXAM_ENABLED:'true',
+    ADVANCED_STUDENT_EXAM_ENABLED:'true',
+    AUTH_DEVICE_HMAC_SECRET:randomBytes(32).toString('hex'),
+    SUPABASE_SERVICE_ROLE_KEY:config.SECRET_KEY ?? config.SERVICE_ROLE_KEY,
   });
   execFileSync('npm', ['run', 'build'], {stdio:'inherit'});
   const next = require.resolve('next/dist/bin/next');

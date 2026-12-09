@@ -2,13 +2,19 @@ import 'server-only';
 import {createClient} from '@supabase/supabase-js';
 import {privilegedAccount} from '../auth/privileged-access';
 import {trustedAuthBackend} from '../auth/otp-server';
+import {readDeviceCredential} from '../auth/device-credential';
+import {deviceManagementEnabled} from '../auth/device-release-gate';
 import {parseHomepageContent,type HomepageContent,type SiteLocale} from './homepage-content';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function isLocale(value:unknown):value is SiteLocale{return value==='en'||value==='bn'||value==='hi';}
-export function cmsPilotEnabled(){return process.env.NODE_ENV!=='production'&&process.env.HOMEPAGE_CMS_PILOT==='true';}
+export function homepageCmsEnabled(){
+ return deviceManagementEnabled() && (process.env.NODE_ENV==='production'
+  ? process.env.HOMEPAGE_CMS_ENABLED==='true'
+  : process.env.HOMEPAGE_CMS_PILOT==='true');
+}
 export type HomepageVersion={id:string;content:HomepageContent;createdAt:string};
 export async function loadPublishedHomepage(locale:SiteLocale):Promise<HomepageContent|null>{
- if(!cmsPilotEnabled()||!isLocale(locale))return null;
+ if(!homepageCmsEnabled()||!isLocale(locale))return null;
  try{
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if(!url||!key)return null;
@@ -21,7 +27,14 @@ export async function loadPublishedHomepage(locale:SiteLocale):Promise<HomepageC
   return parseHomepageContent(version.data.content);
  }catch{return null;}
 }
-async function editor(){return cmsPilotEnabled()?privilegedAccount(['admin','super_admin']):null;}
+async function editor(){return homepageCmsEnabled()?privilegedAccount(['admin','super_admin']):null;}
+async function editorSession(account:NonNullable<Awaited<ReturnType<typeof editor>>>) {
+ const session=account.claims.sessionId;
+ const workspace=account.profile.role;
+ const digest=await readDeviceCredential();
+ if(!session||!uuid.test(session)||!digest||(workspace!=='admin'&&workspace!=='super_admin'))return null;
+ return {p_actor:account.user.id,p_session:session,p_workspace:workspace,p_digest:digest};
+}
 export async function listHomepageVersions(locale:SiteLocale):Promise<{publishedId:string|null;versions:HomepageVersion[]}|null>{
  try{
   if(!isLocale(locale))return null;
@@ -41,7 +54,8 @@ export async function saveHomepageDraft(locale:unknown,raw:unknown):Promise<stri
   if(!isLocale(locale))return null;
   const account=await editor(),content=parseHomepageContent(raw);
   if(!account||!content)return null;
-  const result=await trustedAuthBackend().rpc('sb_save_homepage_draft',{p_actor:account.user.id,p_locale:locale,p_content:content});
+  const session=await editorSession(account);if(!session)return null;
+  const result=await trustedAuthBackend().rpc('sb_save_homepage_draft',{...session,p_locale:locale,p_content:content});
   return !result.error&&typeof result.data==='string'&&uuid.test(result.data)?result.data:null;
  }catch{return null;}
 }
@@ -51,7 +65,8 @@ export async function publishHomepageVersion(locale:unknown,id:unknown,expected:
   const account=await editor();if(!account)return false;
   const version=await account.client.from('homepage_versions').select('content').eq('locale',locale).eq('id',id).maybeSingle();
   if(version.error||!version.data||!parseHomepageContent(version.data.content))return false;
-  const result=await trustedAuthBackend().rpc('sb_publish_homepage',{p_actor:account.user.id,p_locale:locale,p_version:id,p_expected_version:expected});
+  const session=await editorSession(account);if(!session)return false;
+  const result=await trustedAuthBackend().rpc('sb_publish_homepage',{...session,p_locale:locale,p_version:id,p_expected_version:expected});
   return !result.error&&result.data===true;
  }catch{return false;}
 }

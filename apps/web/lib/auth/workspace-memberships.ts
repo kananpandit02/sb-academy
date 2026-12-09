@@ -15,8 +15,8 @@ export const discoverWorkspaces = cache(async function(): Promise<{
  if (account.claims.aal !== 'aal2') {
   return {current,available: current === 'student' ? ['student'] : [],membershipReady:false};
  }
- const {data,error} = await account.client.from('account_role_memberships').select('role').eq('user_id',account.user.id);
- if (error || !data) return {current,available:[current],membershipReady:false};
- const available = workspaceRoles.filter(role => role === current || data.some(row => row.role === role));
+ const memberships = account.memberships;
+ if (!memberships) return {current,available:[current],membershipReady:false};
+ const available = workspaceRoles.filter(role => role === current || memberships.some(row => row.role === role));
  return {current,available,membershipReady:true};
 });

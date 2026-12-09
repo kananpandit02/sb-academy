@@ -1,9 +1,10 @@
 'use server';
+import {securedLiveClassesEnabled} from '../../../lib/learning/live-class-release-gate';
 import {privilegedAccount} from '../../../lib/auth/privileged-access';
 import {isLocale} from '@sb/i18n';
 import {revalidatePath} from 'next/cache';
 export async function manageClass(locale:string,form:FormData):Promise<string>{
- if(process.env.NODE_ENV==='production'||process.env.LIVE_CLASS_PILOT!=='true'||!isLocale(locale))return 'unavailable';
+ if(!securedLiveClassesEnabled()||!isLocale(locale))return 'unavailable';
  const id=form.get('id'),revision=form.get('revision'),action=form.get('action');
  if(typeof id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||typeof revision!=='string'||!/^\d{1,10}$/.test(revision)||Number(revision)>2147483647||!['reschedule','cancel'].includes(String(action)))return 'invalid';
  const parse=(v:FormDataEntryValue|null)=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v))return null;const ms=Date.parse(v+'+05:30');if(!Number.isFinite(ms)||new Date(ms+19800000).toISOString().slice(0,16)!==v)return null;return new Date(ms).toISOString();};

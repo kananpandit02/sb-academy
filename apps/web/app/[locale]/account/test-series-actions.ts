@@ -1,8 +1,9 @@
 'use server';
+import {testSeriesEnabled} from '../../../lib/learning/test-series-release-gate';
 import {privilegedAccount} from '../../../lib/auth/privileged-access';
 import {isLocale} from '@sb/i18n';
 import {revalidatePath} from 'next/cache';
-const enabled=()=>process.env.NODE_ENV!=='production'&&process.env.TEST_SERIES_MANAGEMENT_PILOT==='true';
+const enabled=testSeriesEnabled;
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const text=(v:unknown,min:number,max:number):v is string=>typeof v==='string'&&v.length<=max&&v.trim().length>=min;
 type Result={status:'created';id:string}|{status:'invalid'|'duplicate'|'unavailable'};

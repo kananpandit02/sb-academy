@@ -1,9 +1,9 @@
 'use server';
+import {assignmentLifecycleEnabled} from '../../../lib/learning/assignment-release-gate';
 import {privilegedAccount} from '../../../lib/auth/privileged-access';
 import {isLocale} from '@sb/i18n';
 import {revalidatePath} from 'next/cache';
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const enabled=()=>process.env.NODE_ENV!=='production'&&process.env.ASSIGNMENT_LIFECYCLE_PILOT==='true';
 function deadline(v:unknown):string|null{
  if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v))return null;
  const ms=Date.parse(v+'+05:30');if(!Number.isFinite(ms)||ms<=Date.now())return null;
@@ -16,12 +16,12 @@ function fields(form:FormData){
  return {p_title:title.trim(),p_instructions:instructions.trim(),p_due:due,p_max:Number(raw)};
 }
 export async function createAssignmentDraft(locale:string,form:FormData):Promise<boolean>{
- if(!enabled()||!isLocale(locale))return false;
+ if(!assignmentLifecycleEnabled()||!isLocale(locale))return false;
  const batch=form.get('batch'),v=fields(form);if(!uuid(batch)||!v)return false;
  try{const a=await privilegedAccount(['educator']);if(!a)return false;const {data,error}=await a.client.rpc('create_assignment_draft',{p_batch:batch,...v});if(error||!uuid(data))return false;revalidatePath('/'+locale+'/account');return true;}catch{return false;}
 }
 export async function manageAssignment(locale:string,form:FormData):Promise<string>{
- if(!enabled()||!isLocale(locale))return 'unavailable';
+ if(!assignmentLifecycleEnabled()||!isLocale(locale))return 'unavailable';
  const id=form.get('id'),revision=form.get('revision'),action=form.get('action');
  if(!uuid(id)||typeof revision!=='string'||!/^\d{1,10}$/.test(revision)||Number(revision)>=2147483647||typeof action!=='string'||!['edit','extend','publish','unpublish','archive'].includes(action))return 'invalid';
  const args={p_id:id,p_revision:Number(revision),p_action:action};

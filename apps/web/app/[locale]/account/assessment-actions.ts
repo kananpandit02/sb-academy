@@ -1,4 +1,5 @@
 'use server';
+import {testSeriesEnabled,testAccessEnabled} from '../../../lib/learning/test-series-release-gate';
 import {admitCurrentDevice} from '../../../lib/auth/device-session';
 import {currentAccount} from '../../../lib/auth/server';
 import {privilegedAccount} from '../../../lib/auth/privileged-access';
@@ -7,7 +8,7 @@ import {revalidatePath} from 'next/cache';
 import {validateQuestionBank} from '../../../lib/learning/question-bank-validation';
 export async function assessmentAction(locale:string,kind:string,f:FormData):Promise<boolean>{
  if(!isLocale(locale))return false;
- const managedSeries=process.env.NODE_ENV!=='production'&&process.env.TEST_SERIES_MANAGEMENT_PILOT==='true';
+ const managedSeries=testSeriesEnabled();
  if(managedSeries&&kind==='series')return false;
  try{
  const student=kind==='start'||kind==='submit'||kind==='autosave'||kind==='expire';
@@ -24,7 +25,7 @@ export async function assessmentAction(locale:string,kind:string,f:FormData):Pro
  r=await a.client.rpc('create_assessment',{p_batch:s('batch'),p_series:s('series')||null,p_title:s('title'),p_duration:Number(s('duration')),p_open:new Date(s('open')+'+05:30').toISOString(),p_close:new Date(s('close')+'+05:30').toISOString(),p_questions:bank.questions});
  }else if(kind==='publish'){
  if(managedSeries){
- const accessPilot=process.env.TEST_SCHEDULING_PILOT==='true'&&process.env.TEST_ACCESS_PILOT==='true';
+ const accessPilot=testAccessEnabled();
  const test=await a.client.from('assessments').select(accessPilot?'id,batch_id,series_id,published,access_model':'id,batch_id,series_id,published').eq('id',s('id')).single();
  if(test.error||!test.data)return false;
  const row=test.data as unknown as {id:string;batch_id:string;series_id:string|null;published:boolean;access_model?:string};

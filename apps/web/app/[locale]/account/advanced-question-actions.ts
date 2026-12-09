@@ -1,10 +1,11 @@
 'use server';
+import {advancedQuestionEnabled} from '../../../lib/learning/advanced-question-release-gate';
 import {privilegedAccount} from '../../../lib/auth/privileged-access';
 import {isLocale} from '@sb/i18n';
 import {validateAdvancedQuestion} from '../../../lib/learning/advanced-question';
 import {revalidatePath} from 'next/cache';
 export async function createAdvancedQuestionCollection(locale:string,title:unknown,questions:unknown):Promise<string|null>{
- if(process.env.NODE_ENV==='production'||process.env.ADVANCED_QUESTION_PILOT!=='true'||!isLocale(locale)||typeof title!=='string'||title.trim().length<1||title.trim().length>200||!Array.isArray(questions)||questions.length<1||questions.length>100)return null;
+ if(!advancedQuestionEnabled()||!isLocale(locale)||typeof title!=='string'||title.trim().length<1||title.trim().length>200||!Array.isArray(questions)||questions.length<1||questions.length>100)return null;
  try{
  if(new TextEncoder().encode(JSON.stringify(questions)).length>900000)return null;
  if(questions.some(q=>validateAdvancedQuestion(q).length>0||Math.abs(q.marks*100-Math.round(q.marks*100))>1e-8||Math.abs(q.negativeMarks*100-Math.round(q.negativeMarks*100))>1e-8))return null;
@@ -19,7 +20,7 @@ export async function createAdvancedQuestionCollection(locale:string,title:unkno
 
 type CollectionSummary={id:string;title:string;revision:number;archived_at:string|null;question_count:number;total_marks:number};
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const enabled=()=>process.env.NODE_ENV!=='production'&&process.env.ADVANCED_QUESTION_PILOT==='true';
+const enabled=advancedQuestionEnabled;
 function header(v:unknown):v is Omit<CollectionSummary,'question_count'|'total_marks'>{
  if(!v||typeof v!=='object'||Array.isArray(v))return false;const x=v as Record<string,unknown>;
  return uuid(x.id)&&typeof x.title==='string'&&x.title.trim().length>=1&&x.title.length<=200&&typeof x.revision==='number'&&Number.isSafeInteger(x.revision)&&x.revision>=1&&x.revision<=2147483647&&(x.archived_at===null||(typeof x.archived_at==='string'&&Number.isFinite(Date.parse(x.archived_at))));

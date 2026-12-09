@@ -17,7 +17,7 @@ export default function CmsHomepage({content,locale,now=new Date()}:{content:Hom
   if(section.kind==='hero'){
    const Heading=section.id===firstHero?'h1':'h2';
    return <section className={styles.hero} id={section.id} key={section.id} aria-labelledby={section.id+'-title'}>
-    <div className={styles.heroCopy}><p className={styles.eyebrow}>SΣB ACADEMY · MATHVERSE</p><Heading id={section.id+'-title'}>{section.title}</Heading><p className={styles.description}>{section.description}</p><Action section={section}/></div>
+    <div className={styles.heroCopy}><p className={styles.eyebrow}>SΣB ACADEMY · MATHVERSE</p><Heading id={section.id+'-title'}>{section.title}</Heading><p className={styles.description}>{section.description}</p><div className={styles.actions}><Action section={section}/><a className={'button '+styles.secondary} href={'/'+locale+'/login'}>{{en:'Open your workspace',bn:'আপনার ওয়ার্কস্পেস খুলুন',hi:'अपना कार्यक्षेत्र खोलें'}[locale]}</a></div></div>
     <MathverseUniverse locale={locale}/>
    </section>;
   }

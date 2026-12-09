@@ -1,10 +1,19 @@
 'use server';
+import {advancedGradingEnabled} from '../../../lib/learning/advanced-grading-release-gate';
 import {privilegedAccount} from '../../../lib/auth/privileged-access';
 import {validManualGrade} from '../../../lib/learning/manual-grade-validation';
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 const rev=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>0&&v<=2147483647;
 const numeric=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v);
-async function teacher(){if(process.env.NODE_ENV==='production'||!['ADVANCED_QUESTION_PILOT','ADVANCED_EXAM_PILOT','AUTH_DEVICE_MANAGEMENT_PILOT','ADVANCED_GRADING_PILOT'].every(k=>process.env[k]==='true'))return null;return privilegedAccount(['educator']);}
+async function teacher(){if(!advancedGradingEnabled())return null;return privilegedAccount(['educator']);}
+export async function finalizeExpiredExamAttempts(exam:unknown){
+ if(!uuid(exam))return null;
+ try {
+  const account=await teacher();if(!account)return null;
+  const {data,error}=await account.client.rpc('finalize_expired_exam_attempts',{p_exam:exam});
+  return !error&&typeof data==='number'&&Number.isSafeInteger(data)&&data>=0&&data<=25?data:null;
+ }catch{return null;}
+}
 export async function loadAdvancedGradingQueue(exam:unknown,after:unknown=null){
  if(!uuid(exam)||(after!==null&&!uuid(after)))return null;
  try{const a=await teacher();if(!a)return null;const {data,error}=await a.client.rpc('advanced_grading_queue',{p_exam:exam,p_after:after});
