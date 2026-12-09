@@ -4,13 +4,15 @@ import {useState,useRef,useEffect} from 'react';
 import {useRouter} from 'next/navigation';
 import type {FormEvent} from 'react';
 import TurnstileWidget,{siteKey} from '../login/turnstile';
-import {pilotStartRegistration,pilotConfirmRegistration} from '../../../lib/auth/pilot-actions';
+import {pilotStartRegistration,pilotConfirmRegistration} from '../../../lib/auth/real-actions';
+import {productionStartRegistration,productionConfirmRegistration} from '../../../lib/auth/production-actions';
 import {labels} from './copy';
 import {PasswordRules,PasswordMatch} from './password-rules';
 import {passwordValid,PASSWORD_MIN,PASSWORD_MAX} from '../../../lib/auth/password-policy';
 type Locale=keyof typeof labels;
 const levels=['school','ug','pg','exam','other'];
-export default function Wizard({locale,pilot=false}:{locale:Locale;pilot?:boolean}){
+export default function Wizard({locale,pilot=false,production=false}:{locale:Locale;pilot?:boolean;production?:boolean}){
+ const real=pilot||production;
  const t=labels[locale], [step,setStep]=useState(0),[level,setLevel]=useState('school'),[values,setValues]=useState<Record<string,string>>({language:locale}),[goals,setGoals]=useState<number[]>([]),[error,setError]=useState('');
  const [challenge,setChallenge]=useState(''),[busy,setBusy]=useState(false),[widget,setWidget]=useState(0);
  const [captcha,setCaptcha]=useState('');
@@ -25,10 +27,10 @@ export default function Wizard({locale,pilot=false}:{locale:Locale;pilot?:boolea
  const dashboard='/'+locale+'/account';
  const welcome={en:{title:'Welcome to SΣB Academy!',body:'Your email is verified and your student account is active.',go:'Go to my dashboard',redirect:'Opening your dashboard in five seconds…'},bn:{title:'SΣB Academy-তে স্বাগতম!',body:'আপনার ইমেল যাচাই হয়েছে এবং শিক্ষার্থী অ্যাকাউন্ট সক্রিয়।',go:'আমার ড্যাশবোর্ডে যান',redirect:'পাঁচ সেকেন্ডের মধ্যে ড্যাশবোর্ড খুলবে…'},hi:{title:'SΣB Academy में आपका स्वागत है!',body:'आपका ईमेल सत्यापित है और छात्र खाता सक्रिय है।',go:'मेरे डैशबोर्ड पर जाएँ',redirect:'पाँच सेकंड में डैशबोर्ड खुलेगा…'}}[locale];
  useEffect(()=>{
-  if(!pilot||!verified||step!==5)return;
+  if(!real||!verified||step!==5)return;
   const timeout=window.setTimeout(()=>router.replace(dashboard),5000);
   return ()=>window.clearTimeout(timeout);
- },[pilot,verified,step,router,dashboard]);
+ },[real,verified,step,router,dashboard]);
  const put=(key:string,value:string)=>setValues(v=>({...v,[key]:value}));
  function advance(n:number){setVisible({password:false,confirm:false});setError('');setStep(n);requestAnimationFrame(()=>heading.current?.focus());}
  async function next(e:FormEvent<HTMLFormElement>){
@@ -36,15 +38,15 @@ export default function Wizard({locale,pilot=false}:{locale:Locale;pilot?:boolea
  if(step===3 && siteKey&&!captcha){setError(t.invalid);return;}
  if(step===3 && !passwordValid(values.password??'')){setError(t.invalid);return;}
  if(step===3 && values.password!==values.confirm){setError(t.mismatch);return;}
- if(pilot&&step===3){setBusy(true);try{const result=await pilotStartRegistration({...values,level,goals:goals.map(i=>['concept','marks','exam','advanced','skills'][i]),consent:values.consent==='yes',marketing:values.marketing==='yes'},captcha);if(!result.ok){setError(t.invalid);return;}setChallenge(result.challengeId);setValues(v=>({...v,password:'',confirm:''}));advance(4);}catch{setError(t.invalid);}finally{setBusy(false);setCaptcha('');setWidget(v=>v+1);}return;}
- if(pilot&&step===4){setBusy(true);try{if(!await pilotConfirmRegistration(values.email,challenge,values.code)){setError(t.invalid);return;}setValues({});setChallenge('');setVerified(true);advance(5);}catch{setError(t.invalid);}finally{setBusy(false);}return;}
+ if(real&&step===3){setBusy(true);try{const result=await (production?productionStartRegistration:pilotStartRegistration)({...values,level,goals:goals.map(i=>['concept','marks','exam','advanced','skills'][i]),consent:values.consent==='yes',marketing:values.marketing==='yes'},captcha);if(!result.ok){setError(t.invalid);return;}setChallenge(result.challengeId);setValues(v=>({...v,password:'',confirm:''}));advance(4);}catch{setError(t.invalid);}finally{setBusy(false);setCaptcha('');setWidget(v=>v+1);}return;}
+ if(real&&step===4){setBusy(true);try{if(!await (production?productionConfirmRegistration:pilotConfirmRegistration)(values.email,challenge,values.code)){setError(t.invalid);return;}setValues({});setChallenge('');setVerified(true);advance(5);}catch{setError(t.invalid);}finally{setBusy(false);}return;}
  if(step===4 && values.code!=='123456'){setError(t.invalid);return;}
  if(step===3)setValues(v=>({...v,password:'',confirm:''}));
  if(step===4)setValues({});
  advance(step+1);
  }
  function field(key:string,label:string,type='text',required=true,maxLength=160){return <label>{label}<input type={type} value={values[key]??''} onChange={e=>put(key,e.target.value)} required={required} maxLength={maxLength} autoComplete="off" {...(type==='date'?{max:new Date().toISOString().slice(0,10),min:'1900-01-01'}:{})}/></label>;}
- return <section className="login-card onboarding-card"><p className="login-status" role="status">{pilot?{en:'Local integration test only. Use an isolated test account.',bn:'শুধু স্থানীয় পরীক্ষা। পরীক্ষামূলক অ্যাকাউন্ট ব্যবহার করুন।',hi:'केवल स्थानीय परीक्षण। परीक्षण खाते का उपयोग करें।'}[locale]:t.notice}</p>
+ return <section className="login-card onboarding-card"><p className="login-status" role="status">{production?{en:'Use your real email address to receive a verification code.',bn:'যাচাই কোড পেতে আপনার আসল ইমেল ব্যবহার করুন।',hi:'सत्यापन कोड पाने के लिए अपना वास्तविक ईमेल उपयोग करें।'}[locale]:real?{en:'Local integration test only. Use an isolated test account.',bn:'শুধু স্থানীয় পরীক্ষা। পরীক্ষামূলক অ্যাকাউন্ট ব্যবহার করুন।',hi:'केवल स्थानीय परीक्षण। परीक्षण खाते का उपयोग करें।'}[locale]:t.notice}</p>
  {step<5?<><ol className="onboard-steps" aria-label={t.steps.join(', ')}>{t.steps.map((s,i)=><li key={s} aria-current={step===i?'step':undefined} data-complete={i<step}><span>{i<step?'✓':i+1}</span>{s}</li>)}</ol><progress max={5} value={step+1} aria-label={t.steps[step]}/>
  <h1 ref={heading} tabIndex={-1}>{t.titles[step]}</h1>
  <form className="auth-form" onSubmit={next} autoComplete="off">
@@ -52,9 +54,9 @@ export default function Wizard({locale,pilot=false}:{locale:Locale;pilot?:boolea
  {step===1&&<><fieldset className="onboard-options"><legend>{t.level}</legend>{levels.map((v,i)=><label key={v} className="onboard-choice"><input type="radio" name="level" checked={level===v} onChange={()=>setLevel(v)}/>{t.levels[i]}</label>)}</fieldset>{level==='school'&&<>{field('year',t.year)}{field('board',t.board)}</>}{(level==='ug'||level==='pg')&&<>{field('degree',t.degree)}{field('board',t.board)}{field('year',t.year)}</>}{level==='exam'&&field('exam',t.exam)}{field('institution',t.institution,'text',false)}</>}
  {step===2&&<><label>{t.language}<select value={values.language} onChange={e=>put('language',e.target.value)}><option value="en">English</option><option value="bn">বাংলা</option><option value="hi">हिन्दी</option></select></label><fieldset className="onboard-options"><legend>{t.goal}</legend>{t.goals.map((g,i)=><label className="onboard-choice" key={g}><input type="checkbox" checked={goals.includes(i)} onChange={e=>setGoals(old=>e.target.checked?[...old,i]:old.filter(x=>x!==i))}/>{g}</label>)}</fieldset><label>{t.format}<select value={values.format??'all'} onChange={e=>put('format',e.target.value)}>{['live','recorded','practice','all'].map((v,i)=><option value={v} key={v}>{t.formats[i]}</option>)}</select></label></>}
  {step===3&&<>{passwordField('password',t.password)}<PasswordRules locale={locale} password={values.password??''}/>{passwordField('confirm',t.confirm)}<PasswordMatch locale={locale} password={values.password??''} confirm={values.confirm??''}/><label className="onboard-choice"><input type="checkbox" required checked={values.consent==='yes'} onChange={e=>put('consent',e.target.checked?'yes':'no')}/>{t.consent}</label><label className="onboard-choice"><input type="checkbox" checked={values.marketing==='yes'} onChange={e=>put('marketing',e.target.checked?'yes':'no')}/>{t.marketing}</label><p className="note">{t.minor}</p><TurnstileWidget key={widget} locale={locale} onToken={setCaptcha}/></>}
- {step===4&&<><label>{pilot?{en:'Email verification code',bn:'ইমেল যাচাই কোড',hi:'ईमेल सत्यापन कोड'}[locale]:t.code}<input inputMode="numeric" autoComplete="off" pattern="[0-9]{6}" maxLength={6} required value={values.code??''} onChange={e=>put('code',e.target.value)}/></label><p className="login-status">{pilot?{en:'Code expires in five minutes.',bn:'কোড পাঁচ মিনিটে মেয়াদ শেষ হবে।',hi:'कोड पाँच मिनट में समाप्त होगा।'}[locale]:t.wait}</p></>}
+ {step===4&&<><label>{real?{en:'Email verification code',bn:'ইমেল যাচাই কোড',hi:'ईमेल सत्यापन कोड'}[locale]:t.code}<input inputMode="numeric" autoComplete="off" pattern="[0-9]{6}" maxLength={6} required value={values.code??''} onChange={e=>put('code',e.target.value)}/></label><p className="login-status">{real?{en:'Code expires in five minutes.',bn:'কোড পাঁচ মিনিটে মেয়াদ শেষ হবে।',hi:'कोड पाँच मिनट में समाप्त होगा।'}[locale]:t.wait}</p></>}
  {error&&<p role="alert" className="login-alert">{error}</p>}
- <div className="onboard-actions">{step>0&&!(pilot&&step===4)&&<button type="button" className="onboard-back" disabled={busy} onClick={()=>advance(step-1)}>{t.back}</button>}<ActionButton className="button" type="submit" busy={busy} pendingLabel={({en:['Sending verification code…','Verifying email…'],bn:['যাচাই কোড পাঠানো হচ্ছে…','ইমেল যাচাই হচ্ছে…'],hi:['सत्यापन कोड भेज रहे हैं…','ईमेल सत्यापित हो रहा है…']}[locale][step===4?1:0])} disabled={(step===3&&(!passwordValid(values.password??'')||values.password!==values.confirm||values.consent!=='yes'||Boolean((pilot||siteKey)&&!captcha)))}>{pilot&&step>=3?({en:['Send verification code','Verify email'],bn:['যাচাই কোড পাঠান','ইমেল যাচাই করুন'],hi:['सत्यापन कोड भेजें','ईमेल सत्यापित करें']}[locale][step-3]):step===3?t.send:step===4?t.verify:t.next}</ActionButton></div>
- </form></>:<div className="onboard-success" role="status"><div className="onboard-seal" aria-hidden="true"><svg viewBox="0 0 50 50"><path d="M10 25 L21 36 L41 14"/></svg></div><div className="onboard-confetti" aria-hidden="true">{Array.from({length:18},(_,i)=><i key={i} style={{left:((i*37)%100)+'%',animationDelay:(i%6)*.08+'s',background:['#3B82FF','#8B5CF6','#EC4899'][i%3]}}/>)}</div><h1 ref={heading} tabIndex={-1}>{pilot&&verified?welcome.title:t.done}</h1><p>{pilot&&verified?welcome.body:t.doneText}</p>{pilot&&verified&&<><a className="button" href={dashboard}>{welcome.go}</a><p>{welcome.redirect}</p></>}</div>}
- {!(pilot&&verified&&step===5)&&<a className="card-link" href={'/'+locale+'/login'}>{t.login}</a>}</section>;
+ <div className="onboard-actions">{step>0&&!(real&&step===4)&&<button type="button" className="onboard-back" disabled={busy} onClick={()=>advance(step-1)}>{t.back}</button>}<ActionButton className="button" type="submit" busy={busy} pendingLabel={({en:['Sending verification code…','Verifying email…'],bn:['যাচাই কোড পাঠানো হচ্ছে…','ইমেল যাচাই হচ্ছে…'],hi:['सत्यापन कोड भेज रहे हैं…','ईमेल सत्यापित हो रहा है…']}[locale][step===4?1:0])} disabled={(step===3&&(!passwordValid(values.password??'')||values.password!==values.confirm||values.consent!=='yes'||Boolean((real||siteKey)&&!captcha)))}>{real&&step>=3?({en:['Send verification code','Verify email'],bn:['যাচাই কোড পাঠান','ইমেল যাচাই করুন'],hi:['सत्यापन कोड भेजें','ईमेल सत्यापित करें']}[locale][step-3]):step===3?t.send:step===4?t.verify:t.next}</ActionButton></div>
+ </form></>:<div className="onboard-success" role="status"><div className="onboard-seal" aria-hidden="true"><svg viewBox="0 0 50 50"><path d="M10 25 L21 36 L41 14"/></svg></div><div className="onboard-confetti" aria-hidden="true">{Array.from({length:18},(_,i)=><i key={i} style={{left:((i*37)%100)+'%',animationDelay:(i%6)*.08+'s',background:['#3B82FF','#8B5CF6','#EC4899'][i%3]}}/>)}</div><h1 ref={heading} tabIndex={-1}>{real&&verified?welcome.title:t.done}</h1><p>{real&&verified?welcome.body:t.doneText}</p>{real&&verified&&<><a className="button" href={dashboard}>{welcome.go}</a><p>{welcome.redirect}</p></>}</div>}
+ {!(real&&verified&&step===5)&&<a className="card-link" href={'/'+locale+'/login'}>{t.login}</a>}</section>;
 }
