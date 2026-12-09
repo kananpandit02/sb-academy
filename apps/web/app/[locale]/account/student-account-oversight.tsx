@@ -1,6 +1,7 @@
 'use client';
 import {useState,type FormEvent} from 'react';
 import {type Locale} from '@sb/i18n';
+import CertificateOversight from './certificate-oversight';
 import ActionButton from '../../../components/action-button';
 import {changeStudentAccountStatus,changeStudentRankingEligibility,lookupStudentAccount} from './student-account-actions';
 
@@ -16,7 +17,7 @@ const rankingCopy={
  hi:{title:'भविष्य की रैंकिंग की पात्रता',eligible:'पात्र',excluded:'बाहर',approve:'भविष्य की रैंकिंग में शामिल करें',remove:'भविष्य की रैंकिंग से बाहर करें',confirm:'भविष्य की रैंकिंग के लिए इस बदलाव की पुष्टि करें?'},
 };
 
-export default function StudentAccountOversight({locale}:{locale:Locale}) {
+export default function StudentAccountOversight({locale,certificateReview=false}:{locale:Locale;certificateReview?:boolean}) {
  const t = copy[locale];
  const ranking = rankingCopy[locale];
  const [student,setStudent] = useState<Student|null>(null);
@@ -73,6 +74,7 @@ export default function StudentAccountOversight({locale}:{locale:Locale}) {
      <button type="button" disabled={busy} onClick={()=>setConfirm(false)}>{t.cancel}</button>
     </div>
     : <button type="button" disabled={busy} onClick={()=>setConfirm(true)}>{nextAction}</button>)}
+   {certificateReview&&<CertificateOversight key={student.id} student={student.id} locale={locale}/>}
    {student.rankEligible!==null&&<section aria-label={ranking.title}>
     <h4>{ranking.title}</h4>
     <p>{student.rankEligible?ranking.eligible:ranking.excluded}</p>
