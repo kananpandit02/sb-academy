@@ -28,7 +28,7 @@
 .section :global(.course){background:var(--surface);color:var(--text);border-color:var(--line);box-shadow:var(--sb-shadow)}
 .section :global(.course p),.section :global(.course-head){color:var(--muted)}
 .section :global(.card-link){color:var(--sb-accent)}
-.announcement{display:flex;align-items:center;justify-content:space-between;gap:1rem;background:#302255;padding:1rem clamp(1.25rem,6vw,5rem);color:#f4edff;flex-wrap:wrap}
+.announcement{display:flex;align-items:center;justify-content:space-between;gap:1rem;background:#062b27;padding:1rem clamp(1.25rem,6vw,5rem);color:#f8f6f0;border-bottom:1px solid #217c65;flex-wrap:wrap}
 .announcement p{margin:.3rem 0;overflow-wrap:anywhere;white-space:pre-line}
 .srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .quickStart{max-width:80rem;margin:auto;padding:24px clamp(16px,4vw,48px)}
