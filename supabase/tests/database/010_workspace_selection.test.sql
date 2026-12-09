@@ -12,7 +12,8 @@ select 'a1000000-0000-4000-8000-000000000001', role
 from unnest(enum_range(null::public.account_role)) as r(role);
 insert into auth.sessions(id,user_id,created_at,updated_at,not_after) values
 ('a1000000-0000-4000-8000-000000000011','a1000000-0000-4000-8000-000000000001',now(),now(),now()+interval '1 hour'),
-('a1000000-0000-4000-8000-000000000012','a1000000-0000-4000-8000-000000000002',now(),now(),now()+interval '1 hour');
+('a1000000-0000-4000-8000-000000000012','a1000000-0000-4000-8000-000000000002',now(),now(),now()+interval '1 hour'),
+('a1000000-0000-4000-8000-000000000013','a1000000-0000-4000-8000-000000000001',now(),now(),now()+interval '1 hour');
 
 select ok(not has_function_privilege('anon','public.selected_account_workspace()','EXECUTE'),'anonymous selection is denied');
 select ok(not has_table_privilege('authenticated','public.account_role_memberships','INSERT'),'client cannot grant roles');
@@ -59,6 +60,10 @@ insert into private.advanced_questions(id,set_id,position,kind,prompt,marks) val
  'boolean','Two plus two equals four.',2);
 insert into private.advanced_question_keys(question_id,answer_key) values
 ('a1000000-0000-4000-8000-000000000025','true');
+insert into private.registered_devices(id,user_id,credential_digest,display_label) values
+('a1000000-0000-4000-8000-000000000024','a1000000-0000-4000-8000-000000000001',repeat('a',64),'Disposable test device');
+insert into private.device_sessions(session_id,user_id,device_id) values
+('a1000000-0000-4000-8000-000000000011','a1000000-0000-4000-8000-000000000001','a1000000-0000-4000-8000-000000000024');
 
 set local role authenticated;
 set local request.headers='{"x-sb-workspace":"educator"}';
@@ -83,14 +88,10 @@ end $$;
 
 set local role authenticated;
 set local request.headers='{"x-sb-workspace":"student"}';
+set local request.jwt.claims='{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","session_id":"a1000000-0000-4000-8000-000000000013"}';
 select throws_ok($sql$select public.start_advanced_exam(current_setting('sb_test.exam_id')::uuid)$sql$,
  '42501',null,'selected student workspace cannot start without device admission');
-reset role;
-insert into private.registered_devices(id,user_id,credential_digest,display_label) values
-('a1000000-0000-4000-8000-000000000024','a1000000-0000-4000-8000-000000000001',repeat('a',64),'Disposable test device');
-insert into private.device_sessions(session_id,user_id,device_id) values
-('a1000000-0000-4000-8000-000000000011','a1000000-0000-4000-8000-000000000001','a1000000-0000-4000-8000-000000000024');
-set local role authenticated;
+set local request.jwt.claims='{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","session_id":"a1000000-0000-4000-8000-000000000011"}';
 set local request.headers='{"x-sb-workspace":"educator"}';
 select throws_ok($sql$select public.start_advanced_exam(current_setting('sb_test.exam_id')::uuid)$sql$,
  '42501','Not authorized','admitted educator workspace cannot start a student attempt');
