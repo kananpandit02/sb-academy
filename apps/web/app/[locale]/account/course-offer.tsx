@@ -6,7 +6,7 @@ export default function CourseOffer({course,locale,enrolled}:{course:CourseOffer
  const t=copy[locale],model=courseAccessModel(course.access_model,course.is_free);
  const price=model==='free'?0:validPricePaise(course.price_paise)?course.price_paise/100:null;
  const formatted=price===null?t.price:new Intl.NumberFormat(locale==='bn'?'bn-IN':locale==='hi'?'hi-IN':'en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(price);
- return <article className="course student-course-offer"><div className="course-head"><span className="course-access-label">{model?t[model]:t.unavailable}</span></div><h3>{course.title}</h3><details><summary>{t.details}</summary><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{course.description}</p><p className="note">{course.academic_level} · {course.teaching_locale.toUpperCase()}</p></details>
+ return <article className="course student-course-offer"><div className="discovery-course-art"><span aria-hidden="true">Σ</span><span className="course-access-label">{model?t[model]:t.unavailable}</span></div><h3>{course.title}</h3><p className="note">{course.academic_level} · {course.teaching_locale.toUpperCase()}</p><details><summary>{t.details}</summary><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{course.description}</p><p className="note">{course.academic_level} · {course.teaching_locale.toUpperCase()}</p></details>
  {model&&<strong className="course-price">{formatted}</strong>}
  {enrolled?<p role="status">{t.enrolled}</p>:canUseFreeEnrollment(model)?<EnrollmentButton locale={locale} id={course.id}/>:<p className="note">{model===null?t.unavailable:t.checkout}</p>}
  {model==='freemium'&&<p className="note">{t.preview}</p>}</article>;
