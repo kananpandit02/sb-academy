@@ -14,7 +14,7 @@ function load(path,env,dependencies){
  return exports;
 }
 const key='a'.repeat(64);
-const base={NODE_ENV:'production',NETLIFY:'true',CONTEXT:'production',AUTH_HOSTED_DIAGNOSTIC_ENABLED:'true',AUTH_HOSTED_DIAGNOSTIC_SECRET:key,AUTH_PRODUCTION_RELEASE_ENABLED:'false'};
+const base={NODE_ENV:'production',NETLIFY:'true',CONTEXT:'production',AUTH_HOSTED_DIAGNOSTIC_ENABLED:'true',AUTH_HOSTED_DIAGNOSTIC_SECRET:key,AUTH_HOSTED_DIAGNOSTIC_EXPIRES_AT:new Date(Date.now()+1800000).toISOString(),AUTH_PRODUCTION_RELEASE_ENABLED:'false'};
 const headers={authorization:'Bearer '+key,origin:'https://sb-academy-official.netlify.app',host:'sb-academy-official.netlify.app','sec-fetch-site':'same-origin','x-nf-client-connection-ip':'192.0.2.1','x-nf-request-id':'request-123'};
 async function run(envPatch={},headerPatch={}){
  const env={...base,...envPatch};
@@ -24,7 +24,7 @@ async function run(envPatch={},headerPatch={}){
  return route.POST(new Request('https://sb-academy-official.netlify.app/api/internal/auth-diagnostic',{method:'POST',headers:h}));
 }
 test('diagnostic is disabled outside explicitly authorized closed production runtime',async()=>{
- for(const patch of [{AUTH_HOSTED_DIAGNOSTIC_ENABLED:undefined},{AUTH_PRODUCTION_RELEASE_ENABLED:'true'},{NODE_ENV:'development'},{CONTEXT:'deploy-preview'},{NETLIFY:undefined},{AUTH_HOSTED_DIAGNOSTIC_SECRET:undefined},{AUTH_HOSTED_DIAGNOSTIC_SECRET:'short'}]){
+ for(const patch of [{AUTH_HOSTED_DIAGNOSTIC_ENABLED:undefined},{AUTH_PRODUCTION_RELEASE_ENABLED:'true'},{NODE_ENV:'development'},{CONTEXT:'deploy-preview'},{NETLIFY:undefined},{AUTH_HOSTED_DIAGNOSTIC_SECRET:undefined},{AUTH_HOSTED_DIAGNOSTIC_SECRET:'short'},{AUTH_HOSTED_DIAGNOSTIC_EXPIRES_AT:undefined},{AUTH_HOSTED_DIAGNOSTIC_EXPIRES_AT:'invalid'},{AUTH_HOSTED_DIAGNOSTIC_EXPIRES_AT:new Date(Date.now()-1000).toISOString()},{AUTH_HOSTED_DIAGNOSTIC_EXPIRES_AT:new Date(Date.now()+7200000).toISOString()}]){
   assert.equal((await run(patch)).status,404);
  }
 });
