@@ -22,12 +22,12 @@ const premium={
 };
 export default async function Login({params,searchParams}:{params:Promise<{locale:string}>;searchParams:Promise<{error?:string}>}){
  const {locale}=await params;if(!isLocale(locale))notFound();const t=copy[locale],e=extra[locale],p=premium[locale],q=await searchParams,ready=authConfigured();
- return <main id="main" className="login-shell executive-login">
+ return <main id="main" tabIndex={-1} className="login-shell executive-login">
  <aside className="login-brand"><img src="/brand/sb-aurora.svg" width="72" height="72" alt=""/><p className="eyebrow">SΣB ACADEMY</p><div className="auth-orbits" aria-hidden="true"><span/><span/><span/><b>Σ</b></div><p className="login-tagline">{p.tag}</p><p className="executive-brand-note">{p.security}</p><div className="login-symbol" aria-hidden="true">∑</div></aside>
  <section className="login-card"><a className="executive-home" href={'/'+locale}>← {p.home}</a><p className="auth-kicker">{p.kicker}</p><h1>{e.welcome}</h1><p className="note">{e.intro}</p>
  {!ready?<p role="status" className="login-status">{t.unavailable}</p>:<>
- {q.error&&<p className="login-alert" role="alert">{t.error}</p>}
- <form className="auth-form" action={login.bind(null,locale)}>
+ {q.error&&<p id="login-error" className="login-alert" role="alert">{t.error}</p>}
+ <form className="auth-form" aria-describedby={q.error?"login-error":undefined} action={login.bind(null,locale)}>
  <label>{t.email}<input name="email" type="email" autoComplete="username" required maxLength={254}/></label>
  <PasswordField label={t.password} show={e.show} hide={e.hide}/>
  <label className="onboard-choice"><input type="checkbox" name="remember" value="yes"/>{{en:'Keep me signed in on this device',bn:'এই ডিভাইসে লগ ইন থাকুন',hi:'इस डिवाइस पर साइन इन रखें'}[locale]}</label><SubmitButton locale={locale} pending={e.pending} required={process.env.AUTH_CAPTCHA_REQUIRED==='true'}>{t.submit}</SubmitButton>
