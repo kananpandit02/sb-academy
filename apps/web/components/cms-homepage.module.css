@@ -46,3 +46,10 @@
 @media(max-width:380px){.quickGrid{grid-template-columns:1fr}.hero .actions :global(.button){width:100%}}
 @media(prefers-reduced-motion:reduce){.orbits{animation:none}.quickCard{transition:none}.quickCard:hover{transform:none}}
 :global(html[lang=bn]) .hero h1,:global(html[lang=hi]) .hero h1,:global(html[lang=bn]) .hero h2,:global(html[lang=hi]) .hero h2{letter-spacing:normal;line-height:1.4}
+
+/* Mathematical Elegance: bounded decorative motion, explicit pause, static reduced-motion mode. */
+.hero::after{content:"";position:absolute;inset:-12%;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 78% 35%,#8fceb31c,transparent 45%);transform:translate3d(0,0,0)}
+.hero:has(.universePanel[data-motion=running])::after{animation:auroraDrift 4s ease-out both}
+.universePanel[data-motion=paused] .orbits{animation-play-state:paused}.motionToggle{border:1px solid #b0c7b8;border-radius:10px;background:#062b27;color:#f8f6f0;min-height:44px;padding:8px 14px;font:inherit;cursor:pointer}.motionToggle:focus-visible{outline:3px solid #f5dfa7;outline-offset:3px}
+@keyframes auroraDrift{from{transform:translate3d(-3%,2%,0);opacity:.65}to{transform:translate3d(0,0,0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.hero::after,.hero:has(.universePanel[data-motion=running])::after,.orbits{animation:none!important}.motionToggle{display:none}}
