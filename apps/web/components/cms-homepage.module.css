@@ -1,27 +1,48 @@
-.home{color:#f3f4ff;background:#090d20;min-height:70vh;overflow:hidden}
-.hero{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center;gap:2rem;padding:clamp(2rem,7vw,6rem);min-height:36rem;background:radial-gradient(ellipse at 80% 40%,#32205e 0,transparent 58%),linear-gradient(125deg,#090d20,#131b36)}
-.heroCopy{position:relative;z-index:1}
-.hero h1,.hero h2{font-size:clamp(2.5rem,5.8vw,5.4rem);line-height:1.08;letter-spacing:-.045em;margin:.6rem 0 1.5rem;color:#f8f7ff;overflow-wrap:anywhere}
-.eyebrow{font-size:.78rem;letter-spacing:.14em;font-weight:700;text-transform:uppercase;color:#d8c2ff}
-.description{max-width:65ch;white-space:pre-line;line-height:1.8;color:#cbd5ee;overflow-wrap:anywhere;margin:0 0 1.5rem}
-.universe{position:relative;aspect-ratio:1;max-width:30rem;width:100%;justify-self:center;display:grid;place-items:center;isolation:isolate}
-.orbits{position:absolute;inset:0;width:100%;height:100%;animation:orbit 70s linear infinite;filter:drop-shadow(0 0 9px #8b5cf688)}
-.sigma{font-family:Georgia,serif;font-size:clamp(5rem,13vw,10rem);color:#f6dfad;text-shadow:0 0 35px #a78bfa}
-.symbol{position:absolute;font-size:1.8rem;color:#a5f3fc;text-shadow:0 0 15px #22d3ee}
-.section{margin:0 auto;padding:clamp(2rem,5vw,4rem) clamp(1.25rem,6vw,5rem);max-width:80rem;scroll-margin-top:5rem}
-.section h2{font-size:clamp(1.8rem,4vw,3rem);line-height:1.2;color:#f3f4ff;overflow-wrap:anywhere}
-.section[data-kind="campaign"]{border:1px solid #9a793e;border-radius:1.2rem;background:linear-gradient(135deg,#241a35,#151e36);margin-block:2rem;max-width:calc(100% - 2rem)}
+/* Emerald Signature X — homepage only; CMS order and visibility remain authoritative. */
+.home{color:var(--text);background:var(--bg);min-height:70vh;overflow:clip}
+.hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:center;gap:clamp(24px,5vw,72px);padding:clamp(32px,6vw,88px);min-height:510px;margin:clamp(12px,2vw,28px) auto;max-width:min(1440px,calc(100% - 32px));border-radius:28px;background:radial-gradient(ellipse at 82% 22%,#217C65 0,transparent 49%),linear-gradient(135deg,#062B27 15%,#095746 100%);box-shadow:0 20px 70px #062b2726;color:#F8F6F0;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(#f5dfa70b 1px,transparent 1px),linear-gradient(90deg,#f5dfa70b 1px,transparent 1px);background-size:44px 44px;mask-image:linear-gradient(90deg,transparent,#000)}
+.heroCopy{position:relative;min-width:0}
+.hero h1,.hero h2{font-size:clamp(2.5rem,5.4vw,5rem);line-height:1.12;letter-spacing:-.045em;margin:.7rem 0 1.4rem;color:#F8F6F0;overflow-wrap:anywhere;font-weight:750}
+.eyebrow{font-size:.78rem;letter-spacing:.13em;font-weight:750;text-transform:uppercase;color:var(--sb-accent)}
+.hero .eyebrow{color:#F5DFA7}
+.description{max-width:65ch;white-space:pre-line;line-height:1.75;color:var(--muted);overflow-wrap:anywhere;margin:0 0 1.5rem}
+.hero .description{color:#D4E5DD;font-size:clamp(1rem,1.3vw,1.15rem)}
+.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.hero .actions :global(.button){background:#F5DFA7;color:#062B27;border:1px solid #F5DFA7;min-height:50px;margin:0;justify-content:center}
+.hero .actions .secondary{background:transparent;border-color:#B0C7B8;color:#F8F6F0}
+.hero .actions :global(.button):focus-visible{outline:3px solid #F5DFA7;outline-offset:4px}
+.universePanel{display:grid;gap:1rem;min-width:0;justify-items:center}
+.universe{position:relative;aspect-ratio:1;max-width:27rem;width:100%;justify-self:center;display:grid;place-items:center;isolation:isolate}
+.orbits{position:absolute;inset:0;width:100%;height:100%;animation:orbit 90s linear infinite}
+.sigma{font-family:Georgia,serif;font-size:clamp(5rem,12vw,9rem);color:#F5DFA7;text-shadow:0 0 35px #f5dfa733}
+.symbol{position:absolute;font-size:1.6rem;color:#F5DFA7}
+.universeChoices{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem}
+.universeChoices button{border:1px solid #B0C7B8;border-radius:999px;background:#062B27;color:#F8F6F0;padding:.6rem 1rem;min-height:44px;cursor:pointer;font:inherit}
+.universeChoices button[aria-pressed="true"]{background:#F5DFA7;border-color:#F5DFA7;color:#062B27;font-weight:650}
+.universeChoices button:focus-visible{outline:3px solid #F5DFA7;outline-offset:3px}
+.section{margin:0 auto;padding:clamp(24px,4vw,54px) clamp(16px,4vw,48px);max-width:80rem;scroll-margin-top:5rem}
+.section h2{font-size:clamp(1.65rem,3.4vw,2.7rem);line-height:1.22;color:var(--text);overflow-wrap:anywhere;margin:0 0 .8rem}
+.section[data-kind="campaign"]{border:1px solid var(--line);border-inline-start:4px solid #217C65;border-radius:20px;background:var(--surface);margin-block:24px;max-width:min(75rem,calc(100% - 32px));box-shadow:var(--sb-shadow)}
+.section[data-kind="featured_courses"],.section[data-kind="test_series"],.section[data-kind="academic_vision"]{border-bottom:1px solid var(--line)}
+.section :global(.course){background:var(--surface);color:var(--text);border-color:var(--line);box-shadow:var(--sb-shadow)}
+.section :global(.course p),.section :global(.course-head){color:var(--muted)}
+.section :global(.card-link){color:var(--sb-accent)}
 .announcement{display:flex;align-items:center;justify-content:space-between;gap:1rem;background:#302255;padding:1rem clamp(1.25rem,6vw,5rem);color:#f4edff;flex-wrap:wrap}
 .announcement p{margin:.3rem 0;overflow-wrap:anywhere;white-space:pre-line}
 .srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.quickStart{max-width:80rem;margin:auto;padding:24px clamp(16px,4vw,48px)}
+.quickStart h2{font-size:clamp(1.45rem,3vw,2rem);margin:0 0 1rem}
+.quickGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.quickCard{display:flex;flex-direction:column;gap:.6rem;padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--text);text-decoration:none;min-width:0;box-shadow:var(--sb-shadow);transition:transform .2s ease,border-color .2s ease}
+.quickCard:hover{transform:translateY(-3px);border-color:var(--sb-accent)}
+.quickCard strong{font-size:1rem;overflow-wrap:anywhere}
+.quickCard small{color:var(--muted);overflow-wrap:anywhere}
+.quickIcon{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#095746;color:#fff;font-size:1.3rem}
+.languageLine{color:#D4E5DD;font-size:.85rem;margin:1.25rem 0 0}
 @keyframes orbit{to{transform:rotate(360deg)}}
-@media(max-width:760px){.hero{grid-template-columns:1fr;min-height:auto;padding:2.5rem 1.25rem}.universe{max-width:20rem}.announcement{align-items:flex-start}}
-@media(prefers-reduced-motion:reduce){.orbits{animation:none}}
-
-.universePanel{display:grid;gap:1rem;min-width:0;justify-items:center}
-.universeChoices{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem}
-.universeChoices button{border:1px solid #73679b;border-radius:999px;background:#171b35;color:#eeeaff;padding:.65rem 1rem;min-height:44px;cursor:pointer;font:inherit}
-.universeChoices button[aria-pressed="true"]{background:#40316b;border-color:#d8c2ff;color:#fff}
-.universeChoices button:focus-visible{outline:2px solid #67e8f9;outline-offset:3px}
-
-.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.secondary{background:transparent;border:1px solid #a78bfa;color:white}.hero{padding:clamp(2rem,6vw,5rem) max(24px,calc((100vw - 1200px)/2));min-height:32rem}.hero h1{font-size:clamp(2.5rem,5vw,4.5rem)}.section[data-kind="campaign"]{max-width:min(75rem,calc(100% - 2rem))}.section :global(.course){background:#151e36;color:#f3f4ff;border-color:#465374}.section :global(.course p),.section :global(.course-head){color:#cbd5ee}.section :global(.card-link){color:#e0d7ff}@media(max-width:760px){.hero{min-height:auto;padding:2.5rem 1.25rem}}
+@media(max-width:900px){.quickGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.hero{grid-template-columns:1fr;min-height:auto;padding:32px 20px;border-radius:20px;gap:24px}.universe{max-width:17rem}.announcement{align-items:flex-start}}
+@media(max-width:380px){.quickGrid{grid-template-columns:1fr}.hero .actions :global(.button){width:100%}}
+@media(prefers-reduced-motion:reduce){.orbits{animation:none}.quickCard{transition:none}.quickCard:hover{transform:none}}
+:global(html[lang=bn]) .hero h1,:global(html[lang=hi]) .hero h1,:global(html[lang=bn]) .hero h2,:global(html[lang=hi]) .hero h2{letter-spacing:normal;line-height:1.4}
