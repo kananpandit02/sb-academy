@@ -45,6 +45,8 @@ export const currentAccount=cache(async function(){
  const selected=await workspaceSelection();
  if(!selected)return primary;
  if(primary.claims.sessionId!==selected.session)return primary;
+ // An explicitly selected workspace must not be admitted using an AAL1 token.
+ if(primary.profile.status!=='active'||primary.claims.aal!=='aal2')return null;
  const client=await authClient(selected.role);
  const {data,error}=await client.rpc('selected_account_workspace');
  if(error||data!==selected.role)return null;
