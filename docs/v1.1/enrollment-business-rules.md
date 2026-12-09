@@ -1,6 +1,9 @@
 # Enrollment rules — V1.1
-Student account registration is free, independent of any course purchase. Email verification activates the eligible student account through the approved registration flow.
+Student account registration is free, independent of any course purchase. Completing registration and verifying email activates an eligible student account automatically.
 Existing enroll_free_course RPC already inserts approved enrollments immediately for active verified students, provided a published free course has a batch with capacity. No educator approval is required. The database status approved means active access; retain it for compatibility with existing academic RLS.
 No batch capacity: return full, without charging or promising a seat. Existing historical pending/rejected/withdrawn records are not silently upgraded.
+An active, verified student on an admitted session can join an eligible published free test series immediately. When its batch specifies a seat limit, that limit also applies to independent enrollments in each series. Existing enrollments retain access and are counted toward capacity. Independent series enrollment grants access to that series only.
+Admin and Super Admin can suspend and restore verified student accounts with MFA and device admission. Status changes are audited and preserve student records and enrollments.
 Future paid course or test series: a server-verified successful order grants access atomically and idempotently, subject to capacity and entitlement rules. Payment pending is an order state, not an active enrollment. Free previews must not grant full paid access. Complimentary grants require authorized staff. Refund and expiry revoke applicable entitlement without deleting learning records.
 Live payment collection remains disabled until provider integration, security, reconciliation and policy approval are tested.
+Optional educator approval is reserved for specially restricted courses or batches. Ordinary free registration and enrollment require no manual approval.

@@ -1,6 +1,7 @@
 import 'server-only';
 import {advancedResultsEnabled} from '../../../lib/learning/advanced-results-release-gate';
 import {advancedStudentExamEnabled} from '../../../lib/learning/advanced-exam-release-gate';
+import {independentSeriesEnabled} from '../../../lib/learning/test-series-release-gate';
 import {AdvancedStudentResults} from './advanced-results';
 import AssessmentList from './assessment-list';
 import AdvancedStudentExamCatalog from './advanced-student-exam-catalog';
@@ -32,7 +33,7 @@ export default async function StudentDashboard({locale,account}:{locale:keyof ty
  client.from('courses').select('id,title,description,academic_level,teaching_locale,is_free').eq('status','published').order('title').limit(50),
  client.from('enrollments').select('batch_id,status,batches(title,course_id)').eq('student_id',account.user.id).order('created_at',{ascending:false}).limit(50)
  ]);
- const seriesPilot=process.env.NODE_ENV!=='production'&&process.env.TEST_SERIES_MANAGEMENT_PILOT==='true'&&process.env.TEST_SCHEDULING_PILOT==='true'&&process.env.TEST_ACCESS_PILOT==='true'&&process.env.INDEPENDENT_SERIES_PILOT==='true';
+ const seriesEnabled=independentSeriesEnabled();
  const advancedExamPilot=advancedStudentExamEnabled();
  const seriesLabel={en:'Test series',bn:'টেস্ট সিরিজ',hi:'टेस्ट सीरीज़'}[locale];
  const overview={en:{heading:'Learning overview',approved:'Active enrollments',pending:'My courses',catalog:'Available courses',limited:'Showing up to 50 records per category',nav:'Jump to learning resources',announcements:'Announcements',assignments:'Assignments',assessments:'Tests & results',classes:'Live classes',materials:'Study materials'},bn:{heading:'শিক্ষার সারসংক্ষেপ',approved:'সক্রিয় ভর্তি',pending:'আমার কোর্স',catalog:'উপলব্ধ কোর্স',limited:'প্রতি বিভাগে সর্বাধিক ৫০টি রেকর্ড দেখানো হচ্ছে',nav:'শিক্ষার উপকরণে যান',announcements:'ঘোষণা',assignments:'অ্যাসাইনমেন্ট',assessments:'পরীক্ষা ও ফলাফল',classes:'লাইভ ক্লাস',materials:'পাঠ্যসামগ্রী'},hi:{heading:'शिक्षण अवलोकन',approved:'सक्रिय नामांकन',pending:'मेरे पाठ्यक्रम',catalog:'उपलब्ध पाठ्यक्रम',limited:'प्रति श्रेणी अधिकतम 50 रिकॉर्ड दिखाए जा रहे हैं',nav:'शिक्षण संसाधनों पर जाएँ',announcements:'घोषणाएँ',assignments:'असाइनमेंट',assessments:'परीक्षा एवं परिणाम',classes:'लाइव कक्षाएँ',materials:'अध्ययन सामग्री'}}[locale];
@@ -52,8 +53,8 @@ export default async function StudentDashboard({locale,account}:{locale:keyof ty
  <PurchaseHistory locale={locale} account={account}/>
  <StudentCertificates locale={locale} account={account}/>
  <StudentProfile locale={locale} account={account}/>
- <nav className="student-resource-nav" aria-label={overview.nav}>{([['enrollments',t.enrollments],['catalog',t.courses],['classes',overview.classes],['materials',overview.materials],['assignments',overview.assignments],['assessments',overview.assessments],...(seriesPilot?[['test-series',seriesLabel]]:[]),['announcements',overview.announcements]]).map(([id,label])=><a key={id} href={'#student-'+id}>{label}</a>)}</nav>
- {seriesPilot&&<><IndependentSeriesCatalog locale={locale}/><IndependentSeriesProgress locale={locale} account={account}/></>}
+ <nav className="student-resource-nav" aria-label={overview.nav}>{([['enrollments',t.enrollments],['catalog',t.courses],['classes',overview.classes],['materials',overview.materials],['assignments',overview.assignments],['assessments',overview.assessments],...(seriesEnabled?[['test-series',seriesLabel]]:[]),['announcements',overview.announcements]]).map(([id,label])=><a key={id} href={'#student-'+id}>{label}</a>)}</nav>
+ {seriesEnabled&&<><IndependentSeriesCatalog locale={locale}/><IndependentSeriesProgress locale={locale} account={account}/></>}
  <div id="student-announcements"><AnnouncementList locale={locale} account={account}/></div><div id="student-assignments"><AssignmentList locale={locale} account={account}/></div><div id="student-assessments"><AssessmentList locale={locale} account={account}/>{advancedExamPilot&&<AdvancedStudentExamCatalog locale={locale} recoveryEnabled={process.env.NODE_ENV!=='production'&&process.env.ADVANCED_EXAM_RECOVERY_PILOT==='true'} attachmentEnabled={process.env.NODE_ENV!=='production'&&process.env.ADVANCED_EXAM_ATTACHMENT_PILOT==='true'}/>}</div><div id="student-classes"><LiveClassList locale={locale} account={account}/></div><div id="student-materials"><MaterialList locale={locale} account={account}/></div><section id="student-enrollments" className="info-panel"><h2>{t.enrollments}</h2>{enrollments.error?<p role="alert">{t.unavailable}</p>:!enrollments.data.length?<p>{t.noEnrollment}</p>:<ul>{enrollments.data.map(e=><li key={e.batch_id}>{(Array.isArray(e.batches)?e.batches[0]?.title:(e.batches as {title?:string}|null)?.title)??t.batch} — {statuses[locale][e.status]??t.status}</li>)}</ul>}</section>
  <section id="student-catalog" className="info-panel"><h2>{t.courses}</h2>{catalog.error?<p role="alert">{t.unavailable}</p>:!catalog.data.length?<p>{t.empty}</p>:<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,240px),1fr))',gap:16}}>{offers.map(c=><CourseOffer key={c.id} course={c} locale={locale} enrolled={activeCourses.has(c.id)}/>)}</div>}</section>
  </section>;
