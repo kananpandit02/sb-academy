@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(24);
 
 insert into auth.users(id,email,email_confirmed_at) values
 ('a1000000-0000-4000-8000-000000000001','workspace-owner@example.invalid',now()),
@@ -54,14 +54,36 @@ insert into public.enrollments(batch_id,student_id,status) values
 ('a1000000-0000-4000-8000-000000000021','a1000000-0000-4000-8000-000000000001','approved');
 insert into private.advanced_question_sets(id,educator_id,title) values
 ('a1000000-0000-4000-8000-000000000022','a1000000-0000-4000-8000-000000000001','Workspace exam questions');
-insert into private.advanced_exams(id,batch_id,source_set_id,source_revision,created_by,title,opens_at,closes_at,duration_minutes,lifecycle) values
-('a1000000-0000-4000-8000-000000000023','a1000000-0000-4000-8000-000000000021',
- 'a1000000-0000-4000-8000-000000000022',1,'a1000000-0000-4000-8000-000000000001',
- 'Workspace examination',now()-interval '1 hour',now()+interval '1 hour',30,'published');
+insert into private.advanced_questions(id,set_id,position,kind,prompt,marks) values
+('a1000000-0000-4000-8000-000000000025','a1000000-0000-4000-8000-000000000022',1,
+ 'boolean','Two plus two equals four.',2);
+insert into private.advanced_question_keys(question_id,answer_key) values
+('a1000000-0000-4000-8000-000000000025','true');
+
+set local role authenticated;
+set local request.headers='{"x-sb-workspace":"educator"}';
+do $$
+begin
+ perform set_config('sb_test.exam_id',public.create_advanced_exam_draft(
+  'a1000000-0000-4000-8000-000000000021',null,'a1000000-0000-4000-8000-000000000022',
+  1,'Workspace examination',now()+interval '1 hour',now()+interval '3 hours',30)::text,true);
+end $$;
+select is(public.manage_advanced_exam_draft(current_setting('sb_test.exam_id')::uuid,1,'publish'),
+ 'updated','selected educator publishes the examination');
+reset role;
+-- Move the published fixture into its sitting window without waiting an hour.
+update private.advanced_exams set opens_at=now()-interval '1 hour',closes_at=now()+interval '1 hour'
+where id=current_setting('sb_test.exam_id')::uuid;
+do $$
+begin
+ perform set_config('sb_test.question_id',(
+  select id::text from private.advanced_exam_questions where exam_id=current_setting('sb_test.exam_id')::uuid
+ ),true);
+end $$;
 
 set local role authenticated;
 set local request.headers='{"x-sb-workspace":"student"}';
-select throws_ok($sql$select public.start_advanced_exam('a1000000-0000-4000-8000-000000000023')$sql$,
+select throws_ok($sql$select public.start_advanced_exam(current_setting('sb_test.exam_id')::uuid)$sql$,
  '42501',null,'selected student workspace cannot start without device admission');
 reset role;
 insert into private.registered_devices(id,user_id,credential_digest,display_label) values
@@ -70,13 +92,26 @@ insert into private.device_sessions(session_id,user_id,device_id) values
 ('a1000000-0000-4000-8000-000000000011','a1000000-0000-4000-8000-000000000001','a1000000-0000-4000-8000-000000000024');
 set local role authenticated;
 set local request.headers='{"x-sb-workspace":"educator"}';
-select throws_ok($sql$select public.start_advanced_exam('a1000000-0000-4000-8000-000000000023')$sql$,
+select throws_ok($sql$select public.start_advanced_exam(current_setting('sb_test.exam_id')::uuid)$sql$,
  '42501','Not authorized','admitted educator workspace cannot start a student attempt');
 set local request.headers='{"x-sb-workspace":"student"}';
 select is((select count(*) from public.student_advanced_exam_catalog()),1::bigint,
  'eligible selected student workspace sees the examination');
-select lives_ok($sql$select public.start_advanced_exam('a1000000-0000-4000-8000-000000000023')$sql$,
+select lives_ok($sql$
+ select set_config('sb_test.attempt_id',public.start_advanced_exam(current_setting('sb_test.exam_id')::uuid)::text,true)
+ $sql$,
  'admitted student workspace can start even though the primary role is developer');
+select is(public.save_advanced_exam_answers(current_setting('sb_test.attempt_id')::uuid,1,
+ jsonb_build_object(current_setting('sb_test.question_id'),true))->>'status',
+ 'saved','selected student saves an answer');
+select is(public.submit_advanced_exam(current_setting('sb_test.attempt_id')::uuid,2)->>'status',
+ 'submitted','selected student submits the saved attempt');
+select is(public.save_advanced_exam_answers(current_setting('sb_test.attempt_id')::uuid,2,
+ jsonb_build_object(current_setting('sb_test.question_id'),false))->>'status',
+ 'submitted','submitted answers cannot be changed');
+reset role;
+select is((select score from private.advanced_exam_attempts where id=current_setting('sb_test.attempt_id')::uuid),
+ 2::numeric,'the immutable answer key produces the expected score');
 
 select * from finish();
 rollback;
