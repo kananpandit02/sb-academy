@@ -1,5 +1,4 @@
 import 'server-only';
-import {certificatesEnabled} from '../../../lib/learning/certificate-release-gate';
 import {type Locale} from '@sb/i18n';
 import CmsStudio from './cms-studio';
 import StudentAccountOversight from './student-account-oversight';
@@ -69,7 +68,7 @@ export default async function OperationsWorkspace({locale, role}: {locale: Local
   {(role === 'admin' || role === 'super_admin') && <>
    {deviceManagementEnabled()&&<>
     <AcademyActivity locale={locale}/>
-    <StudentAccountOversight locale={locale} certificateReview={role==='super_admin'&&certificatesEnabled()}/>
+    <StudentAccountOversight locale={locale}/>
    </>}
    <CmsStudio locale={locale}/>
   </>}
