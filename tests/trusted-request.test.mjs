@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+const source=readFileSync(new URL('../apps/web/lib/auth/trusted-request.ts',import.meta.url),'utf8');
+const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {validateTrustedRequest}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const env={NODE_ENV:'production',NETLIFY:'true',CONTEXT:'production'};
+const valid={'origin':'https://sb-academy-official.netlify.app','host':'sb-academy-official.netlify.app','sec-fetch-site':'same-origin','x-nf-client-connection-ip':'192.0.2.1','x-nf-request-id':'test-request-123'};
+test('accepts valid managed ingress shape',()=>assert.deepEqual(validateTrustedRequest(new Headers(valid),env),{ip:'192.0.2.1',origin:valid.origin}));
+test('accepts IPv6',()=>assert.equal(validateTrustedRequest(new Headers({...valid,'x-nf-client-connection-ip':'2001:db8::1'}),env)?.ip,'2001:db8::1'));
+for(const key of ['origin','host','x-nf-client-connection-ip','x-nf-request-id'])test('rejects missing '+key,()=>{const h=new Headers(valid);h.delete(key);assert.equal(validateTrustedRequest(h,env),null)});
+for(const [key,value] of [['origin','https://evil.example'],['host','evil.example'],['sec-fetch-site','cross-site'],['sec-fetch-site','same-site'],['x-nf-client-connection-ip','192.0.2.1, 192.0.2.2'],['x-nf-client-connection-ip','fe80::1%eth0'],['x-nf-client-connection-ip','invalid'],['x-nf-request-id','short']])test('rejects '+key+' '+value,()=>assert.equal(validateTrustedRequest(new Headers({...valid,[key]:value}),env),null));
+for(const [key,value] of [['NODE_ENV','development'],['NETLIFY','false'],['CONTEXT','deploy-preview'],['CONTEXT','branch-deploy']])test('rejects runtime '+key+' '+value,()=>assert.equal(validateTrustedRequest(new Headers(valid),{...env,[key]:value}),null));
+test('does not trust forwarding fallback',()=>{const h=new Headers({...valid,'x-forwarded-for':'192.0.2.2'});h.delete('x-nf-client-connection-ip');assert.equal(validateTrustedRequest(h,env),null)});
