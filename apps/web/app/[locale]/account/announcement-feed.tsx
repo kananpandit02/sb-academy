@@ -1,0 +1,12 @@
+'use client';
+import {useState} from 'react';
+type Notice={id:string;title:string;body:string;created_at:string;batch:string};
+const copy={en:{search:'Search announcements',all:'All batches',batch:'Teaching batch',empty:'No matching announcements.',limit:'Search covers the latest 50 accessible announcements.',count:'Showing',unknown:'Batch unavailable'},bn:{search:'ঘোষণা খুঁজুন',all:'সব ব্যাচ',batch:'শিক্ষার ব্যাচ',empty:'কোনো মিল পাওয়া যায়নি।',limit:'সাম্প্রতিক ৫০টি উপলব্ধ ঘোষণায় অনুসন্ধান।',count:'দেখানো হচ্ছে',unknown:'ব্যাচ উপলব্ধ নয়'},hi:{search:'घोषणाएँ खोजें',all:'सभी बैच',batch:'शिक्षण बैच',empty:'कोई मिलान नहीं।',limit:'खोज नवीनतम 50 उपलब्ध घोषणाओं तक सीमित है।',count:'दिखा रहे हैं',unknown:'बैच अनुपलब्ध'}} as const;
+export default function AnnouncementFeed({locale,items}:{locale:keyof typeof copy;items:Notice[]}){
+ const t=copy[locale],[search,setSearch]=useState(''),[batch,setBatch]=useState('');
+ const normalize=(v:string)=>v.normalize('NFKC').toLocaleLowerCase().trim();
+ const batches=[...new Set(items.map(n=>n.batch).filter(Boolean))].sort();
+ const visible=items.filter(n=>(!batch||n.batch===batch)&&normalize(n.title+' '+n.body+' '+n.batch).includes(normalize(search)));
+ const date=new Intl.DateTimeFormat(locale==='bn'?'bn-IN':locale==='hi'?'hi-IN':'en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'});
+ return <div className="academy-connect-feed"><div className="discovery-filters"><label>{t.search}<input type="search" value={search} maxLength={200} onChange={e=>setSearch(e.target.value)}/></label><label>{t.batch}<select value={batch} onChange={e=>setBatch(e.target.value)}><option value="">{t.all}</option>{batches.map(b=><option key={b} value={b}>{b}</option>)}</select></label></div><p className="note" role="status">{t.count} {visible.length}/{items.length} · {t.limit}</p>{!visible.length?<p>{t.empty}</p>:<div className="academy-notices">{visible.map(n=><article className="academy-notice" key={n.id}><svg className="academy-notice-icon" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 19h10l13-8v26l-13-8H12zM15 29l3 10h5l-3-10M39 20v8"/></svg><div><small className="academy-notice-batch">{n.batch||t.unknown}</small><h3>{n.title}</h3><p>{n.body}</p><time className="note" dateTime={n.created_at}>{date.format(new Date(n.created_at))} IST</time></div></article>)}</div>}</div>;
+}
