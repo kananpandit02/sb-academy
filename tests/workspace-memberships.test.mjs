@@ -31,3 +31,13 @@ test('server authenticates the exact bearer before using its claims',()=>{
  assert.match(source,/payload\.sub!==userId/);
  assert.match(source,/client\.rpc\('selected_account_workspace'\)/);
 });
+
+test('the read-only account proxy refreshes cookies before the page authenticates',()=>{
+ const proxy=read('apps/web/proxy.ts');
+ const page=read('apps/web/app/[locale]/account/page.tsx');
+ assert.match(proxy,/request\.method==='GET'\|\|request\.method==='HEAD'/);
+ assert.match(proxy,/await client\.auth\.getSession\(\);\s*}\s*else\s*{\s*await client\.auth\.getClaims\(\)/);
+ assert.match(proxy,/response\.headers\.set\('Cache-Control','private, no-store'\)/);
+ assert.match(page,/const primary=await primaryAccount\(\);if\(!primary\)redirect/);
+ assert.match(page,/await validateCurrentDevice\(\)/);
+});
