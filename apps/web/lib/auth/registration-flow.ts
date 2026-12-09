@@ -1,4 +1,5 @@
 import 'server-only';
+import {randomBytes,createHash} from 'node:crypto';
 import {authClient} from './server';
 import {productionAuthRequest,publishedConsentVersions} from './production-request';
 import {passwordValid} from './password-policy';
@@ -31,7 +32,13 @@ export async function beginRegistration(raw:unknown,ip:string,captchaToken:strin
  if(!quota.allowed)return {ok:false,reason:'limited',retryAfter:quota.retryAfter} as const;
  const staged=await trustedAuthBackend().rpc('stage_student_registration',{p_id:quota.challengeId,p_email_key:otpEmailKey(checked.email),p_profile:checked.profile,p_terms:termsVersion,p_privacy:privacyVersion,p_marketing:checked.marketing});
  if(staged.error||staged.data!==true)throw new Error('Unable to stage registration');
- const {data,error}=await provider().auth.signUp({email:checked.email,password:input.password,options:{captchaToken}});
+ // A short-lived, single-use permit is minted only after staging succeeds.
+ // Keep the proof out of logs, server action responses and client state.
+ const proof=randomBytes(32).toString('hex');
+ const proofHash=createHash('sha256').update(proof,'utf8').digest('hex');
+ const permit=await trustedAuthBackend().rpc('sb_authorize_signup',{p_id:quota.challengeId,p_email_key:otpEmailKey(checked.email),p_email:checked.email,p_proof_hash:proofHash});
+ if(permit.error||permit.data!==true)throw new Error('Registration authorization unavailable');
+ const {data,error}=await provider().auth.signUp({email:checked.email,password:input.password,options:{captchaToken,data:{sb_signup_proof:proof}}});
  // Never expose provider errors, identities or existence of an account.
  // A session at signup indicates unsafe confirmation configuration.
  if(data.session)throw new Error('Email confirmation required');
