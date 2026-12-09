@@ -1,14 +1,20 @@
 import 'server-only';
 import {authClient} from './server';
+import {productionAuthRequest,publishedConsentVersions} from './production-request';
 import {passwordValid} from './password-policy';
 import {createClient} from '@supabase/supabase-js';
 import {parseRegistration,validateRegistration} from './registration-validation';
 import {reserveOtp,reserveVerification,closeVerification,trustedAuthBackend,otpEmailKey} from './otp-server';
 
-// Intentionally not exposed as a route or server action. Release requires tested
-// provider-side bypass controls, CAPTCHA, trusted proxy IP and approved consent.
-function assertPilot(){
- if(process.env.AUTH_INTEGRATION_TEST_ONLY!=='true'||process.env.NODE_ENV==='production')throw new Error('Registration integration is closed');
+// Every flow checks its own runtime boundary, even when called internally.
+async function assertFlow(ip?:string,consent?:{terms:string;privacy:string}){
+ if(process.env.NODE_ENV!=='production'&&process.env.AUTH_INTEGRATION_TEST_ONLY==='true')return;
+ const request=await productionAuthRequest();
+ if(!request||(ip!==undefined&&request.ip!==ip))throw new Error('Authentication integration is closed');
+ if(consent){
+  const published=publishedConsentVersions();
+  if(!published||published.terms!==consent.terms||published.privacy!==consent.privacy)throw new Error('Consent policy unavailable');
+ }
 }
 function provider(){
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -16,7 +22,7 @@ function provider(){
  return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
 }
 export async function beginRegistration(raw:unknown,ip:string,captchaToken:string,termsVersion:string,privacyVersion:string){
- assertPilot();
+ await assertFlow(ip,{terms:termsVersion,privacy:privacyVersion});
  const input=parseRegistration(raw);
  if(!input||!captchaToken)return {ok:false,reason:'invalid'} as const;
  const checked=validateRegistration(input);
@@ -33,7 +39,7 @@ export async function beginRegistration(raw:unknown,ip:string,captchaToken:strin
 }
 // Profile and consent are read only from the immutable staged registration.
 export async function finishRegistration(email:string,challengeId:string,code:string){
- assertPilot();
+ await assertFlow();
  const normalized=email.trim().toLowerCase();
  if(!/^\d{6}$/.test(code)||!await reserveVerification(challengeId,'registration',normalized))return false;
  const client=provider();
@@ -51,7 +57,7 @@ export async function finishRegistration(email:string,challengeId:string,code:st
  }finally{if(!sessionTransferred)await client.auth.signOut({scope:'local'});}
 }
 export async function beginRecovery(email:string,ip:string,captchaToken:string){
- assertPilot();
+ await assertFlow(ip);
  const normalized=email.trim().toLowerCase();
  if(!captchaToken)return {ok:false,reason:'invalid'} as const;
  const quota=await reserveOtp('recovery',normalized,ip);
@@ -60,7 +66,7 @@ export async function beginRecovery(email:string,ip:string,captchaToken:string){
  return {ok:true,challengeId:quota.challengeId} as const;
 }
 export async function finishRecovery(email:string,challengeId:string,code:string,password:string,confirm:string){
- assertPilot();
+ await assertFlow();
  const normalized=email.trim().toLowerCase();
  if(!/^\d{6}$/.test(code)||!passwordValid(password)||password!==confirm)return false;
  if(!await reserveVerification(challengeId,'recovery',normalized))return false;
