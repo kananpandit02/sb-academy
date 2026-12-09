@@ -11,5 +11,5 @@ export const metadata: Metadata = {title:'SΣB Academy',description:'Teacher-led
 export function generateStaticParams(){return locales.map(locale=>({locale}));}
 export default async function LocaleLayout({children,params}:{children:ReactNode;params:Promise<{locale:string}>}){
  const {locale}=await params; if(!isLocale(locale))notFound();
- return <html lang={locale}><body><a className="skip" href="#main">{copy[locale].skip}</a><CmsAnnouncement locale={locale}/><PublicHeader locale={locale}/>{children}<DeveloperFooter locale={locale}/></body></html>;
+ return <html lang={locale} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{__html:"try{var t=localStorage.getItem('sb-theme');document.documentElement.dataset.theme=(t==='light'||t==='dark'||t==='system')?t:'system'}catch(e){}"}}/></head><body><a className="skip" href="#main">{copy[locale].skip}</a><CmsAnnouncement locale={locale}/><PublicHeader locale={locale}/>{children}<DeveloperFooter locale={locale}/></body></html>;
 }
