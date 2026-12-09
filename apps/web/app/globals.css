@@ -136,3 +136,6 @@ html[lang=bn] .executive-login .login-card h1,html[lang=hi] .executive-login .lo
 
 /* Admin Control Centre — scoped presentation only. */
 .admin-hero{background:linear-gradient(115deg,#062B27,#095746 72%,#217C65)}.admin-unavailable-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin-top:18px}.admin-unavailable-grid article{border:1px dashed var(--line);border-radius:12px;padding:14px;min-width:0}.admin-unavailable-grid h3{margin:0 0 8px;font-size:1rem}.admin-control-centre [id]{scroll-margin-top:100px}@media(max-width:760px){.admin-command-shell{padding-bottom:24px}}
+
+/* Executive portal uses the existing authorized workspace shell. */
+.executive-hero{background:linear-gradient(125deg,#062B27,#095746 75%,#217C65)}.executive-memberships{list-style:none;padding:0;display:grid;gap:10px}.executive-memberships li{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border:1px solid var(--line);border-radius:12px;padding:14px}.executive-command-centre [id]{scroll-margin-top:100px}@media(max-width:760px){.executive-command-shell{padding-bottom:24px}}
