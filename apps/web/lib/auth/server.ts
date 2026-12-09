@@ -1,13 +1,15 @@
 import {createServerClient} from '@supabase/ssr';
 import {cache} from 'react';
 import {workspaceSelection,type WorkspaceRole} from './workspace-cookie';
+import {SESSION_ONLY_COOKIE,sessionCookieOptions} from './session-persistence';
 import {cookies} from 'next/headers';
 export function authConfigured(){return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);}
-export async function authClient(workspace?: WorkspaceRole){
+export async function authClient(workspace?: WorkspaceRole,sessionOnlyOverride?:boolean){
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
  if(!url||!key)throw new Error('Authentication not configured');
  const store=await cookies();
- return createServerClient(url,key,{global:workspace ? {headers:{'x-sb-workspace':workspace}} : undefined,cookies:{getAll(){return store.getAll()},setAll(values){try{values.forEach(({name,value,options})=>store.set(name,value,options))}catch{/* Server components cannot write; proxy handles refresh. */}}}});
+ const sessionOnly=sessionOnlyOverride??(store.get(SESSION_ONLY_COOKIE)?.value==='1');
+ return createServerClient(url,key,{global:workspace ? {headers:{'x-sb-workspace':workspace}} : undefined,cookies:{getAll(){return store.getAll()},setAll(values){try{values.forEach(({name,value,options})=>store.set(name,value,sessionCookieOptions(options,sessionOnly)))}catch{/* Server components cannot write; proxy handles refresh. */}}}});
 }
 export const primaryAccount=cache(async function(){
  if(!authConfigured())return null;
