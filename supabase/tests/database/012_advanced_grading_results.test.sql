@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(29);
 
 insert into auth.users(id,email,email_confirmed_at) values
 ('c1000000-0000-4000-8000-000000000001','graded-educator@example.invalid',now()),
@@ -112,5 +112,55 @@ select is((select count(*) from unnest(array['exam','series','batch','academy','
 select is(public.my_advanced_subject_rank(current_setting('sb_test.exam_id')::uuid)->>'rank','1','subject ranking uses the assigned taxonomy');
 select is(public.my_advanced_scope_rank(current_setting('sb_test.exam_id')::uuid,'improvement'),null::jsonb,
  'improvement requires more than one released exam');
+
+set local request.jwt.claims='{"sub":"c1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","session_id":"c1000000-0000-4000-8000-000000000011"}';
+do $$
+declare collection uuid; exam uuid;
+begin
+ collection:=public.create_advanced_question_set('Objective question bank',
+ '[{"version":1,"kind":"boolean","prompt":"Is this statement true?","marks":2,"negativeMarks":0,"answerKey":true}]');
+ exam:=public.create_advanced_exam_draft('c1000000-0000-4000-8000-000000000032',
+  'c1000000-0000-4000-8000-000000000033',collection,1,'Timed objective exam',now()+interval '1 hour',now()+interval '3 hours',30);
+ if public.manage_advanced_exam_draft(exam,1,'publish') <> 'updated' then raise exception 'Could not publish fixture examination';end if;
+ perform set_config('sb_test.timed_exam_id',exam::text,true);
+end $$;
+select is(public.finalize_expired_exam_attempts(current_setting('sb_test.timed_exam_id')::uuid),0,
+ 'educator cannot finalize attempts while the examination window remains open');
+reset role;
+update private.advanced_exams set opens_at=now()-interval '1 hour',closes_at=now()+interval '1 hour'
+where id=current_setting('sb_test.timed_exam_id')::uuid;
+do $$
+begin
+ perform set_config('sb_test.timed_question_id',(select id::text from private.advanced_exam_questions
+ where exam_id=current_setting('sb_test.timed_exam_id')::uuid),true);
+end $$;
+set local role authenticated;
+set local request.jwt.claims='{"sub":"c1000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1","session_id":"c1000000-0000-4000-8000-000000000012"}';
+do $$
+begin
+ perform set_config('sb_test.timed_attempt_id',public.start_advanced_exam(current_setting('sb_test.timed_exam_id')::uuid)::text,true);
+end $$;
+select is(public.save_advanced_exam_answers(current_setting('sb_test.timed_attempt_id')::uuid,1,
+ jsonb_build_object(current_setting('sb_test.timed_question_id'),true))->>'status','saved','answer is saved before expiry');
+reset role;
+update private.advanced_exams set closes_at=now()-interval '1 minute' where id=current_setting('sb_test.timed_exam_id')::uuid;
+update private.advanced_exam_attempts set started_at=now()-interval '31 minutes',deadline=now()-interval '1 minute'
+where id=current_setting('sb_test.timed_attempt_id')::uuid;
+set local role authenticated;
+select is(public.save_advanced_exam_answers(current_setting('sb_test.timed_attempt_id')::uuid,2,
+ jsonb_build_object(current_setting('sb_test.timed_question_id'),false))->>'status','expired','late edit cannot replace saved answer');
+set local request.jwt.claims='{"sub":"c1000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal2","session_id":"c1000000-0000-4000-8000-000000000013"}';
+select throws_ok($$select public.finalize_expired_exam_attempts(current_setting('sb_test.timed_exam_id')::uuid)$$,
+ '42501','Not authorized','unassigned educator cannot finalize another examination');
+set local request.jwt.claims='{"sub":"c1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","session_id":"c1000000-0000-4000-8000-000000000011"}';
+select is(public.finalize_expired_exam_attempts(current_setting('sb_test.timed_exam_id')::uuid),1,'assigned educator finalizes the abandoned attempt');
+select is(public.finalize_expired_exam_attempts(current_setting('sb_test.timed_exam_id')::uuid),0,'finalization is idempotent');
+select is(public.release_advanced_exam_results(current_setting('sb_test.timed_exam_id')::uuid,true),
+ 'released','finalized objective attempt allows result release');
+set local request.jwt.claims='{"sub":"c1000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1","session_id":"c1000000-0000-4000-8000-000000000012"}';
+select is((public.my_advanced_scorecard(current_setting('sb_test.timed_attempt_id')::uuid)->>'score')::numeric,2::numeric,
+ 'the expired attempt is scored using the saved answer');
+select is(public.my_advanced_scope_rank(current_setting('sb_test.timed_exam_id')::uuid,'improvement')->>'exams',
+ '2','improvement ranking includes both released exams');
 select * from finish();
 rollback;

@@ -6,6 +6,14 @@ const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{
 const rev=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>0&&v<=2147483647;
 const numeric=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v);
 async function teacher(){if(!advancedGradingEnabled())return null;return privilegedAccount(['educator']);}
+export async function finalizeExpiredExamAttempts(exam:unknown){
+ if(!uuid(exam))return null;
+ try {
+  const account=await teacher();if(!account)return null;
+  const {data,error}=await account.client.rpc('finalize_expired_exam_attempts',{p_exam:exam});
+  return !error&&typeof data==='number'&&Number.isSafeInteger(data)&&data>=0&&data<=25?data:null;
+ }catch{return null;}
+}
 export async function loadAdvancedGradingQueue(exam:unknown,after:unknown=null){
  if(!uuid(exam)||(after!==null&&!uuid(after)))return null;
  try{const a=await teacher();if(!a)return null;const {data,error}=await a.client.rpc('advanced_grading_queue',{p_exam:exam,p_after:after});
