@@ -9,7 +9,13 @@ import {renewRegistrationOtp,reserveOtp,reserveVerification,closeVerification,tr
 
 // Every flow checks its own runtime boundary, even when called internally.
 async function assertFlow(ip?:string,consent?:{terms:string;privacy:string}){
- if(process.env.NODE_ENV!=='production'&&process.env.AUTH_INTEGRATION_TEST_ONLY==='true')return;
+ if(process.env.NODE_ENV==='test'&&process.env.AUTH_INTEGRATION_TEST_ONLY==='true'){
+  // Never allow the integration shortcut to reach a hosted provider.
+  // All provider and service-role clients in this module use this same URL.
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if(url==='http://127.0.0.1:54321'||url==='http://localhost:54321')return;
+  throw new Error('Integration testing requires a local Supabase instance');
+ }
  const request=await productionAuthRequest();
  if(!request||(ip!==undefined&&request.ip!==ip))throw new Error('Authentication integration is closed');
  if(consent){
