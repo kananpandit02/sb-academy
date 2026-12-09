@@ -2,7 +2,7 @@
 import {useState,useId} from 'react';
 import type {Locale} from '@sb/i18n';
 import styles from './cms-homepage.module.css';
-const universes=[{id:'aurora',symbol:'Σ',accent:'#a78bfa',secondary:'#67e8f9',gold:'#fcd58b'},{id:'geometry',symbol:'π',accent:'#67e8f9',secondary:'#a7f3d0',gold:'#e0f2fe'},{id:'calculus',symbol:'∫',accent:'#f9a8d4',secondary:'#c4b5fd',gold:'#fde68a'}] as const;
+const universes=[{id:'aurora',symbol:'Σ',accent:'#F5DFA7',secondary:'#8FCEB3',gold:'#F5DFA7'},{id:'geometry',symbol:'π',accent:'#A7D7C0',secondary:'#F5DFA7',gold:'#F8F6F0'},{id:'calculus',symbol:'∫',accent:'#F5DFA7',secondary:'#A7D7C0',gold:'#F5DFA7'}] as const;
 const labels={en:{group:'Choose mathematical universe',aurora:'Aurora',geometry:'Geometry',calculus:'Calculus'},bn:{group:'গণিতের জগৎ নির্বাচন করুন',aurora:'অরোরা',geometry:'জ্যামিতি',calculus:'ক্যালকুলাস'},hi:{group:'गणितीय संसार चुनें',aurora:'ऑरोरा',geometry:'ज्यामिति',calculus:'कलन'}} as const;
 export default function MathverseUniverse({locale}:{locale:Locale}){
  const [index,setIndex]=useState(0),id=useId(),u=universes[index],t=labels[locale];
