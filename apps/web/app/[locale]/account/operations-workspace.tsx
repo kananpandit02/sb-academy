@@ -2,6 +2,7 @@ import 'server-only';
 import {type Locale} from '@sb/i18n';
 import CmsStudio from './cms-studio';
 import StudentAccountOversight from './student-account-oversight';
+import AcademyActivity from './academy-activity';
 import {deviceManagementEnabled} from '../../../lib/auth/device-release-gate';
 import {advancedQuestionEnabled} from '../../../lib/learning/advanced-question-release-gate';
 import {testSeriesEnabled} from '../../../lib/learning/test-series-release-gate';
@@ -65,7 +66,10 @@ export default async function OperationsWorkspace({locale, role}: {locale: Local
   {role==='admin'&&<section id="operations-catalog" className="info-panel"><h3>{ops.courses}</h3>{!catalog||catalog.error?<p role="status">{ops.unavailable}</p>:catalog.data?.length?<><ul>{catalog.data.map(course=><li key={course.id}>{course.title}</li>)}</ul><p className="note">{catalog.data.length}/25</p></>:<p>{ops.empty}</p>}</section>}
   {role==='developer'&&<section id="operations-diagnostics" className="info-panel"><h3>{ops.diagnostics}</h3><p>{ops.scope}</p><h4>{ops.configuration}</h4><dl>{capabilities.map(([name,enabled])=><div key={name}><dt>{name}</dt><dd>{enabled?ops.enabled:ops.disabled}</dd></div>)}</dl></section>}
   {(role === 'admin' || role === 'super_admin') && <>
-   {deviceManagementEnabled()&&<StudentAccountOversight locale={locale}/>}
+   {deviceManagementEnabled()&&<>
+    <AcademyActivity locale={locale}/>
+    <StudentAccountOversight locale={locale}/>
+   </>}
    <CmsStudio locale={locale}/>
   </>}
  </section>;

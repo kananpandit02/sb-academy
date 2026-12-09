@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(41);
+select plan(44);
 
 insert into auth.users(id,email,email_confirmed_at) values
 ('b1000000-0000-4000-8000-000000000001','operator@example.invalid',now()),
@@ -141,5 +141,11 @@ select is(public.update_educator_batch('b1000000-0000-4000-8000-000000000032','F
  'updated','assigned educator can add capacity');
 select is(public.update_educator_batch('b1000000-0000-4000-8000-000000000032','Stale name',4,'One seat',2),
  'conflict','stale batch edit is rejected');
+select throws_ok($$select public.academy_activity_report()$$,'42501','Not authorized','educator cannot read academy-wide reports');
+set local request.headers='{"x-sb-workspace":"admin"}';
+select ok(public.academy_activity_report()->>'enrollments'='2' and not (public.academy_activity_report()?'administrators'),
+ 'Admin sees activity totals without Super Admin fields');
+set local request.headers='{"x-sb-workspace":"super_admin"}';
+select is(public.academy_activity_report()->>'administrators','1','Super Admin sees distinct privileged account totals');
 select * from finish();
 rollback;
