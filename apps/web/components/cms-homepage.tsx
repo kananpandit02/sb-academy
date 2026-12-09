@@ -20,7 +20,7 @@ export default function CmsHomepage({content,locale,now=new Date()}:{content:Hom
  const sections=visibleHomepageSections(content,now).filter(s=>s.kind!=='announcement');
  const firstHero=sections.find(s=>s.kind==='hero')?.id;
  const labels={en:{campaign:'Featured campaign',featured_courses:'Courses',test_series:'Test series',academic_vision:'Our academic vision',faq:'Frequently asked questions',founder:'Founder',developer:'Developer',announcement:'Announcement'},bn:{campaign:'বিশেষ অভিযান',featured_courses:'কোর্স',test_series:'টেস্ট সিরিজ',academic_vision:'আমাদের শিক্ষার লক্ষ্য',faq:'সাধারণ প্রশ্ন',founder:'প্রতিষ্ঠাতা',developer:'ডেভেলপার',announcement:'ঘোষণা'},hi:{campaign:'विशेष अभियान',featured_courses:'पाठ्यक्रम',test_series:'टेस्ट सीरीज़',academic_vision:'हमारा शैक्षणिक दृष्टिकोण',faq:'सामान्य प्रश्न',founder:'संस्थापक',developer:'डेवलपर',announcement:'घोषणा'}}[locale];
- return <main id="main" className={styles.home}>
+ return <main id="main" tabIndex={-1} className={styles.home}>
  {!firstHero&&<h1 className={styles.srOnly}>{copy[locale].title}</h1>}
  {sections.map(section=>{
   if(section.kind==='hero'){
