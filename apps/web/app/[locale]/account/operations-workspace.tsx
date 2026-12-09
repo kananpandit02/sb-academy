@@ -8,7 +8,7 @@ import {testSeriesEnabled} from '../../../lib/learning/test-series-release-gate'
 import {advancedExamEnabled} from '../../../lib/learning/advanced-exam-release-gate';
 import {advancedGradingEnabled} from '../../../lib/learning/advanced-grading-release-gate';
 import {advancedResultsEnabled,advancedRankingsEnabled} from '../../../lib/learning/advanced-results-release-gate';
-import {cmsPilotEnabled} from '../../../lib/cms/homepage-server';
+import {homepageCmsEnabled} from '../../../lib/cms/homepage-server';
 import {privilegedAccount} from '../../../lib/auth/privileged-access';
 import {discoverWorkspaces} from '../../../lib/auth/workspace-memberships';
 
@@ -46,7 +46,7 @@ export default async function OperationsWorkspace({locale, role}: {locale: Local
  const ops = operationsCopy[locale];
  const memberships=role==='super_admin'?await discoverWorkspaces():null;
  const catalog=role==='admin'?await account.client.from('courses').select('id,title',{count:'exact'}).eq('status','published').order('title').limit(25):null;
- const capabilities=role==='developer'?[['Device management',deviceManagementEnabled()],['Question bank',advancedQuestionEnabled()],['Test series',testSeriesEnabled()],['Examinations',advancedExamEnabled()],['Grading',advancedGradingEnabled()],['Results',advancedResultsEnabled()],['Rankings',advancedRankingsEnabled()],['Homepage CMS',cmsPilotEnabled()]] as const:[];
+ const capabilities=role==='developer'?[['Device management',deviceManagementEnabled()],['Question bank',advancedQuestionEnabled()],['Test series',testSeriesEnabled()],['Examinations',advancedExamEnabled()],['Grading',advancedGradingEnabled()],['Results',advancedResultsEnabled()],['Rankings',advancedRankingsEnabled()],['Homepage CMS',homepageCmsEnabled()]] as const:[];
  const detail={en:{heading:'Workspace scope',admin:'Published course information. Content editing remains unavailable until its production security gate passes.',developer:'Account-level database connectivity and MFA status. No infrastructure credentials are exposed.',super_admin:'Your assigned workspace memberships. Role changes remain restricted to authorized backend administration.',security:'Account & security'},bn:{heading:'ওয়ার্কস্পেসের পরিধি',admin:'প্রকাশিত কোর্সের তথ্য। নিরাপত্তা যাচাই না হওয়া পর্যন্ত কনটেন্ট সম্পাদনা বন্ধ।',developer:'অ্যাকাউন্টের ডেটাবেস সংযোগ ও MFA অবস্থা। গোপন তথ্য প্রকাশ করা হয় না।',super_admin:'আপনার নির্ধারিত ওয়ার্কস্পেস। ভূমিকা পরিবর্তন অনুমোদিত প্রশাসনের জন্য সীমিত।',security:'অ্যাকাউন্ট ও নিরাপত্তা'},hi:{heading:'कार्यक्षेत्र का दायरा',admin:'प्रकाशित पाठ्यक्रम की जानकारी। सुरक्षा सत्यापन तक सामग्री संपादन बंद है।',developer:'खाते का डेटाबेस कनेक्शन और MFA स्थिति। गोपनीय क्रेडेंशियल प्रदर्शित नहीं होते।',super_admin:'आपके आवंटित कार्यक्षेत्र। भूमिका परिवर्तन अधिकृत प्रशासन तक सीमित है।',security:'खाता एवं सुरक्षा'}}[locale];
  let metrics: {label: string; value: string | number}[];
  if (role === 'super_admin') {
