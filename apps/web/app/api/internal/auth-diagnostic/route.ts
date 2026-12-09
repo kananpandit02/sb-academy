@@ -13,6 +13,10 @@ function response(status:number,body:object){
 export async function POST(request:Request){
  const env=process.env;
  if(env.NODE_ENV!=='production'||env.NETLIFY!=='true'||env.CONTEXT!=='production'||env.AUTH_HOSTED_DIAGNOSTIC_ENABLED!=='true'||env.AUTH_PRODUCTION_RELEASE_ENABLED==='true')return response(404,{ok:false});
+ const expires=env.AUTH_HOSTED_DIAGNOSTIC_EXPIRES_AT;
+ const deadline=expires?Date.parse(expires):NaN;
+ const now=Date.now();
+ if(!expires||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(expires)||!Number.isFinite(deadline)||new Date(deadline).toISOString()!==expires||deadline<=now||deadline-now>3600000)return response(404,{ok:false});
  const secret=env.AUTH_HOSTED_DIAGNOSTIC_SECRET;
  const supplied=request.headers.get('authorization');
  if(!secret||!(/^[a-f0-9]{64}$/).test(secret)||!supplied||!(/^Bearer [a-f0-9]{64}$/).test(supplied))return response(404,{ok:false});
