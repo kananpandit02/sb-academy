@@ -49,27 +49,34 @@ export default async function OperationsWorkspace({locale, role}: {locale: Local
  const catalog=role==='admin'?await account.client.from('courses').select('id,title',{count:'exact'}).eq('status','published').order('title').limit(25):null;
  const capabilities=role==='developer'?[['Device management',deviceManagementEnabled()],['Question bank',advancedQuestionEnabled()],['Test series',testSeriesEnabled()],['Examinations',advancedExamEnabled()],['Grading',advancedGradingEnabled()],['Results',advancedResultsEnabled()],['Rankings',advancedRankingsEnabled()],['Homepage CMS',homepageCmsEnabled()]] as const:[];
  const detail={en:{heading:'Workspace scope',admin:'Published course information. Content editing remains unavailable until its production security gate passes.',developer:'Account-level database connectivity and MFA status. No infrastructure credentials are exposed.',super_admin:'Your assigned workspace memberships. Role changes remain restricted to authorized backend administration.',security:'Account & security'},bn:{heading:'ওয়ার্কস্পেসের পরিধি',admin:'প্রকাশিত কোর্সের তথ্য। নিরাপত্তা যাচাই না হওয়া পর্যন্ত কনটেন্ট সম্পাদনা বন্ধ।',developer:'অ্যাকাউন্টের ডেটাবেস সংযোগ ও MFA অবস্থা। গোপন তথ্য প্রকাশ করা হয় না।',super_admin:'আপনার নির্ধারিত ওয়ার্কস্পেস। ভূমিকা পরিবর্তন অনুমোদিত প্রশাসনের জন্য সীমিত।',security:'অ্যাকাউন্ট ও নিরাপত্তা'},hi:{heading:'कार्यक्षेत्र का दायरा',admin:'प्रकाशित पाठ्यक्रम की जानकारी। सुरक्षा सत्यापन तक सामग्री संपादन बंद है।',developer:'खाते का डेटाबेस कनेक्शन और MFA स्थिति। गोपनीय क्रेडेंशियल प्रदर्शित नहीं होते।',super_admin:'आपके आवंटित कार्यक्षेत्र। भूमिका परिवर्तन अधिकृत प्रशासन तक सीमित है।',security:'खाता एवं सुरक्षा'}}[locale];
+ const adminUi={en:{hero:'Manage with confidence.',tools:'Administration tools',students:'Student accounts',activity:'Academy activity',cms:'Website CMS',support:'Help & Support',admissions:'Admissions',educators:'Educator directory',batches:'Batch management',announcements:'Announcements',unavailable:'Not available in this workspace yet.',gated:'Unavailable until the existing release gate is enabled.',supportNote:'Ticket and contact services are not connected.'},bn:{hero:'আত্মবিশ্বাসের সঙ্গে পরিচালনা করুন।',tools:'প্রশাসনিক উপকরণ',students:'শিক্ষার্থীর অ্যাকাউন্ট',activity:'একাডেমির কার্যকলাপ',cms:'ওয়েবসাইট সিএমএস',support:'সহায়তা ও সমর্থন',admissions:'ভর্তি',educators:'শিক্ষক তালিকা',batches:'ব্যাচ পরিচালনা',announcements:'ঘোষণা',unavailable:'এই ওয়ার্কস্পেসে এখনও উপলব্ধ নয়।',gated:'বিদ্যমান রিলিজ গেট চালু না হওয়া পর্যন্ত উপলব্ধ নয়।',supportNote:'টিকিট ও যোগাযোগ পরিষেবা সংযুক্ত নয়।'},hi:{hero:'आत्मविश्वास से प्रबंधन करें।',tools:'प्रशासन उपकरण',students:'विद्यार्थी खाते',activity:'अकादमी गतिविधि',cms:'वेबसाइट सीएमएस',support:'सहायता एवं समर्थन',admissions:'प्रवेश',educators:'शिक्षक निर्देशिका',batches:'बैच प्रबंधन',announcements:'घोषणाएँ',unavailable:'इस कार्यक्षेत्र में अभी उपलब्ध नहीं है।',gated:'मौजूदा रिलीज़ गेट सक्षम होने तक अनुपलब्ध।',supportNote:'टिकट और संपर्क सेवाएँ जुड़ी नहीं हैं।'}}[locale];
+ const adminLinks=[['operations-catalog',t.courses,'▤'],['admin-students',adminUi.students,'◎'],['admin-activity',adminUi.activity,'◉'],['admin-cms',adminUi.cms,'▦'],['admin-support',adminUi.support,'?']];
  let metrics: {label: string; value: string | number}[];
  if (role === 'super_admin') {
   metrics = [{label:t.rolesAssigned, value:memberships?.membershipReady ? memberships.available.length : t.unavailable}];
  } else if (role === 'admin') {
-  metrics = [{label:t.courses, value:catalog?.count ?? t.unavailable}];
+  metrics = [{label:t.courses, value:catalog&&!catalog.error?catalog.count??t.unavailable:t.unavailable}];
  } else {
   metrics = [{label:t.data, value:t.connected}, {label:t.auth, value:t.verified}];
  }
- return <section className="student-workspace" aria-label={title}>
+ return <section className={role==='admin'?"student-workspace learning-command-centre admin-control-centre":"student-workspace"} aria-label={title}>
+  {role==='admin'&&<header className="student-hero admin-hero"><div><p className="eyebrow">SΣB ACADEMY · {title}</p><h2>{adminUi.hero}</h2><p>{detail.admin}</p><a className="student-hero-action" href="#operations-catalog">{t.courses} →</a></div><svg className="student-hero-art" viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><rect x="12" y="12" width="76" height="76" rx="12"/><path d="M26 35h48M26 50h48M26 65h48"/><circle cx="38" cy="35" r="5" fill="currentColor"/><circle cx="63" cy="50" r="5" fill="currentColor"/><circle cx="45" cy="65" r="5" fill="currentColor"/></svg></header>}
   <header className="info-panel"><h2>{title}</h2>
    <div className="student-metrics">{metrics.map(({label,value}) => <article key={label}><strong>{value}</strong><span>{label}</span></article>)}</div>
   </header>
+  {role==='admin'&&<section className="info-panel student-tools"><h2>{adminUi.tools}</h2><nav className="student-resource-nav student-tool-grid" aria-label={adminUi.tools}>{adminLinks.map(([id,label,symbol])=><a key={id} href={'#'+id}><span className="student-tool-symbol" aria-hidden="true">{symbol}</span><span>{label}</span><span className="student-tool-arrow" aria-hidden="true">↗</span></a>)}</nav><div className="admin-unavailable-grid">{[adminUi.admissions,adminUi.educators,adminUi.batches,adminUi.announcements].map(label=><article key={label}><h3>{label}</h3><p className="note">{adminUi.unavailable}</p></article>)}</div></section>}
   <section className="info-panel"><h2>{detail.heading}</h2><p>{detail[role]}</p><a className="card-link" href="#workspace-security">{detail.security} ↗</a></section>
   {role==='super_admin'&&<section id="operations-memberships" className="info-panel"><h3>{ops.memberships}</h3>{memberships?.membershipReady?<><p>{ops.primary}: {memberships.current}</p><p>{ops.selected}: {role}</p><ul>{memberships.available.map(value=><li key={value}>{value}</li>)}</ul></>:<p role="status">{ops.noMemberships}</p>}</section>}
   {role==='admin'&&<section id="operations-catalog" className="info-panel"><h3>{ops.courses}</h3>{!catalog||catalog.error?<p role="status">{ops.unavailable}</p>:catalog.data?.length?<><ul>{catalog.data.map(course=><li key={course.id}>{course.title}</li>)}</ul><p className="note">{catalog.data.length}/25</p></>:<p>{ops.empty}</p>}</section>}
   {role==='developer'&&<section id="operations-diagnostics" className="info-panel"><h3>{ops.diagnostics}</h3><p>{ops.scope}</p><h4>{ops.configuration}</h4><dl>{capabilities.map(([name,enabled])=><div key={name}><dt>{name}</dt><dd>{enabled?ops.enabled:ops.disabled}</dd></div>)}</dl></section>}
-  {(role === 'admin' || role === 'super_admin') && <>
-   {deviceManagementEnabled()&&<>
-    <AcademyActivity locale={locale}/>
-    <StudentAccountOversight locale={locale}/>
-   </>}
+  {role==='admin'&&<>
+   <div id="admin-students">{deviceManagementEnabled()?<StudentAccountOversight locale={locale}/>:<section className="info-panel"><h2>{adminUi.students}</h2><p>{adminUi.gated}</p></section>}</div>
+   <div id="admin-activity">{deviceManagementEnabled()?<AcademyActivity locale={locale}/>:<section className="info-panel"><h2>{adminUi.activity}</h2><p>{adminUi.gated}</p></section>}</div>
+   <div id="admin-cms">{homepageCmsEnabled()?<CmsStudio locale={locale}/>:<section className="info-panel"><h2>{adminUi.cms}</h2><p>{adminUi.gated}</p></section>}</div>
+   <section id="admin-support" className="info-panel"><header className="support-hero"><h2>{adminUi.support}</h2></header><p className="support-notice">{adminUi.supportNote}</p></section>
+  </>}
+  {role==='super_admin'&&<>
+   {deviceManagementEnabled()&&<><AcademyActivity locale={locale}/><StudentAccountOversight locale={locale}/></>}
    <CmsStudio locale={locale}/>
   </>}
  </section>;
