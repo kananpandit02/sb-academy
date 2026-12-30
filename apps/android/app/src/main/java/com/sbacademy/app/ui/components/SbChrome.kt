@@ -333,6 +333,7 @@ fun SbSideDrawerContent(
             DrawerRow(Icons.Outlined.EmojiEvents, "Test Leaderboard") { onNavigate(AppScreen.LEADERBOARD) }
             DrawerRow(Icons.Outlined.Notifications, "Announcements") { onNavigate(AppScreen.ANNOUNCEMENTS) }
             DrawerRow(Icons.AutoMirrored.Outlined.HelpOutline, "Help & Support / FAQ") { onNavigate(AppScreen.SUPPORT) }
+            DrawerRow(Icons.Outlined.Person, "Contact Developer") { onNavigate(AppScreen.SUPPORT) }
             DrawerRow(Icons.Outlined.Settings, "Profile & Theme") { onNavigate(AppScreen.PROFILE) }
         }
 
