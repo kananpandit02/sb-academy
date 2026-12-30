@@ -150,6 +150,7 @@ export default function AdminV1Panel() {
   const [dark, setDark] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
   const [proofZoom, setProofZoom] = useState(1);
+  const [devModalOpen, setDevModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   // Connected state
@@ -518,6 +519,31 @@ export default function AdminV1Panel() {
             );
           })}
         </nav>
+
+        <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: `1px solid ${palette.border}` }}>
+          <button
+            onClick={() => setDevModalOpen(true)}
+            title="Contact Developer"
+            style={{
+              width: '100%',
+              padding: '9px 12px',
+              borderRadius: 12,
+              border: `1px solid ${palette.border}`,
+              background: palette.card,
+              color: palette.text,
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: collapsed ? 'center' : 'flex-start',
+              gap: 8,
+            }}
+          >
+            <span>👨‍💻</span>
+            {!collapsed && <span>Contact Developer</span>}
+          </button>
+        </div>
       </aside>
 
       {/* Main Content Area */}
@@ -904,6 +930,32 @@ export default function AdminV1Panel() {
       {toast && (
         <div style={{ position: 'fixed', right: 20, bottom: 20, padding: '10px 16px', borderRadius: 12, background: 'linear-gradient(135deg, #2563EB, #8B5CF6, #EC4899)', color: '#fff', fontSize: 12, fontWeight: 700, zIndex: 70 }}>
           {toast}
+        </div>
+      )}
+
+      {/* Contact Developer Modal */}
+      {devModalOpen && (
+        <div onClick={() => setDevModalOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, zIndex: 65 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ ...card, maxWidth: 420, width: '100%' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <strong style={{ fontSize: 15 }}>Contact Developer</strong>
+              <button onClick={() => setDevModalOpen(false)} style={{ background: 'none', border: 'none', color: palette.muted, cursor: 'pointer' }}>Close ✕</button>
+            </div>
+            <div style={{ padding: 16, borderRadius: 14, background: 'linear-gradient(135deg, #2563EB, #8B5CF6, #EC4899)', color: '#fff', marginBottom: 12 }}>
+              <div style={{ fontWeight: 800, fontSize: 16 }}>Kanan Pandit</div>
+              <div style={{ fontSize: 12, opacity: 0.9 }}>App & Web Developer • SΣB Academy v1.0</div>
+            </div>
+            <div style={{ display: 'grid', gap: 8, fontSize: 12 }}>
+              <div style={{ ...inputStyle, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>kananpandit02@gmail.com</span>
+                <button onClick={() => { navigator.clipboard?.writeText('kananpandit02@gmail.com'); flash('Developer email copied!'); }} style={{ background: 'none', border: 'none', color: '#8B5CF6', fontWeight: 700, cursor: 'pointer' }}>Copy</button>
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                <a href="mailto:kananpandit02@gmail.com?subject=SB%20Academy%20Support" style={{ ...gradBtn, flex: 1, textAlign: 'center', textDecoration: 'none' }}>Email Developer</a>
+                <a href="https://github.com/kananpandit02/sb-academy" target="_blank" rel="noreferrer" style={{ ...inputStyle, flex: 1, textAlign: 'center', textDecoration: 'none', fontWeight: 700 }}>GitHub Repo</a>
+              </div>
+            </div>
+          </div>
         </div>
       )}
       </main>
