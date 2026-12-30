@@ -283,6 +283,7 @@
       isOnline: true,
       bookmarks: { 2: true },
       shareModalOpen: false,
+      updateModalOpen: false,
       // Payment form
       utrInput: '',
       screenshotName: '',
@@ -1140,6 +1141,9 @@
           <button onclick="jumpScreen('support')" class="w-full p-3.5 rounded-2xl border flex items-center justify-between text-xs font-semibold cursor-pointer" style="background: var(--p-surface); border-color: var(--p-border);">
             <span>❓ Help & Support / FAQ</span><span>→</span>
           </button>
+          <button onclick="state.updateModalOpen=true; render();" class="w-full p-3.5 rounded-2xl border flex items-center justify-between text-xs font-semibold cursor-pointer" style="background: var(--p-surface); border-color: var(--p-border);">
+            <span>🔄 Check for Update (v1.0.0)</span><span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold">New</span>
+          </button>
           <button onclick="jumpScreen('login')" class="w-full py-2.5 rounded-xl text-xs font-bold bg-pink-500/15 text-pink-400 cursor-pointer">Sign Out</button>
         </div>
         ${renderBottomNav()}`;
@@ -1465,7 +1469,24 @@
         support: screenSupport,
         leaderboard: screenLeaderboard
       };
-      body.innerHTML = (map[state.screen] || screenHome)() + renderSideDrawer();
+      const updateModal = state.updateModalOpen ? `
+        <div class="absolute inset-0 z-50 bg-black/65 flex items-center justify-center p-5">
+          <div class="w-full rounded-3xl overflow-hidden shadow-2xl anim-sheet" style="background: var(--p-surface); border: 1px solid var(--p-border);">
+            <div class="phone-grad p-5 text-white text-center space-y-1.5">
+              <div class="text-2xl">🚀</div>
+              <div class="text-base font-extrabold">New Update Available</div>
+              <div class="text-xs text-white/85">SΣB Academy v1.1.0 • 14 MB APK</div>
+            </div>
+            <div class="p-4 space-y-3">
+              <p class="text-xs text-center" style="color: var(--p-muted);">Faster exam loading, improved leaderboard ranking, and bug fixes. Your data & Google login stay safe.</p>
+              <div class="flex gap-2">
+                <button onclick="state.updateModalOpen=false; showToast('Downloading SΣB Academy v1.1.0 APK...'); render();" class="flex-1 py-2.5 rounded-xl text-xs font-bold text-white phone-grad cursor-pointer">Download Update</button>
+                <button onclick="state.updateModalOpen=false; render();" class="px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer" style="background: var(--p-surface-2);">Later</button>
+              </div>
+            </div>
+          </div>
+        </div>` : '';
+      body.innerHTML = (map[state.screen] || screenHome)() + renderSideDrawer() + updateModal;
       renderQuickNav();
     }
 
