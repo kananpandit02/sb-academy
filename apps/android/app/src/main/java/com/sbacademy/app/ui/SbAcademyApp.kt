@@ -103,6 +103,10 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
                         vm.setAccessFilter(access)
                         vm.navigate(AppScreen.HOME)
                     },
+                    onCheckForUpdate = {
+                        scope.launch { drawerState.close() }
+                        vm.checkForUpdate(manualCheck = true)
+                    },
                     onSignOut = {
                         scope.launch { drawerState.close() }
                         vm.signOut()
