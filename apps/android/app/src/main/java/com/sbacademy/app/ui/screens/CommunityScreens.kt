@@ -564,6 +564,22 @@ fun SupportScreen(vm: AppViewModel) {
                 }
             }
         }
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(p.surface)
+                    .border(1.dp, p.border, RoundedCornerShape(16.dp))
+                    .clickable { vm.showToast("Developer email copied: kananpandit02@gmail.com") }
+                    .padding(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text("Developed by Kanan Pandit", color = p.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("kananpandit02@gmail.com • SΣB Academy v1.0.0", color = p.muted, fontSize = 11.sp)
+            }
+        }
         item { Spacer(Modifier.height(10.dp)) }
     }
 }

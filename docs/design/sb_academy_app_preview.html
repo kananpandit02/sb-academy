@@ -606,7 +606,7 @@
             <!-- Drawer Footer -->
             <div class="p-3 border-t flex items-center justify-between" style="border-color: var(--p-border);">
               <button onclick="drawerGo('login')" class="text-xs font-semibold text-pink-500 cursor-pointer">Sign Out</button>
-              <span class="text-xs" style="color: var(--p-muted);">v1.0</span>
+              <span class="text-xs" style="color: var(--p-muted);">v1.0 • Kanan Pandit</span>
             </div>
           </div>
           <div onclick="toggleDrawer(false)" class="flex-1 bg-black/50"></div>
@@ -1234,6 +1234,10 @@
             </div>
             <textarea rows="2" oninput="state.supportMsg=this.value" placeholder="Write your issue briefly..." class="w-full px-3 py-2 rounded-xl border bg-transparent text-xs outline-none resize-none" style="border-color: var(--p-border); color: var(--p-text);">${state.supportMsg}</textarea>
             <button onclick="submitSupport()" class="w-full py-2 rounded-xl text-xs font-bold text-white aurora-grad cursor-pointer">Send to Support</button>
+          </div>
+          <div onclick="showToast('Developer email copied: kananpandit02@gmail.com')" class="p-3 rounded-2xl border text-center cursor-pointer" style="background: var(--p-surface); border-color: var(--p-border);">
+            <div class="text-xs font-bold">Developed by Kanan Pandit</div>
+            <div class="text-xs" style="color: var(--p-muted);">kananpandit02@gmail.com • SΣB Academy v1.0.0</div>
           </div>
         </div>
         ${renderBottomNav()}`;

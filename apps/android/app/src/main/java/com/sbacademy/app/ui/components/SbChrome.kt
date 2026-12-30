@@ -351,7 +351,7 @@ fun SbSideDrawerContent(
                 fontSize = 13.sp,
                 modifier = Modifier.clickable { onSignOut() }
             )
-            Text("v1.0", color = p.muted, fontSize = 12.sp)
+            Text("v1.0 • Kanan Pandit", color = p.muted, fontSize = 11.sp)
         }
     }
 }
