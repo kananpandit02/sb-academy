@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.sbacademy.app.data.model.AccessType
 import com.sbacademy.app.data.model.SeriesUnlockStatus
 import com.sbacademy.app.data.model.TestSeriesItem
-import com.sbacademy.app.data.repository.SampleData
+
 import com.sbacademy.app.ui.AppScreen
 import com.sbacademy.app.ui.AppViewModel
 import com.sbacademy.app.ui.SbUiState
@@ -112,13 +112,13 @@ fun LoginScreen(vm: AppViewModel) {
             ) {
                 Text("Fast 1-Tap Access", color = p.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(
-                    if (vm.googleEnabled) "Sign in with Google. Tests and payments are in demo mode."
-                    else "Google sign-in is unavailable. Explore sample tests without making real payments.",
+                    if (vm.googleEnabled) "Sign in to load your tests, payments and scores." else "Sign-in is not configured.",
                     color = p.muted,
                     fontSize = 12.sp
                 )
                 Spacer(Modifier.height(4.dp))
                 Button(
+                    enabled = vm.googleEnabled,
                     onClick = { vm.signInWithGoogle(context) },
                     colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF1F2937)),
                     shape = RoundedCornerShape(14.dp),
@@ -126,7 +126,7 @@ fun LoginScreen(vm: AppViewModel) {
                         .fillMaxWidth()
                         .height(50.dp)
                 ) {
-                    Text(if (vm.googleEnabled) "Continue with Google" else "Explore demo", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Continue with Google", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
             Text("English • বাংলা • हिन्दी", color = p.muted, fontSize = 12.sp)
@@ -152,81 +152,14 @@ fun HomeScreen(state: SbUiState, vm: AppViewModel) {
     ) {
         item { Spacer(Modifier.height(2.dp)) }
 
-        // Streak & Goal Banner
         item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(p.gradient)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            "Welcome back, ${state.user.fullName.substringBefore(" ")} 👋",
-                            color = Color.White.copy(alpha = 0.88f),
-                            fontSize = 12.sp
-                        )
-                        Text(
-                            "🔥 ${state.streakDays}-Day Streak • ${state.dailyDone}/${state.dailyGoal} Today",
-                            color = Color.White,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White)
-                            .clickable { vm.startExam("Daily Practice Mini Test", 30) }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        Text("Start", color = Color(0xFF5334C8), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
-                    }
-                }
-                val pct = (state.dailyDone.toFloat() / state.dailyGoal.coerceAtLeast(1)).coerceIn(0f, 1f)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.25f))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(pct)
-                            .height(6.dp)
-                            .clip(CircleShape)
-                            .background(Color.White)
-                    )
-                }
-            }
-        }
-
-        // Resume ongoing test
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(p.surface)
-                    .border(1.dp, p.border, RoundedCornerShape(14.dp))
-                    .clickable { vm.startExam("Calculus Mock #2", 18) }
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(p.success))
-                    Text("Resume: Calculus Mock #2", color = p.text, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                }
-                Text("18:20 →", color = p.pillText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(p.gradient).padding(18.dp)) {
+                Text("Welcome, ${state.user.fullName.substringBefore(" ")}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                Text(when {
+                    state.loading -> "Refreshing…"
+                    !state.isLiveConnected -> "Could not sync • Tap to retry"
+                    else -> "${state.results.size} tests completed • Refresh"
+                }, color = Color.White, modifier = Modifier.clickable { vm.refresh() }.padding(vertical = 10.dp))
             }
         }
 
@@ -396,7 +329,7 @@ fun TestSeriesCard(
         Text(item.title, color = p.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text(
             "${item.testsCount} Tests • ${item.durationMinutes} min each" +
-                if (item.accessType == AccessType.PAID && item.unlockStatus != SeriesUnlockStatus.UNLOCKED && item.hasFreeDemo) " • 1 Free Demo" else "",
+                if (item.accessType == AccessType.PAID && item.unlockStatus != SeriesUnlockStatus.UNLOCKED && item.hasFreeDemo) " • Free demo" else "",
             color = p.muted,
             fontSize = 12.sp
         )
@@ -458,8 +391,8 @@ fun MyTestsScreen(state: SbUiState, vm: AppViewModel) {
         item { Spacer(Modifier.height(2.dp)) }
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard("Attempted", "7", Modifier.weight(1f))
-                StatCard("Avg. Accuracy", "82%", Modifier.weight(1f))
+                StatCard("Completed tests", state.results.size.toString(), Modifier.weight(1f))
+                StatCard("Active series", activeSeries.size.toString(), Modifier.weight(1f))
             }
         }
         item {
@@ -495,9 +428,9 @@ private fun StatCard(label: String, value: String, modifier: Modifier = Modifier
 @Composable
 fun SeriesDetailScreen(state: SbUiState, vm: AppViewModel) {
     val p = LocalSbPalette.current
-    val series = state.seriesList.find { it.id == state.selectedSeriesId } ?: state.seriesList.first()
+    val series = state.seriesList.find { it.id == state.selectedSeriesId } ?: return
     val locked = series.accessType == AccessType.PAID && series.unlockStatus != SeriesUnlockStatus.UNLOCKED
-    val tests = SampleData.testsForSeries(series)
+    val tests = state.papers.filter { it.seriesId == series.id }
 
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -537,7 +470,7 @@ fun SeriesDetailScreen(state: SbUiState, vm: AppViewModel) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(test.title, color = p.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         val meta = buildString {
-                            append("${test.questionsCount} Qs • ${test.durationMinutes} min")
+                        append("${test.durationMinutes} min")
                             if (test.isFreeDemo && locked) append(" • Free Demo")
                             if (test.isCompleted) append(" • Done")
                         }
@@ -548,10 +481,10 @@ fun SeriesDetailScreen(state: SbUiState, vm: AppViewModel) {
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(p.surface2)
-                                .clickable { vm.navigate(AppScreen.RESULT) }
+                                .clickable { vm.showResult(test.id) }
                                 .padding(horizontal = 12.dp, vertical = 7.dp)
                         ) { Text("Result", color = p.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
-                        canOpen -> SmallGradButton("Start") { vm.startExam(test.title, test.durationMinutes) }
+                        canOpen -> SmallGradButton("Start") { vm.startExam(test) }
                         else -> Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))

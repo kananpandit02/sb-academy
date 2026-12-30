@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,15 +53,17 @@ import com.sbacademy.app.ui.theme.LocalSbPalette
 fun PaymentQrScreen(state: SbUiState, vm: AppViewModel) {
     val p = LocalSbPalette.current
     val clipboard = LocalClipboardManager.current
-    val series = state.seriesList.find { it.id == state.selectedSeriesId } ?: state.seriesList.first()
+    val series = state.seriesList.find { it.id == state.selectedSeriesId } ?: return
     var utr by remember { mutableStateOf("") }
     var screenshotLabel by remember { mutableStateOf("") }
+    var proof by remember { mutableStateOf<android.net.Uri?>(null) }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            screenshotLabel = uri.lastPathSegment?.substringAfterLast("/") ?: "payment_proof.jpg"
+            proof = uri
+            screenshotLabel = "Image selected"
         }
     }
 
@@ -89,7 +92,7 @@ fun PaymentQrScreen(state: SbUiState, vm: AppViewModel) {
             Text("₹${series.priceInr}", color = p.pillText, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
         }
 
-        // Dynamic UPI QR Card
+        // Verified payment destination
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -100,15 +103,22 @@ fun PaymentQrScreen(state: SbUiState, vm: AppViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("1. Scan QR & Pay Exact Amount", color = p.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Color.White)
-                    .padding(12.dp)
-            ) {
-                PlaceholderQrCanvas(modifier = Modifier.size(148.dp))
+            Text("1. Pay the exact amount to ${state.paymentSettings.payeeName}", color = p.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            val qr by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, state.paymentSettings, series.priceInr) {
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    val pay = android.net.Uri.Builder().scheme("upi").authority("pay")
+                        .appendQueryParameter("pa", state.paymentSettings.upiId)
+                        .appendQueryParameter("pn", state.paymentSettings.payeeName)
+                        .appendQueryParameter("am", series.priceInr.toString())
+                        .appendQueryParameter("cu", "INR").build()
+                    val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(pay.toString(),
+                        com.google.zxing.BarcodeFormat.QR_CODE, 512, 512)
+                    val pixels = IntArray(512 * 512) { if (matrix[it % 512, it / 512]) -16777216 else -1 }
+                    android.graphics.Bitmap.createBitmap(pixels, 512, 512, android.graphics.Bitmap.Config.RGB_565)
+                }
             }
+            qr?.let { androidx.compose.foundation.Image(it.asImageBitmap(), "UPI payment QR", Modifier.size(192.dp)) }
+            Text(state.paymentSettings.instructions, color = p.muted, fontSize = 12.sp)
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
@@ -144,7 +154,7 @@ fun PaymentQrScreen(state: SbUiState, vm: AppViewModel) {
             Text("2. UTR / Reference Number (12 digits)", color = p.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             OutlinedTextField(
                 value = utr,
-                onValueChange = { if (it.length <= 12) utr = it },
+                onValueChange = { if (it.length <= 12 && it.all { c -> c in '0'..'9' }) utr = it },
                 placeholder = { Text("e.g. 436512908411", color = p.muted, fontSize = 13.sp) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -183,7 +193,7 @@ fun PaymentQrScreen(state: SbUiState, vm: AppViewModel) {
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(p.gradient)
-                    .clickable { vm.submitPaymentProof(series.id, utr, screenshotLabel) }
+                    .clickable { vm.submitPaymentProof(series.id, utr, proof) }
                     .padding(vertical = 13.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -202,42 +212,6 @@ fun PaymentQrScreen(state: SbUiState, vm: AppViewModel) {
     }
 }
 
-@Composable
-private fun PlaceholderQrCanvas(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val dark = Color(0xFF081120)
-        val purple = Color(0xFF5334C8)
-        val pink = Color(0xFFEC4899)
-        val u = size.width / 12f
-        fun rect(x: Float, y: Float, w: Float, h: Float, c: Color) =
-            drawRect(c, Offset(x * u, y * u), Size(w * u, h * u))
-
-        // Corner finders
-        listOf(0.5f to 0.5f, 8.2f to 0.5f, 0.5f to 8.2f).forEach { (x, y) ->
-            rect(x, y, 3.3f, 3.3f, dark)
-            rect(x + 0.55f, y + 0.55f, 2.2f, 2.2f, Color.White)
-            rect(x + 1.0f, y + 1.0f, 1.3f, 1.3f, purple)
-        }
-        // Data modules
-        rect(4.6f, 0.8f, 0.9f, 0.9f, dark)
-        rect(6.2f, 0.8f, 0.9f, 1.4f, dark)
-        rect(4.6f, 2.6f, 1.6f, 0.9f, purple)
-        rect(0.8f, 4.8f, 1.5f, 0.9f, dark)
-        rect(2.9f, 4.8f, 0.9f, 1.5f, dark)
-        rect(4.8f, 4.8f, 2.4f, 2.4f, purple)
-        rect(5.4f, 5.4f, 1.2f, 1.2f, Color.White)
-        rect(8.2f, 4.8f, 0.9f, 1.4f, dark)
-        rect(9.8f, 5.1f, 1.6f, 0.9f, dark)
-        rect(0.8f, 6.4f, 1.8f, 0.9f, dark)
-        rect(8.2f, 6.8f, 1.4f, 0.9f, pink)
-        rect(10.0f, 6.8f, 1.4f, 1.4f, dark)
-        rect(4.8f, 8.6f, 1.5f, 0.9f, dark)
-        rect(6.8f, 8.6f, 0.9f, 1.8f, dark)
-        rect(8.6f, 9.0f, 2.6f, 0.9f, dark)
-        rect(4.8f, 10.2f, 1.7f, 1.1f, dark)
-        rect(8.6f, 10.4f, 1.4f, 0.9f, purple)
-    }
-}
 
 @Composable
 fun PaymentsStatusScreen(state: SbUiState, vm: AppViewModel) {

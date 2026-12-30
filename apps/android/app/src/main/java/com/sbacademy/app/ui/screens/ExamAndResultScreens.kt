@@ -24,6 +24,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,7 +58,7 @@ fun ExamScreen(state: SbUiState, vm: AppViewModel) {
 
     val fontSize = listOf(13.sp, 15.sp, 18.sp)[state.fontSizeIdx.coerceIn(0, 2)]
     val fontLabel = listOf("A-", "A", "A+")[state.fontSizeIdx.coerceIn(0, 2)]
-    val timerText = "%02d:%02d".format(state.timerSecondsLeft / 60, state.timerSecondsLeft % 60)
+
 
     Column(modifier = Modifier.fillMaxSize().background(p.bg)) {
         // Exam Header
@@ -77,13 +78,13 @@ fun ExamScreen(state: SbUiState, vm: AppViewModel) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(if (state.isOnline) p.success.copy(alpha = 0.16f) else p.warning.copy(alpha = 0.16f))
-                            .clickable { vm.toggleOnlineSim() }
+                            .background(if (!state.submitting) p.success.copy(alpha = 0.16f) else p.warning.copy(alpha = 0.16f))
+
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            if (state.isOnline) "● Synced" else "● Offline",
-                            color = if (state.isOnline) p.success else p.warning,
+                        if (state.submitting) "Submitting…" else "Local draft",
+                            color = if (!state.submitting) p.success else p.warning,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -106,7 +107,7 @@ fun ExamScreen(state: SbUiState, vm: AppViewModel) {
                         .background(p.danger.copy(alpha = 0.16f))
                         .padding(horizontal = 8.dp, vertical = 6.dp)
                 ) {
-                    Text(timerText, color = p.danger, fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                    ExamClock(vm)
                 }
                 Box(
                     modifier = Modifier
@@ -138,7 +139,7 @@ fun ExamScreen(state: SbUiState, vm: AppViewModel) {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Single Choice (+4 / −1)", color = p.muted, fontSize = 11.sp)
+                        Text("Single Choice (+${state.positive} / −${state.negative})", color = p.muted, fontSize = 11.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
                                 if (isBookmarked) "★ Saved" else "☆ Save",
@@ -287,8 +288,11 @@ fun ExamScreen(state: SbUiState, vm: AppViewModel) {
 @Composable
 fun ResultScreen(state: SbUiState, vm: AppViewModel) {
     val p = LocalSbPalette.current
-    val r = state.lastResult ?: ExamResultSummary("WBJEE Mock #1", correct = 4, wrong = 1, skipped = 0, total = 5, timeUsed = "08:14")
-    var showSolutions by remember { mutableStateOf(false) }
+    val r = state.lastResult ?: run {
+        Text("Open My Tests and select a completed paper to see its score.", color = p.text, modifier = Modifier.padding(20.dp))
+        return
+    }
+    val context = androidx.compose.ui.platform.LocalContext.current
     var shareOpen by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -313,14 +317,14 @@ fun ResultScreen(state: SbUiState, vm: AppViewModel) {
                         .background(Color.White.copy(alpha = 0.22f))
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
-                    Text(r.percentileLabel, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text(r.testTitle, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("Final Score • Rank #${r.rank}", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                    Text("Final Score", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
                     Text("${r.score} / ${r.maxScore}", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 32.sp)
                     Row(
                         modifier = Modifier
@@ -346,46 +350,11 @@ fun ResultScreen(state: SbUiState, vm: AppViewModel) {
             }
         }
 
-        // Topic Accuracy
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(p.surface)
-                    .border(1.dp, p.border, RoundedCornerShape(18.dp))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text("Topic-wise Accuracy", color = p.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                listOf("Calculus" to 90, "Matrices" to 100, "Limits" to 65, "Quadratics" to 80).forEach { (topic, pct) ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(topic, color = p.text, fontSize = 12.sp)
-                            Text("$pct%", color = p.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        }
-                        Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(p.surface2)) {
-                            Box(modifier = Modifier.fillMaxWidth(pct / 100f).height(6.dp).clip(CircleShape).background(p.gradient))
-                        }
-                    }
-                }
-            }
-        }
 
         // Action Buttons
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(p.gradient)
-                        .clickable { showSolutions = !showSolutions }
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(if (showSolutions) "Hide Solutions" else "Review Solutions", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
+
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -412,36 +381,10 @@ fun ResultScreen(state: SbUiState, vm: AppViewModel) {
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("🏆 View Test Leaderboard (Rank #${r.rank})", color = p.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("🏆 View Test Leaderboard", color = p.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
 
-        if (showSolutions) {
-            itemsIndexed(state.questions) { idx, q ->
-                val saved = q.id in state.bookmarkedIds
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(p.surface)
-                        .border(1.dp, p.border, RoundedCornerShape(16.dp))
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Q${idx + 1}. ${q.prompt}", color = p.text, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        Text(
-                            if (saved) "★" else "☆",
-                            color = if (saved) p.warning else p.muted,
-                            fontSize = 16.sp,
-                            modifier = Modifier.clickable { vm.toggleBookmark(q.id) }
-                        )
-                    }
-                    Text("Correct: ${q.options[q.correctIndex]}", color = p.success, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text(q.explanation, color = p.muted, fontSize = 12.sp)
-                }
-            }
-        }
 
         item { Spacer(Modifier.height(10.dp)) }
     }
@@ -466,7 +409,7 @@ fun ResultScreen(state: SbUiState, vm: AppViewModel) {
                     SbLogo(size = 46.dp, modifier = Modifier.border(2.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(14.dp)))
                     Text("SΣB Academy Result Card", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Text("${r.accuracyPercent}% Accuracy", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Score ${r.score}/${r.maxScore} • Rank #${r.rank} • ${r.percentileLabel}", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+                    Text("Score ${r.score}/${r.maxScore}", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
                 }
                 Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
@@ -476,12 +419,16 @@ fun ResultScreen(state: SbUiState, vm: AppViewModel) {
                             .background(p.gradient)
                             .clickable {
                                 shareOpen = false
-                                vm.showToast("Score card ready to share on WhatsApp!")
+                                val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(android.content.Intent.EXTRA_TEXT, "SB Academy • ${r.testTitle} • ${r.score}/${r.maxScore}")
+                                }
+                                context.startActivity(android.content.Intent.createChooser(share, "Share score"))
                             }
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Share WhatsApp", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Share score", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                     Box(
                         modifier = Modifier
@@ -512,4 +459,10 @@ private fun MiniMetricCard(value: String, label: String, color: Color, modifier:
         Text(value, color = color, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
         Text(label, color = p.muted, fontSize = 11.sp, textAlign = TextAlign.Center)
     }
+}
+
+@Composable
+private fun ExamClock(vm: AppViewModel) {
+    val left by vm.seconds.collectAsState()
+    Text("%02d:%02d".format(left / 60, left % 60), color = LocalSbPalette.current.danger, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
 }

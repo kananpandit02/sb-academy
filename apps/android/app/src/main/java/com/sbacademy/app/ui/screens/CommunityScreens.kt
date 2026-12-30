@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,10 +51,10 @@ import com.sbacademy.app.ui.theme.SbThemeMode
 @Composable
 fun LeaderboardScreen(state: SbUiState, vm: AppViewModel) {
     val p = LocalSbPalette.current
-    val lb = state.leaderboards.getOrElse(state.lbTestIdx) { state.leaderboards.first() }
-    val first = lb.entries[0]
-    val second = lb.entries[1]
-    val third = lb.entries[2]
+    val lb = state.leaderboards.getOrNull(state.lbTestIdx) ?: run {
+        Text("No leaderboard released yet.", color = p.text, modifier = Modifier.padding(20.dp))
+        return
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -62,33 +63,6 @@ fun LeaderboardScreen(state: SbUiState, vm: AppViewModel) {
         ) {
             item { Spacer(Modifier.height(2.dp)) }
 
-            // Scope toggle
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(p.surface)
-                        .border(1.dp, p.border, RoundedCornerShape(14.dp))
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    listOf("test" to "This Test", "series" to "Overall Series").forEach { (id, label) ->
-                        val active = state.lbScope == id
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .then(if (active) Modifier.background(p.gradient) else Modifier)
-                                .clickable { vm.setLeaderboardScope(id) }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(label, color = if (active) Color.White else p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
 
             // Test-specific chips
             item {
@@ -125,26 +99,22 @@ fun LeaderboardScreen(state: SbUiState, vm: AppViewModel) {
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        "${lb.name} • ${lb.participants} Students",
+                        "${lb.name} • Top 100 • ${lb.participants} shown",
                         color = Color.White.copy(alpha = 0.88f),
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        PodiumTile(second, "🥈 #2", false, Modifier.weight(1f))
-                        PodiumTile(first, "👑 #1", true, Modifier.weight(1.08f))
-                        PodiumTile(third, "🥉 #3", false, Modifier.weight(1f))
-                    }
+                if (lb.entries.size >= 3) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PodiumTile(lb.entries[1], "🥈 #2", false, Modifier.weight(1f))
+                    PodiumTile(lb.entries[0], "👑 #1", true, Modifier.weight(1.08f))
+                    PodiumTile(lb.entries[2], "🥉 #3", false, Modifier.weight(1f))
+                }
                 }
             }
 
             // Ranked List
-            items(lb.entries.drop(3), key = { it.rank }) { entry ->
+            items(lb.entries.drop(if (lb.entries.size >= 3) 3 else 0), key = { it.rank }) { entry ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -194,7 +164,7 @@ fun LeaderboardScreen(state: SbUiState, vm: AppViewModel) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("#${lb.yourRank}", color = p.pillText, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                Text(if (lb.yourRank > 0) "#${lb.yourRank}" else "—", color = p.pillText, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                 UserAvatar(user = state.user, size = 34.dp)
                 Column {
                     Text("You (${state.user.fullName})", color = p.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -379,7 +349,7 @@ fun ProfileScreen(state: SbUiState, vm: AppViewModel) {
             }
         }
 
-        item { ProfileNavRow("📊 Overall Analytics") { vm.navigate(AppScreen.RESULT) } }
+        item { ProfileNavRow("📊 Latest result") { vm.navigate(AppScreen.RESULT) } }
         item { ProfileNavRow("🏆 Test Leaderboard") { vm.navigate(AppScreen.LEADERBOARD) } }
         item { ProfileNavRow("💳 Payment History") { vm.navigate(AppScreen.PAYMENTS) } }
         item { ProfileNavRow("❓ Help & Support / FAQ") { vm.navigate(AppScreen.SUPPORT) } }
@@ -441,6 +411,7 @@ private fun ProfileNavRow(label: String, onClick: () -> Unit) {
 
 @Composable
 fun SupportScreen(vm: AppViewModel) {
+    val state by vm.state.collectAsState()
     val p = LocalSbPalette.current
     var openFaq by remember { mutableIntStateOf(0) }
     var category by remember { mutableStateOf("Payment Issue") }
@@ -451,6 +422,9 @@ fun SupportScreen(vm: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { Spacer(Modifier.height(2.dp)) }
+        items(state.tickets.size) { i ->
+            Text(state.tickets[i], color = p.text, modifier = Modifier.padding(10.dp))
+        }
 
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -558,8 +532,7 @@ fun SupportScreen(vm: AppViewModel) {
                         .clip(RoundedCornerShape(12.dp))
                         .background(p.gradient)
                         .clickable {
-                            vm.submitSupportTicket(category, message)
-                            if (message.isNotBlank()) message = ""
+                            vm.submitSupportTicket(category, message) { message = "" }
                         }
                         .padding(vertical = 11.dp),
                     contentAlignment = Alignment.Center

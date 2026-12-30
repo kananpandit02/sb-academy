@@ -100,4 +100,5 @@ dependencies {
     implementation(libs.googleid)
 
     implementation(libs.okhttp)
+    implementation("com.google.zxing:core:3.5.3")
 }

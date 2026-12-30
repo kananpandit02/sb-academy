@@ -68,7 +68,7 @@ data class PaymentSubmissionItem(
 )
 
 data class PaymentSettings(
-    val upiId: String = "sbacademy@upi",
+    val upiId: String = "",
     val payeeName: String = "SΣB Academy",
     val qrImageUrl: String? = null,
     val instructions: String = "Pay the exact amount, then attach screenshot and 12-digit UTR."
@@ -81,11 +81,9 @@ data class ExamResultSummary(
     val skipped: Int,
     val total: Int,
     val timeUsed: String,
-    val rank: Int = 12,
-    val percentileLabel: String = "Top 8%"
+    val score: String,
+    val maxScore: String
 ) {
-    val score: Int get() = (correct * 4) - wrong
-    val maxScore: Int get() = total * 4
     val accuracyPercent: Int get() = if (total > 0) (correct * 100) / total else 0
 }
 

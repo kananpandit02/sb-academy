@@ -21,7 +21,7 @@ class SupabaseClient {
     val isConfigured: Boolean
         get() = baseUrl.startsWith("http") && publishableKey.isNotBlank()
 
-    private val http = OkHttpClient.Builder()
+    internal val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
         .build()

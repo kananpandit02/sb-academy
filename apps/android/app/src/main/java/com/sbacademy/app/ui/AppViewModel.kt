@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.sbacademy.app.data.local.BookmarkEntity
 import com.sbacademy.app.data.local.PreferencesManager
 import com.sbacademy.app.data.local.SavedAnswerEntity
 import com.sbacademy.app.data.local.SbLocalDatabase
@@ -21,7 +20,15 @@ import com.sbacademy.app.data.model.StudentUser
 import com.sbacademy.app.data.model.TestSeriesItem
 import com.sbacademy.app.data.remote.GoogleAuthHelper
 import com.sbacademy.app.data.remote.SupabaseClient
-import com.sbacademy.app.data.repository.SampleData
+import com.sbacademy.app.data.model.TestPaperItem
+import com.sbacademy.app.data.remote.StudentSession
+import com.sbacademy.app.data.remote.ApiFailure
+import com.sbacademy.app.data.repository.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
+import org.json.JSONObject
+import org.json.JSONArray
 import com.sbacademy.app.ui.theme.SbThemeMode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -37,40 +44,42 @@ enum class AppScreen {
 }
 
 data class SbUiState(
-    val screen: AppScreen = AppScreen.HOME,
+    val screen: AppScreen = AppScreen.LOGIN,
     val activeTab: AppScreen = AppScreen.HOME,
     val themeMode: SbThemeMode = SbThemeMode.AURORA_DARK,
     val language: String = "EN",
-    val user: StudentUser = SampleData.defaultUser,
-    val accessToken: String? = null,
+    val user: StudentUser = StudentUser("", "", ""),
+    val papers: List<TestPaperItem> = emptyList(),
+    val results: Map<String, ExamResultSummary> = emptyMap(),
+    val tickets: List<String> = emptyList(),
+    val loading: Boolean = false,
+    val submitting: Boolean = false,
+    val positive: Double = 4.0,
+    val negative: Double = 1.0,
     val isLiveConnected: Boolean = false,
     val accessFilter: AccessType = AccessType.FREE,
     val selectedCategory: String = "All",
     val searchQuery: String = "",
-    val categories: List<String> = SampleData.categories,
-    val seriesList: List<TestSeriesItem> = SampleData.series,
-    val selectedSeriesId: String = "s-wbjee",
-    val payments: List<PaymentSubmissionItem> = SampleData.payments,
+    val categories: List<String> = emptyList(),
+    val seriesList: List<TestSeriesItem> = emptyList(),
+    val selectedSeriesId: String = "",
+    val payments: List<PaymentSubmissionItem> = emptyList(),
     val paymentSettings: PaymentSettings = PaymentSettings(),
-    val announcements: List<AnnouncementItem> = SampleData.announcements,
-    val leaderboards: List<LeaderboardTest> = SampleData.leaderboards,
-    val lbScope: String = "test",
+    val announcements: List<AnnouncementItem> = emptyList(),
+    val leaderboards: List<LeaderboardTest> = emptyList(),
+
     val lbTestIdx: Int = 0,
-    // Streak & Daily Goal
-    val streakDays: Int = 5,
-    val dailyDone: Int = 1,
-    val dailyGoal: Int = 2,
+
     // Exam state
-    val currentAttemptId: String = "local-attempt-1",
-    val currentExamTitle: String = "Algebra & Calculus Demo",
-    val questions: List<QuestionItem> = SampleData.questions,
+    val currentAttemptId: String = "",
+    val currentExamTitle: String = "",
+    val questions: List<QuestionItem> = emptyList(),
     val currentQuestionIdx: Int = 0,
     val answers: Map<String, Int> = emptyMap(),
     val markedForReview: Set<String> = emptySet(),
-    val timerSecondsLeft: Int = 2700,
-    val isOnline: Boolean = true,
+
     val fontSizeIdx: Int = 1,
-    val bookmarkedIds: Set<String> = setOf("q2"),
+    val bookmarkedIds: Set<String> = emptySet(),
     val lastResult: ExamResultSummary? = null,
     val toastMessage: String? = null,
     // In-app update state (powered by sb_v1_app_config)
@@ -94,15 +103,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val googleEnabled = GoogleAuthHelper.isConfigured && supabase.isConfigured
 
     init {
-        if (supabase.isConfigured) viewModelScope.launch {
-            supabase.getRows("sb_v1_categories", "select=name&is_active=eq.true&order=sort_order,name")
-                .mapCatching { body ->
-                    val rows = org.json.JSONArray(body)
-                    List(rows.length()) { rows.getJSONObject(it).getString("name") }
-                }.onSuccess { names ->
-                    _state.update { it.copy(categories = (listOf("All") + names).distinct(), isLiveConnected = true) }
-                }
-        }
+
         viewModelScope.launch {
             prefs.themeMode.collect { mode ->
                 _state.update { it.copy(themeMode = mode) }
@@ -118,15 +119,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(fontSizeIdx = idx) }
             }
         }
-        viewModelScope.launch {
-            val saved = localDao.getBookmarkedIds().toSet()
-            if (saved.isNotEmpty()) {
-                _state.update { it.copy(bookmarkedIds = saved) }
-            }
-        }
+
     }
 
     fun navigate(screen: AppScreen) {
+        if (screen == AppScreen.LOGIN) return signOut()
+        if (session == null) return
+        if (screen == AppScreen.LEADERBOARD) loadBoard()
+        if (screen in listOf(AppScreen.HOME, AppScreen.PAYMENTS, AppScreen.MY_TESTS, AppScreen.SUPPORT)) refresh()
         if (screen != AppScreen.EXAM) stopTimer()
         _state.update { cur ->
             val tab = if (screen in listOf(AppScreen.HOME, AppScreen.MY_TESTS, AppScreen.PAYMENTS, AppScreen.PROFILE)) {
@@ -164,18 +164,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setCategory(cat: String) = _state.update { it.copy(selectedCategory = cat) }
     fun setAccessFilter(type: AccessType) = _state.update { it.copy(accessFilter = type) }
     fun setSearch(q: String) = _state.update { it.copy(searchQuery = q) }
-    fun setLeaderboardScope(scope: String) = _state.update { it.copy(lbScope = scope) }
-    fun setLeaderboardTestIdx(idx: Int) = _state.update { it.copy(lbTestIdx = idx) }
-    fun toggleOnlineSim() {
-        _state.update { it.copy(isOnline = !it.isOnline) }
-        showToast(if (_state.value.isOnline) "Synced with server" else "Offline mode — answers saved locally")
-    }
+
 
     fun openSeriesDetail(seriesId: String) {
         _state.update { it.copy(selectedSeriesId = seriesId, screen = AppScreen.DETAIL) }
     }
 
     fun openPaymentScreen(seriesId: String) {
+        if (state.value.paymentSettings.upiId.isBlank() || !state.value.isLiveConnected || state.value.seriesList.none { it.id == seriesId && it.priceInr > 0 && it.unlockStatus == SeriesUnlockStatus.LOCKED }) return showToast("Payments are not configured. Contact support.")
         _state.update { it.copy(selectedSeriesId = seriesId, screen = AppScreen.PAYMENT_QR) }
     }
 
@@ -188,127 +184,158 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun signInWithGoogle(context: Context) {
-        if (!googleEnabled) {
-            _state.update {
-                it.copy(
-                    user = SampleData.defaultUser,
-                    screen = AppScreen.HOME,
-                    activeTab = AppScreen.HOME
-                )
-            }
-            showToast("Signed in (preview mode). Add live keys in local.properties for real Google OAuth.")
-            return
-        }
+    private var session: StudentSession? = null
+    private val countdown = MutableStateFlow(0)
+    val seconds = countdown.asStateFlow()
+    private val running = mutableSetOf<String>()
+    private var currentTest = ""
+    private var boardJob: Job? = null
+
+    private fun request(key: String, action: suspend (StudentSession) -> Unit) {
+        val active = session ?: return
+        if (!running.add(key)) return
         viewModelScope.launch {
-            GoogleAuthHelper.signIn(context)
-                .onSuccess { result ->
-                    val tokenRes = supabase.signInWithGoogleIdToken(result.idToken)
-                    val access = tokenRes.getOrNull()?.optString("access_token")
-                    if (access.isNullOrBlank()) {
-                        showToast("Supabase sign-in failed. Please try again.")
-                        return@launch
-                    }
-                    _state.update {
-                        it.copy(
-                            user = result.user,
-                            accessToken = access,
-                            screen = AppScreen.HOME,
-                            activeTab = AppScreen.HOME
-                        )
-                    }
-                    showToast("Welcome, ${result.user.fullName}!")
-                }
-                .onFailure { err ->
-                    showToast("Google Sign-In failed: ${err.localizedMessage ?: "Try again"}")
-                }
+            try {
+                action(active)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (active === session) showToast(when {
+                    e is ApiFailure && e.status == 401 -> "Session expired. Sign out and sign in again."
+                    e is ApiFailure && e.status == 409 -> "Duplicate entry. Refresh and check payment history."
+                    key == "proof" && e is IllegalArgumentException -> "Choose a JPG, PNG or WebP up to 5 MB."
+                    key == "start" -> "Cannot open test. Check the schedule, access and your connection."
+                    key == "submit" -> "Submission not confirmed. Retry before expiry or check My Tests."
+                    else -> "Could not complete request. Check your connection and retry."
+                })
+            } finally {
+                running.remove(key)
+            }
+        }
+    }
+
+    fun signInWithGoogle(context: Context) {
+        if (!googleEnabled || !running.add("login")) return
+        viewModelScope.launch {
+            try {
+                val google = GoogleAuthHelper.signIn(context).getOrThrow()
+                val auth = supabase.signInWithGoogleIdToken(google.idToken).getOrThrow()
+                val active = StudentSession(supabase, auth)
+                session = active
+                _state.update { it.copy(user = google.user.copy(id = active.uid), screen = AppScreen.HOME) }
+                refresh()
+            } catch (e: Exception) {
+                showToast("Google sign-in did not complete. Please retry.")
+            } finally {
+                running.remove("login")
+            }
         }
     }
 
     fun signOut() {
+        val old = session
+        session = null
         stopTimer()
-        _state.update { it.copy(screen = AppScreen.LOGIN, accessToken = null) }
+        boardJob?.cancel()
+        _state.update { SbUiState(themeMode = it.themeMode, fontSizeIdx = it.fontSizeIdx, language = it.language) }
+        if (old != null) viewModelScope.launch { runCatching { old.logout() } }
     }
 
-    fun submitPaymentProof(seriesId: String, utr: String, screenshotLabel: String) {
-        val cleanUtr = utr.trim()
-        if (cleanUtr.length < 6) {
-            showToast("Enter a valid UTR / Reference number")
-            return
-        }
-        if (_state.value.payments.any { it.utrNumber.equals(cleanUtr, ignoreCase = true) && it.status != PaymentStatus.REJECTED }) {
-            showToast("This UTR number has already been submitted")
-            return
-        }
-        val target = _state.value.seriesList.find { it.id == seriesId } ?: return
-        val newItem = PaymentSubmissionItem(
-            id = "pay-${System.currentTimeMillis()}",
-            seriesId = seriesId,
-            seriesTitle = target.title,
-            amountInr = target.priceInr,
-            utrNumber = cleanUtr,
-            dateLabel = "Just now",
-            status = PaymentStatus.PENDING,
-            adminNote = if (screenshotLabel.isNotBlank()) "Proof ($screenshotLabel) waiting for Admin verification." else "Waiting for Admin verification."
-        )
-        _state.update { cur ->
-            cur.copy(
-                payments = listOf(newItem) + cur.payments,
-                seriesList = cur.seriesList.map {
-                    if (it.id == seriesId) it.copy(unlockStatus = SeriesUnlockStatus.PENDING) else it
-                },
-                activeTab = AppScreen.PAYMENTS,
-                screen = AppScreen.PAYMENTS
-            )
-        }
-        showToast("Proof submitted! Status: Pending Verification")
-    }
-
-    fun startExam(title: String, durationMinutes: Int = 45) {
-        val attemptId = "attempt-${System.currentTimeMillis()}"
-        _state.update {
-            it.copy(
-                currentAttemptId = attemptId,
-                currentExamTitle = title,
-                currentQuestionIdx = 0,
-                answers = emptyMap(),
-                markedForReview = emptySet(),
-                timerSecondsLeft = durationMinutes * 60,
-                screen = AppScreen.EXAM
-            )
-        }
-        startTimer()
-    }
-
-    private fun startTimer() {
-        stopTimer()
-        timerJob = viewModelScope.launch {
-            while (_state.value.screen == AppScreen.EXAM && _state.value.timerSecondsLeft > 0) {
-                delay(1000)
-                _state.update { it.copy(timerSecondsLeft = (it.timerSecondsLeft - 1).coerceAtLeast(0)) }
+    private var refreshJob: Job? = null
+    fun refresh() {
+        val active = session ?: return
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            _state.update { it.copy(loading = true) }
+            val data = runCatching {
+                val json = active.post("rpc/sb_v1_student_home", JSONObject())
+                withContext(Dispatchers.Default) { StudentHome(JSONObject(json)) }
+            }
+            if (!isActive || session !== active) return@launch
+            data.onSuccess { h ->
+                _state.update { it.copy(loading = false, isLiveConnected = true,
+                    categories = h.categories, seriesList = h.series, papers = h.papers, results = h.results,
+                    payments = h.payments, paymentSettings = h.settings, announcements = h.notices,
+                    leaderboards = h.boards, tickets = h.tickets, bookmarkedIds = h.bookmarks,
+                    selectedCategory = it.selectedCategory.takeIf { c -> c in h.categories } ?: "All") }
+                if (state.value.screen == AppScreen.LEADERBOARD) loadBoard()
+            }.onFailure {
+                _state.update { it.copy(isLiveConnected = false, loading = false) }
+                showToast("Refresh failed. Tap Refresh to retry.")
             }
         }
     }
 
-    private fun stopTimer() {
-        timerJob?.cancel()
-        timerJob = null
+    fun submitPaymentProof(seriesId: String, utr: String, uri: android.net.Uri?) {
+        if (uri == null || !utr.matches(Regex("[0-9]{12}"))) return showToast("Attach proof and enter a 12-digit UTR")
+        val target = state.value.seriesList.find { it.id == seriesId } ?: return
+        if (state.value.paymentSettings.upiId.isBlank() || target.unlockStatus != SeriesUnlockStatus.LOCKED) return
+        request("proof") { active ->
+            showToast("Uploading proof…")
+            val path = active.upload(getApplication<Application>().contentResolver, uri)
+            if (active !== session) return@request
+            active.post("sb_v1_payment_submissions", JSONObject().put("student_id", active.uid)
+                .put("series_id", seriesId).put("amount_inr", target.priceInr)
+                .put("utr_number", utr).put("screenshot_path", path))
+            if (active === session) {
+                navigate(AppScreen.PAYMENTS)
+                showToast("Submitted for verification")
+            }
+        }
+    }
+
+    fun startExam(test: TestPaperItem) {
+        request("start") { active ->
+            val before = android.os.SystemClock.elapsedRealtime()
+            val body = active.post("rpc/sb_v1_start_attempt", JSONObject().put("p_test_id", test.id))
+            val data = withContext(Dispatchers.Default) { JSONObject(body) }
+            val id = data.getString("attempt_id")
+            val saved = localDao.getAnswersForAttempt(id)
+            val questions = withContext(Dispatchers.Default) {
+                data.rows("questions").map {
+                    QuestionItem(it.getString("id"), it.getString("topic"), it.getString("prompt"),
+                        it.getJSONArray("options").strings(), -1, "")
+                }
+            }
+            require(questions.isNotEmpty())
+            if (session !== active || state.value.screen != AppScreen.DETAIL || state.value.selectedSeriesId != test.seriesId) return@request
+            currentTest = test.id
+            val deadline = before + data.getLong("seconds_left") * 1000L
+            _state.update { it.copy(currentAttemptId = id, currentExamTitle = test.title,
+                questions = questions, currentQuestionIdx = 0, positive = data.getDouble("positive_marks"),
+                negative = data.getDouble("negative_marks"), submitting = false, lastResult = null,
+                answers = saved.mapNotNull { a -> a.selectedIndex?.let { a.questionId to it } }.toMap(),
+                markedForReview = saved.filter { a -> a.markedForReview }.map { a -> a.questionId }.toSet(),
+                screen = AppScreen.EXAM) }
+            stopTimer()
+            timerJob = viewModelScope.launch {
+                while (isActive && state.value.screen == AppScreen.EXAM) {
+                    val left = ((deadline - android.os.SystemClock.elapsedRealtime() + 999) / 1000).toInt().coerceAtLeast(0)
+                    countdown.value = left
+                    // Reserve network time. The database enforces the actual deadline.
+                    if (left <= 4 && !state.value.submitting) submitExam()
+                    if (left == 0) break
+                    delay(1000)
+                }
+            }
+        }
+    }
+
+    private fun stopTimer() { timerJob?.cancel() }
+
+    private fun persist(id: String) {
+        val cur = state.value
+        viewModelScope.launch {
+            runCatching { localDao.upsertAnswer(SavedAnswerEntity(cur.currentAttemptId, id,
+                cur.answers[id], id in cur.markedForReview)) }
+                .onFailure { showToast("Could not save your answer on this phone.") }
+        }
     }
 
     fun selectAnswer(questionId: String, optionIndex: Int) {
-        val attemptId = _state.value.currentAttemptId
+        if (state.value.submitting || countdown.value == 0) return
         _state.update { it.copy(answers = it.answers + (questionId to optionIndex)) }
-        viewModelScope.launch {
-            localDao.upsertAnswer(
-                SavedAnswerEntity(
-                    attemptId = attemptId,
-                    questionId = questionId,
-                    selectedIndex = optionIndex,
-                    markedForReview = questionId in _state.value.markedForReview,
-                    synced = _state.value.isOnline
-                )
-            )
-        }
+        persist(questionId)
     }
 
     fun toggleMarkForReview(questionId: String) {
@@ -316,6 +343,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val next = if (questionId in cur.markedForReview) cur.markedForReview - questionId else cur.markedForReview + questionId
             cur.copy(markedForReview = next)
         }
+        persist(questionId)
     }
 
     fun goToQuestion(idx: Int) {
@@ -323,58 +351,77 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggleBookmark(questionId: String) {
-        val currentlySaved = questionId in _state.value.bookmarkedIds
-        _state.update { cur ->
-            val next = if (currentlySaved) cur.bookmarkedIds - questionId else cur.bookmarkedIds + questionId
-            cur.copy(bookmarkedIds = next)
+        request("bookmark-$questionId") { active ->
+            val remove = questionId in state.value.bookmarkedIds
+            active.bookmark(questionId, remove)
+            if (active === session) _state.update {
+                it.copy(bookmarkedIds = if (remove) it.bookmarkedIds - questionId else it.bookmarkedIds + questionId)
+            }
         }
-        viewModelScope.launch {
-            if (currentlySaved) localDao.removeBookmark(questionId)
-            else localDao.addBookmark(BookmarkEntity(questionId))
-        }
-        showToast(if (currentlySaved) "Removed from Saved" else "Saved to Mistake Notebook ★")
     }
 
     fun submitExam() {
-        stopTimer()
-        val cur = _state.value
-        var correct = 0
-        var wrong = 0
-        var skipped = 0
-        cur.questions.forEach { q ->
-            val chosen = cur.answers[q.id]
-            when {
-                chosen == null -> skipped++
-                chosen == q.correctIndex -> correct++
-                else -> wrong++
+        val cur = state.value
+        if (cur.submitting || cur.screen != AppScreen.EXAM) return
+        request("submit") { active ->
+            _state.update { it.copy(submitting = true) }
+            try {
+                val body = active.post("rpc/sb_v1_submit_attempt", JSONObject()
+                    .put("p_attempt_id", cur.currentAttemptId).put("p_answers", JSONObject(cur.answers)))
+                if (session !== active || state.value.currentAttemptId != cur.currentAttemptId) return@request
+                val result = resultOf(JSONObject(body), cur.currentExamTitle, cur.positive)
+                stopTimer()
+                _state.update { it.copy(lastResult = result, results = it.results + (currentTest to result),
+                    screen = if (it.screen == AppScreen.EXAM) AppScreen.RESULT else it.screen) }
+                refresh()
+                showToast("Submission confirmed")
+            } finally {
+                if (session === active) _state.update { it.copy(submitting = false) }
             }
         }
-        val elapsed = (45 * 60 - cur.timerSecondsLeft).coerceAtLeast(1)
-        val timeLabel = "%02d:%02d".format(elapsed / 60, elapsed % 60)
-        _state.update {
-            it.copy(
-                lastResult = ExamResultSummary(
-                    testTitle = cur.currentExamTitle,
-                    correct = correct,
-                    wrong = wrong,
-                    skipped = skipped,
-                    total = cur.questions.size,
-                    timeUsed = timeLabel
-                ),
-                dailyDone = (cur.dailyDone + 1).coerceAtMost(cur.dailyGoal),
-                screen = AppScreen.RESULT
-            )
-        }
-        showToast("Exam submitted & scored!")
     }
 
-    fun submitSupportTicket(category: String, message: String) {
-        if (message.trim().isEmpty()) {
-            showToast("Please describe your issue first")
-            return
-        }
-        showToast("Ticket sent ($category)! Admin will reply soon.")
+    fun showResult(id: String) {
+        val result = state.value.results[id] ?: return
+        currentTest = id
+        _state.update { it.copy(lastResult = result, screen = AppScreen.RESULT, questions = emptyList()) }
     }
+
+    private fun loadBoard() {
+        val idx = state.value.leaderboards.indexOfFirst { it.testId == currentTest }.coerceAtLeast(0)
+        setLeaderboardTestIdx(idx)
+    }
+
+    fun setLeaderboardTestIdx(idx: Int) {
+        val active = session ?: return
+        val board = state.value.leaderboards.getOrNull(idx) ?: return
+        boardJob?.cancel()
+        _state.update { it.copy(lbTestIdx = idx) }
+        boardJob = viewModelScope.launch {
+            runCatching {
+                val body = active.post("rpc/sb_v1_get_test_leaderboard", JSONObject().put("p_test_id", board.testId).put("p_limit", 100))
+                withContext(Dispatchers.Default) { board.withScores(JSONArray(body), active.uid) }
+            }.onSuccess { updated ->
+                if (active === session) _state.update { cur -> cur.copy(leaderboards = cur.leaderboards.map {
+                    if (it.testId == updated.testId) updated else it
+                }) }
+            }.onFailure { if (isActive) showToast("Could not load scores. Tap the test to retry.") }
+        }
+    }
+
+    fun submitSupportTicket(category: String, message: String, sent: () -> Unit) {
+        if (message.isBlank()) return showToast("Describe your issue first")
+        request("ticket") { active ->
+            active.post("sb_v1_support_tickets", JSONObject().put("student_id", active.uid)
+                .put("category", category).put("message", message.trim()))
+            if (session === active) {
+                sent()
+                refresh()
+                showToast("Ticket submitted")
+            }
+        }
+    }
+
 
     fun dismissUpdateDialog() {
         if (!_state.value.isForceUpdate) {
