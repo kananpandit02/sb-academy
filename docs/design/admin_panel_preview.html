@@ -102,6 +102,17 @@
         { id: 't2', student: 'Aarav Das', cat: 'Wrong Question', msg: 'Check sign in Q4 of Calculus Core demo.', at: 'Yesterday', status: 'resolved', reply: 'Verified correct. Thanks for reporting!' }
       ],
       categories: ['Class 10', 'Class 11', 'Class 12', 'WBJEE', 'JEE', 'Boards'],
+      notices: [
+        { id: 'n1', title: 'WBJEE 2026 Mock #1 Live!', body: 'Attempt the free demo test before Sunday 8 PM to see your live rank.', at: '2h ago' },
+        { id: 'n2', title: 'UPI Verification Window', body: 'Payments can be submitted 24×7 and are manually verified within 24 hours.', at: '3d ago' }
+      ],
+      upiId: 'sbacademy@upi',
+      payeeName: 'SΣB Academy',
+      windowText: 'Submit 24×7 • Approved within 24 hours',
+      qrDataUrl: '',
+      latestVersion: '1.0.0',
+      minCode: '1',
+      apkUrl: '',
       audit: [
         { act: 'PAYMENT_APPROVED', detail: 'Approved ₹299 for Riya Sen (JEE Main Mathematics Pro)', at: '24 Dec, 8:10 PM' },
         { act: 'TICKET_RESOLVED', detail: 'Replied to Aarav Das (Wrong Question)', at: 'Yesterday, 9:05 PM' }
@@ -369,26 +380,95 @@
       `)).join('')}</div>`;
     }
 
+    window.addCat = () => {
+      const inp = document.getElementById('newCatInp');
+      const val = (inp?.value || '').trim();
+      if (!val || state.categories.includes(val)) return;
+      state.categories.push(val);
+      logAudit('CATEGORY_ADDED', `Added category "${val}"`);
+      toast(`Category "${val}" added!`);
+      render();
+    };
+    window.pubNotice = () => {
+      const t = (document.getElementById('noticeTitleInp')?.value || '').trim();
+      const b = (document.getElementById('noticeBodyInp')?.value || '').trim();
+      if (!t) { toast('Enter notice title first'); return; }
+      state.notices.unshift({ id: 'n' + Date.now(), title: t, body: b || 'Check the app for details.', at: 'Just now' });
+      logAudit('NOTICE_PUBLISHED', t);
+      toast('Announcement published to App & Web!');
+      render();
+    };
+    window.pickQrImage = (input) => {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { state.qrDataUrl = r.result; toast('QR image loaded! Click Save to publish.'); render(); };
+      r.readAsDataURL(f);
+    };
+    window.saveUpiSettings = () => {
+      state.upiId = document.getElementById('upiIdInp')?.value || state.upiId;
+      state.payeeName = document.getElementById('payeeInp')?.value || state.payeeName;
+      state.windowText = document.getElementById('winInp')?.value || state.windowText;
+      logAudit('UPI_SETTINGS_UPDATED', `Updated UPI ID to ${state.upiId}`);
+      toast('UPI & QR published! App updates automatically.');
+      render();
+    };
+    window.saveApkSettings = () => {
+      state.latestVersion = document.getElementById('verInp')?.value || state.latestVersion;
+      state.minCode = document.getElementById('codeInp')?.value || state.minCode;
+      state.apkUrl = document.getElementById('apkUrlInp')?.value || state.apkUrl;
+      logAudit('APK_VERSION_UPDATED', `Latest v${state.latestVersion} (code ${state.minCode})`);
+      toast(`Saved APK config v${state.latestVersion}!`);
+      render();
+    };
+
     function viewCategories() {
-      return card(`
-        <strong class="text-sm block mb-3">Dynamic Categories (Shown as Chips in Android App)</strong>
-        <div class="flex flex-wrap gap-2 mb-4">${state.categories.map(c => `<span class="px-3 py-1 rounded-full text-xs font-semibold" style="background: var(--a-card-2);">${c}</span>`).join('')}</div>
-        <button onclick="toast('Announcement published to App & Web!')" class="px-4 py-2 rounded-xl text-xs font-bold text-white aurora-grad cursor-pointer">+ Publish Announcement</button>
-      `);
+      return `<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        ${card(`
+          <strong class="text-sm block mb-3">Dynamic Categories (App Filter Chips)</strong>
+          <div class="flex flex-wrap gap-2 mb-3">${state.categories.map(c => `<span class="px-3 py-1 rounded-full text-xs font-semibold" style="background: var(--a-card-2);">${c}</span>`).join('')}</div>
+          <div class="flex gap-2">
+            <input id="newCatInp" placeholder="e.g. NEET or Class 9" class="flex-1 px-3 py-2 rounded-xl border text-xs bg-transparent outline-none" style="border-color: var(--a-border); color: var(--a-text);" />
+            <button onclick="addCat()" class="px-4 py-2 rounded-xl text-xs font-bold text-white aurora-grad cursor-pointer">Add</button>
+          </div>
+        `)}
+        ${card(`
+          <strong class="text-sm block mb-3">Publish Announcement</strong>
+          <div class="space-y-2 mb-3">
+            <input id="noticeTitleInp" placeholder="Title (e.g. WBJEE Mock #2 Live!)" class="w-full px-3 py-2 rounded-xl border text-xs bg-transparent outline-none" style="border-color: var(--a-border); color: var(--a-text);" />
+            <textarea id="noticeBodyInp" rows="2" placeholder="Message for students..." class="w-full px-3 py-2 rounded-xl border text-xs bg-transparent outline-none resize-none" style="border-color: var(--a-border); color: var(--a-text);"></textarea>
+            <button onclick="pubNotice()" class="w-full py-2 rounded-xl text-xs font-bold text-white aurora-grad cursor-pointer">+ Publish Notice</button>
+          </div>
+          <div class="space-y-2">${state.notices.map(n => `<div class="p-2.5 rounded-xl text-xs" style="background: var(--a-card-2);"><strong>${n.title}</strong> <span style="color:var(--a-muted)">• ${n.at}</span><div class="mt-0.5" style="color:var(--a-muted)">${n.body}</div></div>`).join('')}</div>
+        `)}
+      </div>`;
     }
 
     function viewSettings() {
-      return `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        ${card(`<strong class="text-sm block mb-3">Dynamic UPI & QR Settings</strong>
-          <div class="space-y-2 text-xs">
-            <div class="p-2.5 rounded-xl" style="background:var(--a-card-2)">UPI ID: <code class="font-mono font-bold">sbacademy@upi</code></div>
-            <div class="p-2.5 rounded-xl" style="background:var(--a-card-2)">Payee: <strong>SΣB Academy</strong></div>
-            <div class="p-2.5 rounded-xl" style="background:var(--a-card-2)">Window: <strong>Submit 24×7 • Approved within 24 hours</strong></div>
+      return `<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        ${card(`<strong class="text-sm block mb-3">Dynamic UPI & QR Upload</strong>
+          <div class="space-y-2.5 text-xs">
+            <div class="flex items-center gap-3">
+              <div class="w-20 h-20 rounded-xl bg-white p-1.5 flex items-center justify-center shrink-0 overflow-hidden border" style="border-color: var(--a-border);">
+                ${state.qrDataUrl ? `<img src="${state.qrDataUrl}" class="w-full h-full object-contain" />` : `<span class="text-slate-500 text-center text-[10px] font-bold">QR Preview</span>`}
+              </div>
+              <label class="flex-1 p-3 rounded-xl border border-dashed text-center cursor-pointer font-semibold" style="border-color: var(--a-border); background: var(--a-card-2);">
+                📤 Upload New QR Image (PNG/JPG)
+                <input type="file" accept="image/*" class="hidden" onchange="pickQrImage(this)" />
+              </label>
+            </div>
+            <input id="upiIdInp" value="${state.upiId}" placeholder="UPI ID" class="w-full px-3 py-2 rounded-xl border bg-transparent outline-none font-mono" style="border-color: var(--a-border); color: var(--a-text);" />
+            <input id="payeeInp" value="${state.payeeName}" placeholder="Payee Name" class="w-full px-3 py-2 rounded-xl border bg-transparent outline-none" style="border-color: var(--a-border); color: var(--a-text);" />
+            <input id="winInp" value="${state.windowText}" placeholder="Verification Window" class="w-full px-3 py-2 rounded-xl border bg-transparent outline-none" style="border-color: var(--a-border); color: var(--a-text);" />
+            <button onclick="saveUpiSettings()" class="w-full py-2 rounded-xl font-bold text-white aurora-grad cursor-pointer">Save & Publish QR</button>
           </div>`)}
         ${card(`<strong class="text-sm block mb-3">Android APK Version & Force-Update</strong>
-          <div class="space-y-2 text-xs">
-            <div class="p-2.5 rounded-xl" style="background:var(--a-card-2)">Latest: <strong>1.0.0</strong> (code 1)</div>
-            <div class="p-2.5 rounded-xl" style="background:var(--a-card-2)">Keep-Alive: <strong class="text-emerald-400">Active (every 3 days)</strong></div>
+          <div class="space-y-2.5 text-xs">
+            <input id="verInp" value="${state.latestVersion}" placeholder="Latest Version (e.g. 1.0.0)" class="w-full px-3 py-2 rounded-xl border bg-transparent outline-none" style="border-color: var(--a-border); color: var(--a-text);" />
+            <input id="codeInp" type="number" value="${state.minCode}" placeholder="Min Version Code" class="w-full px-3 py-2 rounded-xl border bg-transparent outline-none" style="border-color: var(--a-border); color: var(--a-text);" />
+            <input id="apkUrlInp" value="${state.apkUrl}" placeholder="APK Download URL (GitHub Release / Web)" class="w-full px-3 py-2 rounded-xl border bg-transparent outline-none" style="border-color: var(--a-border); color: var(--a-text);" />
+            <button onclick="saveApkSettings()" class="w-full py-2 rounded-xl font-bold text-white aurora-grad cursor-pointer">Save Version Config</button>
+            <div class="p-2.5 rounded-xl" style="background:var(--a-card-2)">Keep-Alive: <strong style="color:var(--a-ok-fg)">Active (every 3 days)</strong></div>
           </div>`)}
       </div>`;
     }
