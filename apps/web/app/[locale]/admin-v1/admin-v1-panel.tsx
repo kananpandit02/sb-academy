@@ -580,7 +580,7 @@ export default function AdminV1Panel() {
       )}
       {health.state === 'healthy' && (
         <div style={{ ...card, borderColor: palette.okBorder, background: palette.okBg, marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: 12, fontWeight: 600, color: palette.okFg }}>● Supabase is awake & healthy ({health.latencyMs}ms)</span>
+          <span style={{ fontSize: 12, fontWeight: 600, color: palette.okFg }}>● Supabase app config reachable ({health.latencyMs}ms). Admin edits are local previews.</span>
           <span style={{ fontSize: 11, color: palette.muted }}>3-day keep-alive workflow enabled</span>
         </div>
       )}

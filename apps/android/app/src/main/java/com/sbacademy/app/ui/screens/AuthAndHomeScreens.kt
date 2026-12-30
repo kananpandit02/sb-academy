@@ -112,7 +112,8 @@ fun LoginScreen(vm: AppViewModel) {
             ) {
                 Text("Fast 1-Tap Access", color = p.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(
-                    "Sign in directly with Google. No password, no long form — jump straight into your test series.",
+                    if (vm.googleEnabled) "Sign in with Google. Tests and payments are in demo mode."
+                    else "Google sign-in is unavailable. Explore sample tests without making real payments.",
                     color = p.muted,
                     fontSize = 12.sp
                 )
@@ -125,7 +126,7 @@ fun LoginScreen(vm: AppViewModel) {
                         .fillMaxWidth()
                         .height(50.dp)
                 ) {
-                    Text("Continue with Google", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(if (vm.googleEnabled) "Continue with Google" else "Explore demo", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
             Text("English • বাংলা • हिन्दी", color = p.muted, fontSize = 12.sp)

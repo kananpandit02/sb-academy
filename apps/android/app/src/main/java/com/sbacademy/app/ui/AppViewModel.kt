@@ -85,13 +85,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val supabase = SupabaseClient()
 
     private val _state = MutableStateFlow(
-        SbUiState(isLiveConnected = supabase.isConfigured)
+        SbUiState()
     )
     val state: StateFlow<SbUiState> = _state.asStateFlow()
 
     private var timerJob: Job? = null
 
+    val googleEnabled = GoogleAuthHelper.isConfigured && supabase.isConfigured
+
     init {
+        if (supabase.isConfigured) viewModelScope.launch {
+            supabase.getRows("sb_v1_categories", "select=name&is_active=eq.true&order=sort_order,name")
+                .mapCatching { body ->
+                    val rows = org.json.JSONArray(body)
+                    List(rows.length()) { rows.getJSONObject(it).getString("name") }
+                }.onSuccess { names ->
+                    _state.update { it.copy(categories = (listOf("All") + names).distinct(), isLiveConnected = true) }
+                }
+        }
         viewModelScope.launch {
             prefs.themeMode.collect { mode ->
                 _state.update { it.copy(themeMode = mode) }
@@ -178,7 +189,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun signInWithGoogle(context: Context) {
-        if (!GoogleAuthHelper.isConfigured || !supabase.isConfigured) {
+        if (!googleEnabled) {
             _state.update {
                 it.copy(
                     user = SampleData.defaultUser,
@@ -194,6 +205,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .onSuccess { result ->
                     val tokenRes = supabase.signInWithGoogleIdToken(result.idToken)
                     val access = tokenRes.getOrNull()?.optString("access_token")
+                    if (access.isNullOrBlank()) {
+                        showToast("Supabase sign-in failed. Please try again.")
+                        return@launch
+                    }
                     _state.update {
                         it.copy(
                             user = result.user,
@@ -401,7 +416,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     val minCode = cfg.optInt("min_version_code", 1)
                     val latestName = cfg.optString("latest_version_name", "1.0.0")
-                    val apkUrl = cfg.optString("apk_download_url", "")
+                    val apkUrl = if (cfg.isNull("apk_download_url")) "" else cfg.optString("apk_download_url")
                     val currentCode = com.sbacademy.app.BuildConfig.VERSION_CODE
                     if (minCode > currentCode && apkUrl.isNotBlank()) {
                         _state.update {

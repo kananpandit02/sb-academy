@@ -17,11 +17,12 @@ create or replace function public.sb_v1_is_admin()
 returns boolean
 language sql
 stable
-security definer
-set search_path = public
+security invoker
+set search_path = ''
 as $$
   select coalesce(
-    (auth.jwt() -> 'app_metadata' ->> 'role') in ('admin', 'super_admin', 'owner', 'educator'),
+    auth.uid() is not null and auth.jwt() ->> 'aal' = 'aal2' and
+    (auth.jwt() -> 'app_metadata' ->> 'role') in ('admin', 'super_admin', 'owner'),
     false
   );
 $$;
@@ -191,7 +192,10 @@ create policy "pay_sub_read_own_or_admin"
 
 create policy "pay_sub_insert_own"
   on public.sb_v1_payment_submissions for insert
-  with check (student_id = auth.uid() and status = 'pending');
+  with check (student_id = auth.uid() and status = 'pending'
+    and split_part(screenshot_path, '/', 1) = auth.uid()::text
+    and exists (select 1 from public.sb_v1_test_series s where s.id = series_id
+      and s.is_published and s.access_type = 'paid' and s.price_inr = amount_inr));
 
 create policy "pay_sub_admin_update"
   on public.sb_v1_payment_submissions for update
@@ -391,7 +395,7 @@ create or replace function public.sb_v1_review_payment(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_sub public.sb_v1_payment_submissions%rowtype;
@@ -446,7 +450,7 @@ create or replace function public.sb_v1_start_attempt(p_test_id uuid)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_uid uuid := auth.uid();
@@ -475,6 +479,13 @@ begin
     raise exception 'This test has not started yet';
   end if;
 
+  if now() >= v_test.scheduled_end_at then
+    raise exception 'Test has ended';
+  end if;
+
+  update public.sb_v1_attempts set status = 'expired'
+    where student_id = v_uid and test_id = p_test_id and status = 'in_progress' and expires_at <= now();
+
   -- Check entitlement: free series, free demo test, or active student entitlement
   v_has_access := (v_series.access_type = 'free')
     or v_test.is_free_demo
@@ -501,7 +512,7 @@ begin
       p_test_id,
       coalesce((select max(attempt_no) from public.sb_v1_attempts where student_id = v_uid and test_id = p_test_id), 0) + 1,
       now(),
-      now() + make_interval(mins => v_test.duration_minutes)
+      least(now() + make_interval(mins => v_test.duration_minutes), v_test.scheduled_end_at)
     )
     returning * into v_attempt;
   end if;
@@ -537,7 +548,7 @@ create or replace function public.sb_v1_submit_attempt(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_uid uuid := auth.uid();
@@ -571,6 +582,9 @@ begin
     );
   end if;
 
+  if v_attempt.status <> 'in_progress' or now() >= v_attempt.expires_at then
+    raise exception 'Attempt expired';
+  end if;
   select * into v_test from public.sb_v1_tests where id = v_attempt.test_id;
 
   for v_q in
@@ -630,7 +644,7 @@ returns table (
 language sql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
   with best_attempts as (
     select distinct on (a.student_id)
@@ -640,13 +654,16 @@ as $$
       a.wrong_count,
       a.duration_seconds
     from public.sb_v1_attempts a
-    where a.test_id = p_test_id and a.status = 'submitted'
+    join public.sb_v1_tests t on t.id = a.test_id
+    join public.sb_v1_test_series s on s.id = t.series_id
+    where auth.uid() is not null and t.is_published and s.is_published and t.leaderboard_released
+      and a.test_id = p_test_id and a.status = 'submitted'
     order by a.student_id, a.score desc, a.duration_seconds asc
   )
   select
     row_number() over (order by b.score desc, b.duration_seconds asc) as rank,
     b.student_id,
-    coalesce(u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name', split_part(u.email, '@', 1)) as display_name,
+    coalesce(u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name', 'Student') as display_name,
     u.raw_user_meta_data ->> 'avatar_url' as avatar_url,
     b.score,
     b.correct_count,
@@ -668,10 +685,57 @@ insert into public.sb_v1_categories (name, slug, kind, sort_order) values
   ('Boards', 'boards', 'category', 6)
 on conflict (slug) do nothing;
 
-insert into public.sb_v1_payment_settings (id, upi_id, payee_name) values
-  (1, 'sbacademy@upi', 'SΣB Academy')
-on conflict (id) do nothing;
+-- Configure the verified payee before enabling paid purchases.
 
 insert into public.sb_v1_app_config (id, min_version_code, latest_version_name, support_email) values
   (1, 1, '1.0.0', 'support@sbacademy.in')
 on conflict (id) do nothing;
+
+-- Limit Data API access even on projects with broad default grants.
+revoke all on public.sb_v1_categories,
+  public.sb_v1_test_series,
+  public.sb_v1_tests,
+  public.sb_v1_questions,
+  public.sb_v1_payment_settings,
+  public.sb_v1_payment_submissions,
+  public.sb_v1_student_entitlements,
+  public.sb_v1_attempts,
+  public.sb_v1_attempt_answers,
+  public.sb_v1_question_bookmarks,
+  public.sb_v1_support_tickets,
+  public.sb_v1_announcements,
+  public.sb_v1_app_config,
+  public.sb_v1_audit_log from public, anon, authenticated;
+
+grant select on public.sb_v1_categories, public.sb_v1_test_series, public.sb_v1_tests,
+  public.sb_v1_announcements, public.sb_v1_app_config to anon, authenticated;
+grant select on public.sb_v1_questions, public.sb_v1_payment_settings,
+  public.sb_v1_payment_submissions, public.sb_v1_student_entitlements, public.sb_v1_attempts,
+  public.sb_v1_attempt_answers, public.sb_v1_question_bookmarks, public.sb_v1_support_tickets,
+  public.sb_v1_audit_log to authenticated;
+grant insert, update, delete on public.sb_v1_categories, public.sb_v1_test_series,
+  public.sb_v1_tests, public.sb_v1_questions, public.sb_v1_payment_settings,
+  public.sb_v1_announcements, public.sb_v1_app_config, public.sb_v1_question_bookmarks to authenticated;
+grant insert(student_id, series_id, amount_inr, utr_number, screenshot_path)
+  on public.sb_v1_payment_submissions to authenticated;
+grant insert(student_id, category, message), update(status, admin_reply)
+  on public.sb_v1_support_tickets to authenticated;
+
+revoke execute on function public.sb_v1_is_admin() from public;
+grant execute on function public.sb_v1_is_admin() to anon, authenticated;
+revoke execute on function public.sb_v1_review_payment(uuid,boolean,text),
+  public.sb_v1_start_attempt(uuid), public.sb_v1_submit_attempt(uuid,jsonb),
+  public.sb_v1_get_test_leaderboard(uuid,integer) from public, anon;
+grant execute on function public.sb_v1_review_payment(uuid,boolean,text),
+  public.sb_v1_start_attempt(uuid), public.sb_v1_submit_attempt(uuid,jsonb),
+  public.sb_v1_get_test_leaderboard(uuid,integer) to authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('payment-proofs', 'payment-proofs', false, 5242880, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do nothing;
+
+create policy sb_v1_proof_upload on storage.objects for insert to authenticated
+  with check (bucket_id = 'payment-proofs' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy sb_v1_proof_read on storage.objects for select to authenticated
+  using (bucket_id = 'payment-proofs' and
+    ((storage.foldername(name))[1] = (select auth.uid())::text or public.sb_v1_is_admin()));

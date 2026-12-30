@@ -33,20 +33,19 @@ export async function GET() {
       method: 'GET',
       headers: {
         apikey: key,
-        Authorization: `Bearer ${key}`,
       },
       cache: 'no-store',
       signal: controller.signal,
     });
     const latencyMs = Date.now() - startedAt;
 
-    if (!res.ok) {
+    if (!res.ok || (await res.json())?.[0]?.id !== 1) {
       return NextResponse.json(
         {
           ok: false,
           status: 'paused_or_unreachable',
           httpStatus: res.status,
-          message: 'Supabase returned a non-2xx status. The project may be paused after 7 days of inactivity.',
+          message: 'Could not read the Supabase app configuration.',
           latencyMs,
           checkedAt,
         },
