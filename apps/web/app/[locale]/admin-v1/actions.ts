@@ -1,5 +1,6 @@
 'use server';
 
+import type {Progress, Student} from '../../../lib/v1/student-reports';
 import {currentAccount} from '../../../lib/auth/server';
 import {SB_V1_TABLES as tables} from '../../../lib/v1/sb-v1-contract';
 
@@ -17,7 +18,7 @@ export async function loadAdmin() {
   async function rows(name: string) {
     const all = [];
     for (let start = 0; ; start += 500) {
-      const query = name === 'roster' ? db!.rpc('sb_v1_roster') : db!.from(name).select('*');
+      const query = name === 'roster' ? db!.rpc('sb_v1_directory') : db!.from(name).select('*');
       const {data,error} = await query.order('id').range(start, start + 499);
       if (error || !data) throw new Error('Could not load staff data');
       all.push(...data);
@@ -47,7 +48,7 @@ export async function loadAdmin() {
     totals.set(a.student_id,t);
   }
   return {
-    days, settings:settings[0] ?? null, config:config[0] ?? null,
+    capturedAt:Date.now(), days, settings:settings[0] ?? null, config:config[0] ?? null,
     series: series.sort(recent).map(s => ({id:s.id,title:s.title,category:s.category_name,
       accessType:s.access_type,priceInr:s.price_inr,hasFreeDemo:s.has_free_demo,isPublished:s.is_published})),
     tests: tests.sort(recent).map(t => ({id:t.id,title:t.title,seriesId:t.series_id,durationMinutes:t.duration_minutes,
@@ -58,13 +59,14 @@ export async function loadAdmin() {
     payments: payments.sort(recent).map(p => ({id:p.id,studentId:p.student_id,studentName:people.get(p.student_id)?.name,
       studentEmail:people.get(p.student_id)?.email,seriesId:p.series_id,seriesTitle:titles.get(p.series_id),amountInr:p.amount_inr,
       utrNumber:p.utr_number,submittedAt:p.created_at,status:p.status,adminNote:p.admin_note,screenshotLabel:'Private receipt'})),
-    students: users.map(u => {
+    students: users.map((u):Student => {
       const t = totals.get(u.id);
-      return {id:u.id,name:u.name,email:u.email ?? '',joinedAt:u.joined_at.slice(0,10),attempts:t?.count ?? 0,
-        avgAccuracy:t?.total ? Math.round(100*t.correct/t.total) : 0,
+      return {id:u.id,name:u.name,email:u.email ?? '',joinedAt:u.joined_at,locale:u.locale,blocked:u.blocked,status:u.profile_status,
+        lastSeen:u.last_seen,lastLogin:u.last_login,lastActive:u.last_active,attempts:t?.count ?? 0,
+        avgAccuracy:t?.total ? Math.round(100*t.correct/t.total) : null,
         unlockedSeriesIds:access.filter(e=> e.student_id===u.id && e.is_active).map(e=>e.series_id)};
     }),
-    tickets: tickets.sort(recent).map(t => ({id:t.id,studentName:people.get(t.student_id)?.name,
+    tickets: tickets.sort(recent).map(t => ({id:t.id,studentId:t.student_id,studentName:people.get(t.student_id)?.name,
       studentEmail:people.get(t.student_id)?.email,category:t.category,message:t.message,
       createdAt:t.created_at,status:t.status,adminReply:t.admin_reply})),
     categories: categories.filter(c=>c.is_active).map(c=>String(c.name)),
@@ -82,7 +84,30 @@ export async function proofUrl(id: string) {
   return signed.data?.signedUrl ?? null;
 }
 
+// Refresh only the directory while the staff tab is visible. No questions or payment data.
+export async function checkIns() {
+  const db=await staff();
+  if(!db) return null;
+  const students:Pick<Student,'id'|'lastLogin'|'lastSeen'|'lastActive'|'blocked'|'status'>[]=[];
+  for(let start=0; ;start+=500) {
+    const {data,error}=await db.rpc('sb_v1_directory').select('id,last_login,last_seen,last_active,blocked,profile_status')
+      .order('id').range(start,start+499);
+    if(error || !Array.isArray(data)) throw new Error('Presence unavailable');
+    for(const row of data) students.push({id:row.id,lastLogin:row.last_login,lastSeen:row.last_seen,
+      lastActive:row.last_active,blocked:row.blocked,status:row.profile_status});
+    if(data.length<500) return {students,at:Date.now()};
+  }
+}
+
+export async function studentReport(id:string):Promise<Progress|null> {
+  const db=await staff();
+  if(!db) return null;
+  const {data,error}=await db.rpc('sb_v1_report',{p_student:id});
+  return error ? null : data;
+}
+
 type Change =
+ | {kind:'block',id:string,blocked:boolean}
  | {kind:'payment',id:string,approve:boolean,note:string}
  | {kind:'series',title:string,category:string}
  | {kind:'access',id:string,price:number,paid:boolean,published:boolean}
@@ -104,6 +129,9 @@ export async function changeAdmin(c:Change) {
   const failed = 'Could not save. Check permissions, duplicate entries and draft status.';
   const saved = ({data,error}:{data:unknown,error:unknown}) => error || !data ? failed : '';
   switch(c.kind) {
+    case 'block':
+      if (typeof c.blocked!=='boolean') return invalid;
+      return saved(await db.rpc('sb_v1_set_block',{p_student:c.id,p_block:c.blocked}));
     case 'payment':
       if (typeof c.approve !== 'boolean') return invalid;
       return saved(await db.rpc('sb_v1_review_payment',{p_submission_id:c.id,p_approve:c.approve,p_note:c.note.trim() || null}));

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Students from './students';
 import {changeAdmin,loadAdmin,proofUrl} from './actions';
 type HealthState =
   | { state: 'checking' }
@@ -121,7 +122,6 @@ export default function AdminV1Panel({initial}:{initial:Snapshot}) {
   const [previewProof, setPreviewProof] = useState<PaymentRow | null>(null);
   const [rejectDraft, setRejectDraft] = useState<Record<string, string>>({});
   const [ticketReplyDraft, setTicketReplyDraft] = useState<Record<string, string>>({});
-  const [studentSearch, setStudentSearch] = useState('');
   const [testChoice,setSelectedTestId] = useState('');
   const selectedTestId = testChoice || tests[0]?.id || '';
   const [newCategory, setNewCategory] = useState('');
@@ -183,11 +183,6 @@ export default function AdminV1Panel({initial}:{initial:Snapshot}) {
     [payments]
   );
   const openTicketsCount = useMemo(() => tickets.filter((t) => t.status === 'open').length, [tickets]);
-  const filteredStudents = useMemo(() => {
-    const q = studentSearch.trim().toLowerCase();
-    if (!q) return students;
-    return students.filter((s) => s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q));
-  }, [students, studentSearch]);
 
   const [busy,setBusy] = useState(false);
   const [proof,setProof] = useState('');
@@ -641,44 +636,8 @@ export default function AdminV1Panel({initial}:{initial:Snapshot}) {
       )}
 
       {/* Tab 5: Students & Manual Access Grant/Revoke */}
-      {tab === 'students' && (
-        <section style={{ display: 'grid', gap: 12 }}>
-          <input value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} placeholder="Search student by name or email..." style={{ ...inputStyle, maxWidth: 360 }} />
-          {filteredStudents.map((st) => (
-            <div key={st.id} style={{ ...card, display: 'grid', gap: 10 }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>{st.name}</div>
-                  <div style={{ fontSize: 12, color: '#9AA6C4' }}>{st.email} • Joined {st.joinedAt} • {st.attempts} attempts • {st.avgAccuracy}% accuracy</div>
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {series.filter((s) => s.accessType === 'paid').map((sr) => {
-                  const has = st.unlockedSeriesIds.includes(sr.id);
-                  return (
-                    <button
-                      key={sr.id}
-                      onClick={() => toggleStudentEntitlement(st.id, sr.id)}
-                      style={{
-                        padding: '6px 10px',
-                        borderRadius: 999,
-                        border: '1px solid rgba(196,181,253,0.2)',
-                        background: has ? 'rgba(52,211,153,0.18)' : 'transparent',
-                        color: has ? '#34D399' : '#9AA6C4',
-                        fontSize: 11,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {has ? `✓ ${sr.title} (Revoke)` : `+ Grant ${sr.title}`}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
+      {tab === 'students' && <Students data={snapshot} dark={dark} busy={busy} flash={flash}
+        grant={toggleStudentEntitlement} block={(id,blocked)=>void save({kind:'block',id,blocked})}/>}
 
       {/* Tab 6: Support Tickets Inbox */}
       {tab === 'support' && (
