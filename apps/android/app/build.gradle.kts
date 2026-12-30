@@ -24,7 +24,7 @@ android {
         applicationId = "com.sbacademy.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
+        versionCode = propOrEnv("SB_VERSION_CODE", "2").toInt()
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
