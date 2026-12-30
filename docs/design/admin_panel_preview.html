@@ -58,7 +58,7 @@
   </style>
 </head>
 <body class="m-0 p-0 antialiased admin-dark" style="background: var(--a-bg); color: var(--a-text);">
-  <div id="root" class="min-h-screen flex flex-col lg:flex-row"></div>
+  <div id="root" class="min-h-screen flex flex-col md:flex-row"></div>
   <div id="modalRoot"></div>
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-xs font-bold text-white aurora-grad shadow-xl"></div>
 
@@ -78,6 +78,7 @@
       tab: 'overview',
       dark: true,
       sidebarCollapsed: false,
+      mobileDrawerOpen: false,
       dbHealth: 'healthy',
       payments: [
         { id: 'p1', studentId: 'u1', student: 'Aarav Das', email: 'aarav.das@gmail.com', seriesId: 's5', series: 'Class 11 Full Syllabus Series', amount: 149, utr: '436512908411', at: 'Today, 6:40 PM', status: 'pending', note: '', file: 'payment-proofs/u1/436512908411.jpg' },
@@ -126,8 +127,9 @@
     }
     function logAudit(act, detail) { state.audit.unshift({ act, detail, at: 'Just now' }); }
 
-    window.setTab = (t) => { state.tab = t; render(); };
+    window.setTab = (t) => { state.tab = t; state.mobileDrawerOpen = false; render(); };
     window.toggleSidebar = () => { state.sidebarCollapsed = !state.sidebarCollapsed; render(); };
+    window.toggleMobileDrawer = (open) => { state.mobileDrawerOpen = open; render(); };
     window.toggleTheme = () => {
       state.dark = !state.dark;
       document.body.className = `m-0 p-0 antialiased ${state.dark ? 'admin-dark' : 'admin-light'}`;
@@ -378,8 +380,9 @@
     function render() {
       const views = { overview: viewOverview, payments: viewPayments, series: viewSeries, students: viewStudents, support: viewSupport, categories: viewCategories, settings: viewSettings, audit: viewAudit };
       document.getElementById('root').innerHTML = `
-        <aside class="w-full ${state.sidebarCollapsed ? 'lg:w-[78px]' : 'lg:w-64'} shrink-0 border-b lg:border-b-0 lg:border-r p-3.5 flex flex-col gap-4 transition-all duration-200" style="background: var(--a-sidebar); border-color: var(--a-border);">
-          <div class="flex items-center ${state.sidebarCollapsed ? 'lg:flex-col lg:gap-2' : 'justify-between'}">
+        <!-- Desktop / Side-pane Left Sidebar -->
+        <aside class="hidden md:flex ${state.sidebarCollapsed ? 'w-[78px]' : 'w-60'} shrink-0 border-r p-3.5 flex-col gap-4 transition-all duration-200" style="background: var(--a-sidebar); border-color: var(--a-border);">
+          <div class="flex items-center ${state.sidebarCollapsed ? 'flex-col gap-2' : 'justify-between'}">
             <div class="flex items-center gap-2.5 min-w-0">
               ${LOGO}
               ${state.sidebarCollapsed ? '' : `
@@ -389,15 +392,15 @@
                 </div>`}
             </div>
             <div class="flex items-center gap-1.5">
-              <button onclick="toggleSidebar()" title="${state.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}" class="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg text-xs border cursor-pointer" style="border-color: var(--a-border); color: var(--a-text);">${state.sidebarCollapsed ? '»' : '«'}</button>
+              <button onclick="toggleSidebar()" title="${state.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}" class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-xs border cursor-pointer" style="border-color: var(--a-border); color: var(--a-text);">${state.sidebarCollapsed ? '»' : '«'}</button>
               <button onclick="toggleTheme()" title="Toggle Light/Dark theme" class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-xs border cursor-pointer" style="border-color: var(--a-border);">${state.dark ? '☀️' : '🌙'}</button>
             </div>
           </div>
-          <nav class="flex lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+          <nav class="flex flex-col gap-1.5">
             ${NAV.map(n => {
               const active = state.tab === n.id;
               const b = n.badge ? n.badge() : 0;
-              return `<button onclick="setTab('${n.id}')" title="${n.label}" class="px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center ${state.sidebarCollapsed ? 'lg:justify-center' : 'justify-between'} gap-2 whitespace-nowrap shrink-0 transition cursor-pointer ${active ? 'aurora-grad text-white shadow' : ''}" style="${!active ? 'color: var(--a-muted);' : ''}">
+              return `<button onclick="setTab('${n.id}')" title="${n.label}" class="px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center ${state.sidebarCollapsed ? 'justify-center' : 'justify-between'} gap-2 whitespace-nowrap shrink-0 transition cursor-pointer ${active ? 'aurora-grad text-white shadow' : ''}" style="${!active ? 'color: var(--a-muted);' : ''}">
                 <span class="flex items-center gap-2.5"><span class="text-sm">${n.icon}</span>${state.sidebarCollapsed ? '' : `<span>${n.label}</span>`}</span>
                 ${!state.sidebarCollapsed && b > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-xs font-bold" style="${active ? 'background: rgba(255,255,255,0.25); color: #fff;' : 'background: var(--a-warn-bg); color: var(--a-warn-fg);'}">${b}</span>` : ''}
               </button>`;
@@ -405,7 +408,38 @@
           </nav>
         </aside>
 
+        <!-- Mobile Slide-Out Side Drawer -->
+        ${state.mobileDrawerOpen ? `
+          <div class="fixed inset-0 z-50 flex md:hidden">
+            <aside class="w-64 h-full border-r p-4 flex flex-col gap-4 shadow-2xl" style="background: var(--a-sidebar); border-color: var(--a-border);">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">${LOGO}<div><div class="font-extrabold text-sm">SΣB Academy</div><div class="text-xs" style="color: var(--a-muted);">Admin v1.0</div></div></div>
+                <button onclick="toggleMobileDrawer(false)" class="w-8 h-8 rounded-lg border text-xs cursor-pointer" style="border-color: var(--a-border);">✕</button>
+              </div>
+              <nav class="flex flex-col gap-1.5 overflow-y-auto">
+                ${NAV.map(n => {
+                  const active = state.tab === n.id;
+                  const b = n.badge ? n.badge() : 0;
+                  return `<button onclick="setTab('${n.id}')" class="px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 cursor-pointer ${active ? 'aurora-grad text-white shadow' : ''}" style="${!active ? 'color: var(--a-muted);' : ''}">
+                    <span class="flex items-center gap-2.5"><span>${n.icon}</span><span>${n.label}</span></span>
+                    ${b > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-xs font-bold" style="${active ? 'background: rgba(255,255,255,0.25); color: #fff;' : 'background: var(--a-warn-bg); color: var(--a-warn-fg);'}">${b}</span>` : ''}
+                  </button>`;
+                }).join('')}
+              </nav>
+            </aside>
+            <div onclick="toggleMobileDrawer(false)" class="flex-1 bg-black/55"></div>
+          </div>` : ''}
+
         <main class="flex-1 p-4 sm:p-6 min-w-0">
+          <!-- Mobile Compact Header (Hamburger opens Side Drawer) -->
+          <div class="flex md:hidden items-center justify-between mb-3 pb-3 border-b" style="border-color: var(--a-border);">
+            <div class="flex items-center gap-2.5">
+              <button onclick="toggleMobileDrawer(true)" class="w-9 h-9 rounded-xl border text-sm font-bold cursor-pointer" style="background: var(--a-card); border-color: var(--a-border);">☰</button>
+              ${LOGO}
+              <span class="font-extrabold text-sm">Admin v1.0</span>
+            </div>
+            <button onclick="toggleTheme()" class="w-9 h-9 rounded-xl border text-xs cursor-pointer" style="background: var(--a-card); border-color: var(--a-border);">${state.dark ? '☀️' : '🌙'}</button>
+          </div>
           ${state.dbHealth === 'paused' ? `
             <div class="mb-4 p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3" style="background: var(--a-paused-bg); border-color: var(--a-paused-bd); color: var(--a-paused-fg);">
               <div>
