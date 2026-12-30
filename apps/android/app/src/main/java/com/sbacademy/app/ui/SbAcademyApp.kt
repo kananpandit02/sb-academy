@@ -35,6 +35,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.sbacademy.app.data.model.PaymentStatus
 import com.sbacademy.app.ui.components.FloatingGlassBottomNav
 import com.sbacademy.app.ui.components.SbSideDrawerContent
@@ -58,6 +61,12 @@ import kotlinx.coroutines.launch
 @Composable
 fun SbAcademyApp(vm: AppViewModel = viewModel()) {
     val state by vm.state.collectAsState()
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner, state.user.id) {
+        if (state.user.id.isNotBlank()) {
+            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.trackPresence() }
+        }
+    }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }

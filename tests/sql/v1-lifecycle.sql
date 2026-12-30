@@ -62,5 +62,40 @@ do $$ begin
     raise exception 'another user accessed private proof without MFA';
  end if;
 end $$;
+set local request.jwt.claims='{"sub":"10000000-1111-4111-8111-100000000001","aal":"aal1"}';
+do $$ begin
+ if not public.sb_v1_presence() or exists(select 1 from public.sb_v1_directory()) then raise exception 'student privacy'; end if;
+ begin
+  perform public.sb_v1_set_block(auth.uid(),true);
+  raise exception 'student changed access';
+ exception when insufficient_privilege then null; end;
+ begin
+  perform public.sb_v1_report(auth.uid());
+  raise exception 'student viewed report';
+ exception when insufficient_privilege then null; end;
+end $$;
+set local request.jwt.claims='{"sub":"10000000-1111-4111-8111-100000000002","session_id":"10000000-1111-4111-8111-100000000003","aal":"aal2"}';
+do $$
+declare sid uuid:='10000000-1111-4111-8111-100000000001'; report jsonb;
+begin
+ if not exists (select from public.sb_v1_directory() where id=sid and last_seen is not null) then raise exception 'missing presence'; end if;
+ report := public.sb_v1_report(sid);
+ if report#>>'{topics,0,correct}' is distinct from '1' or jsonb_array_length(report->'attempts')<>1 then raise exception 'wrong analytics'; end if;
+ perform public.sb_v1_set_block(sid,true);
+end $$;
+set local request.jwt.claims='{"sub":"10000000-1111-4111-8111-100000000001","aal":"aal1"}';
+do $$ begin
+ if public.sb_v1_presence() or exists(select from public.sb_v1_attempts) then raise exception 'blocked student access'; end if;
+ begin
+   perform public.sb_v1_start_attempt('10000000-1111-4111-8111-100000000005');
+   raise exception 'blocked student started test';
+ exception when insufficient_privilege then null; end;
+end $$;
+set local request.jwt.claims='{"sub":"10000000-1111-4111-8111-100000000002","session_id":"10000000-1111-4111-8111-100000000003","aal":"aal2"}';
+select public.sb_v1_set_block('10000000-1111-4111-8111-100000000001',false);
+set local request.jwt.claims='{"sub":"10000000-1111-4111-8111-100000000001","aal":"aal1"}';
+do $$ begin
+ if not public.sb_v1_presence() or not exists(select from public.sb_v1_attempts) then raise exception 'unblock failed'; end if;
+end $$;
 select 'passed' as v1_lifecycle;
 rollback;

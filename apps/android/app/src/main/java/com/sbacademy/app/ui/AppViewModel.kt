@@ -221,6 +221,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val google = GoogleAuthHelper.signIn(context).getOrThrow()
                 val auth = supabase.signInWithGoogleIdToken(google.idToken).getOrThrow()
                 val active = StudentSession(supabase, auth)
+                if (!allowed(active)) {
+                    showToast("Student access is restricted. Contact the academy.")
+                    runCatching { active.logout() }
+                    return@launch
+                }
                 session = active
                 _state.update { it.copy(user = google.user.copy(id = active.uid), screen = AppScreen.HOME) }
                 refresh()
@@ -229,6 +234,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 running.remove("login")
             }
+        }
+    }
+
+    private suspend fun allowed(active: StudentSession): Boolean =
+        active.post("rpc/sb_v1_presence", JSONObject()).trim().toBooleanStrict()
+
+    // Called only while the activity is visible. Network failures do not end an exam.
+    suspend fun trackPresence() {
+        val active = session ?: return
+        while (session === active) {
+            val access = try {
+                allowed(active)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            if (session !== active) return
+            if (access == false) {
+                signOut()
+                showToast("Student access is restricted. Contact the academy.")
+                return
+            }
+            delay(90_000L)
         }
     }
 
