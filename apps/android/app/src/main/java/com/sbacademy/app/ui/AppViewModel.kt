@@ -373,8 +373,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (manualCheck) showToast("You are on the latest version (v1.0.0)")
                 return@launch
             }
-            // Live lookup compares BuildConfig.VERSION_CODE against sb_v1_app_config.min_version_code
-            if (manualCheck) showToast("Checked for updates — v1.0.0 is up to date")
+            supabase.fetchAppConfig()
+                .onSuccess { cfg ->
+                    if (cfg == null) {
+                        if (manualCheck) showToast("You are on the latest version (v1.0.0)")
+                        return@onSuccess
+                    }
+                    val minCode = cfg.optInt("min_version_code", 1)
+                    val latestName = cfg.optString("latest_version_name", "1.0.0")
+                    val apkUrl = cfg.optString("apk_download_url", "")
+                    val currentCode = com.sbacademy.app.BuildConfig.VERSION_CODE
+                    if (minCode > currentCode && apkUrl.isNotBlank()) {
+                        _state.update {
+                            it.copy(
+                                updateVersionName = latestName,
+                                updateDownloadUrl = apkUrl,
+                                isForceUpdate = true
+                            )
+                        }
+                    } else if (manualCheck) {
+                        showToast("You are on the latest version (v$latestName)")
+                    }
+                }
+                .onFailure {
+                    if (manualCheck) showToast("Could not check updates right now. Please try again.")
+                }
         }
     }
 }

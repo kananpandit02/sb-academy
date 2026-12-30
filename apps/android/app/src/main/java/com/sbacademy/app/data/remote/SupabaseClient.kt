@@ -69,4 +69,45 @@ class SupabaseClient {
                 }
             }
         }
+
+    suspend fun getRows(table: String, query: String = "select=*", accessToken: String? = null): Result<String> =
+        withContext(Dispatchers.IO) {
+            if (!isConfigured) return@withContext Result.failure(IllegalStateException("Supabase not configured"))
+            runCatching {
+                val builder = Request.Builder()
+                    .url("$baseUrl/rest/v1/$table?$query")
+                    .addHeader("apikey", publishableKey)
+                    .get()
+                if (!accessToken.isNullOrBlank()) {
+                    builder.addHeader("Authorization", "Bearer $accessToken")
+                }
+                http.newCall(builder.build()).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (!res.isSuccessful) error("GET $table HTTP ${res.code}: $body")
+                    body
+                }
+            }
+        }
+
+    suspend fun fetchAppConfig(): Result<JSONObject?> =
+        getRows(table = "sb_v1_app_config", query = "select=min_version_code,latest_version_name,apk_download_url,support_whatsapp,support_email&limit=1")
+            .mapCatching { body ->
+                val arr = org.json.JSONArray(body)
+                if (arr.length() > 0) arr.getJSONObject(0) else null
+            }
+
+    object Tables {
+        const val CATEGORIES = "sb_v1_categories"
+        const val TEST_SERIES = "sb_v1_test_series"
+        const val TESTS = "sb_v1_tests"
+        const val QUESTIONS = "sb_v1_questions"
+        const val PAYMENT_SETTINGS = "sb_v1_payment_settings"
+        const val PAYMENT_SUBMISSIONS = "sb_v1_payment_submissions"
+        const val ENTITLEMENTS = "sb_v1_student_entitlements"
+        const val ATTEMPTS = "sb_v1_attempts"
+        const val BOOKMARKS = "sb_v1_question_bookmarks"
+        const val SUPPORT_TICKETS = "sb_v1_support_tickets"
+        const val ANNOUNCEMENTS = "sb_v1_announcements"
+        const val APP_CONFIG = "sb_v1_app_config"
+    }
 }

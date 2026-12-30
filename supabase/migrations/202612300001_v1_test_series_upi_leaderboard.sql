@@ -359,6 +359,27 @@ create policy "app_config_admin_manage"
   using (public.sb_v1_is_admin())
   with check (public.sb_v1_is_admin());
 
+-- Audit Log for Admin actions (Payment approvals/rejections, grants, settings)
+create table if not exists public.sb_v1_audit_log (
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid references auth.users(id),
+  action text not null,
+  detail text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_sb_v1_audit_created on public.sb_v1_audit_log(created_at desc);
+
+alter table public.sb_v1_audit_log enable row level security;
+
+create policy "audit_admin_read"
+  on public.sb_v1_audit_log for select
+  using (public.sb_v1_is_admin());
+
+create policy "audit_admin_insert"
+  on public.sb_v1_audit_log for insert
+  with check (public.sb_v1_is_admin());
+
 -- ---------------------------------------------------------------------------
 -- 11. Atomic RPCs: Payment Review, Start Exam, Submit Exam, Test Leaderboard
 -- ---------------------------------------------------------------------------
@@ -409,6 +430,13 @@ begin
     on conflict (student_id, series_id)
     do update set is_active = true, payment_submission_id = excluded.payment_submission_id, granted_at = now();
   end if;
+
+  insert into public.sb_v1_audit_log (actor_id, action, detail)
+  values (
+    auth.uid(),
+    case when p_approve then 'PAYMENT_APPROVED' else 'PAYMENT_REJECTED' end,
+    format('Submission %s (UTR %s, ₹%s) for student %s', p_submission_id, v_sub.utr_number, v_sub.amount_inr, v_sub.student_id)
+  );
 
   return jsonb_build_object('ok', true, 'approved', p_approve, 'submission_id', p_submission_id);
 end;
