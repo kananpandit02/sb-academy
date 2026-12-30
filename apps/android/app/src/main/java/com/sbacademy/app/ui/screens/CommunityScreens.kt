@@ -576,7 +576,7 @@ fun SupportScreen(vm: AppViewModel) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text("Developed by Kanan Pandit", color = p.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("👨‍💻 Contact Developer — Kanan Pandit", color = p.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text("kananpandit02@gmail.com • SΣB Academy v1.0.0", color = p.muted, fontSize = 11.sp)
             }
         }
