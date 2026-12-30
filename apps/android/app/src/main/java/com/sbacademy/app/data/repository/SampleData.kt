@@ -120,7 +120,7 @@ object SampleData {
     val announcements = listOf(
         AnnouncementItem("a1", "WBJEE 2026 Mock #1 Live!", "Attempt the free demo test before Sunday 8 PM to see your live rank.", "2h ago", true),
         AnnouncementItem("a2", "HS Class 12 Integral Solutions Added", "Detailed step-by-step solutions are now available inside the Result screen.", "1d ago", true),
-        AnnouncementItem("a3", "UPI Verification Window", "Manual payment proofs are verified daily between 9 AM and 10 PM.", "3d ago", false)
+        AnnouncementItem("a3", "UPI Verification Window", "Payments can be submitted 24×7 and are manually verified within 24 hours.", "3d ago", false)
     )
 
     val leaderboards = listOf(
@@ -172,7 +172,7 @@ object SampleData {
     )
 
     val faqs = listOf(
-        FaqItem("How long does UPI payment verification take?", "Payments submitted with a clear screenshot and valid 12-digit UTR are verified manually by Admin daily between 9 AM and 10 PM (usually within 1–3 hours)."),
+        FaqItem("How long does UPI payment verification take?", "Payments can be submitted 24×7 with a clear screenshot and valid 12-digit UTR. Admin verifies manually and approves within 24 hours."),
         FaqItem("My payment was rejected. What should I do?", "Open the Payments tab to read the exact rejection reason (e.g., blurry screenshot or mismatched UTR) and tap \"Re-submit Proof\"."),
         FaqItem("What if my internet disconnects during an exam?", "Your selected answers are saved locally on your phone immediately and auto-sync when your connection returns. The server timer continues normally."),
         FaqItem("Can I sign in without a password?", "Yes! SΣB Academy uses direct 1-tap Google Sign-In. No password or long registration form is needed."),

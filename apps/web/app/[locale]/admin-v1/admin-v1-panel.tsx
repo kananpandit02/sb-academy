@@ -141,7 +141,7 @@ const INITIAL_TICKETS: SupportTicketRow[] = [
 
 const INITIAL_NOTICES: AnnouncementRow[] = [
   { id: 'n-1', title: 'WBJEE 2026 Mock #1 Live!', body: 'Attempt the free demo test before Sunday 8 PM to see your live rank.', createdAt: '2h ago' },
-  { id: 'n-2', title: 'UPI Verification Window', body: 'Manual payment proofs are verified daily between 9 AM and 10 PM.', createdAt: '3d ago' },
+  { id: 'n-2', title: 'UPI Verification Window', body: 'Payments can be submitted 24×7 and are manually verified within 24 hours.', createdAt: '3d ago' },
 ];
 
 export default function AdminV1Panel() {
@@ -188,7 +188,7 @@ export default function AdminV1Panel() {
   // Settings (UPI + App Version)
   const [upiId, setUpiId] = useState('sbacademy@upi');
   const [payeeName, setPayeeName] = useState('SΣB Academy');
-  const [windowLabel, setWindowLabel] = useState('9 AM – 10 PM daily');
+  const [windowLabel, setWindowLabel] = useState('Submit 24×7 • Approved within 24 hours');
   const [qrPath, setQrPath] = useState('payment-settings/sb-qr.png');
   const [latestVersion, setLatestVersion] = useState('1.0.0');
   const [minVersionCode, setMinVersionCode] = useState('1');

@@ -148,7 +148,7 @@ create table if not exists public.sb_v1_payment_settings (
   payee_name text not null default 'SΣB Academy',
   qr_image_path text,
   instructions text not null default 'Pay the exact amount using any UPI app, then upload the screenshot and 12-digit UTR number.',
-  verification_window text not null default '9 AM – 10 PM daily',
+  verification_window text not null default 'Submit 24×7 • Approved within 24 hours',
   updated_at timestamptz not null default now()
 );
 
