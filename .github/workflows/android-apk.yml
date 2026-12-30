@@ -65,7 +65,9 @@ jobs:
             app/build/outputs/apk/release/app-release-unsigned.apk
           unset STORE_PASSWORD
           "$signer" verify --verbose --print-certs SB-Academy.apk | tee "$RUNNER_TEMP/signature.txt"
-          grep -Fx 'Signer #1 certificate SHA-256 digest: 30b3e75d8e0b75b2c09ec91357619b51559f750e41efb042780715ab950e3aaa' "$RUNNER_TEMP/signature.txt"
+          grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/signature.txt"
+          fingerprints=$(awk '/certificate SHA-256 digest:/ {print $NF}' "$RUNNER_TEMP/signature.txt" | sort -u)
+          test "$fingerprints" = '30b3e75d8e0b75b2c09ec91357619b51559f750e41efb042780715ab950e3aaa'
 
       - name: Upload SB Academy APK
         uses: actions/upload-artifact@v4
