@@ -4,9 +4,12 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +60,28 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    var exitExamDialogOpen by remember { mutableStateOf(false) }
+
+    // Proper Android hardware/gesture Back button handling (no accidental app exit!)
+    val shouldHandleBack = drawerState.isOpen ||
+        !state.updateVersionName.isNullOrBlank() ||
+        state.screen !in listOf(AppScreen.HOME, AppScreen.LOGIN)
+
+    BackHandler(enabled = shouldHandleBack) {
+        when {
+            drawerState.isOpen -> scope.launch { drawerState.close() }
+            !state.updateVersionName.isNullOrBlank() -> vm.dismissUpdateDialog()
+            state.screen == AppScreen.EXAM -> exitExamDialogOpen = true
+            state.screen == AppScreen.PAYMENT_QR -> vm.navigate(AppScreen.DETAIL)
+            state.screen == AppScreen.LEADERBOARD -> vm.navigate(AppScreen.RESULT)
+            state.screen in listOf(
+                AppScreen.DETAIL, AppScreen.RESULT, AppScreen.ANNOUNCEMENTS, AppScreen.SUPPORT
+            ) -> vm.navigate(state.activeTab)
+            state.screen in listOf(
+                AppScreen.MY_TESTS, AppScreen.PAYMENTS, AppScreen.PROFILE
+            ) -> vm.navigate(AppScreen.HOME)
+        }
+    }
 
     // Toast feedback
     LaunchedEffect(state.toastMessage) {
@@ -195,6 +220,24 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
                         )
                     }
                 }
+            }
+
+            // Confirm Exit Exam Dialog (prevents accidental back-press loss)
+            if (exitExamDialogOpen) {
+                AlertDialog(
+                    onDismissRequest = { exitExamDialogOpen = false },
+                    title = { Text("Leave Exam?") },
+                    text = { Text("Your selected answers are saved locally on this device. Are you sure you want to leave?") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            exitExamDialogOpen = false
+                            vm.navigate(state.activeTab)
+                        }) { Text("Leave") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { exitExamDialogOpen = false }) { Text("Stay") }
+                    }
+                )
             }
 
             // In-App Update Popup (from sb_v1_app_config)
