@@ -147,6 +147,9 @@ const INITIAL_NOTICES: AnnouncementRow[] = [
 export default function AdminV1Panel() {
   const [health, setHealth] = useState<HealthState>({ state: 'checking' });
   const [tab, setTab] = useState<AdminTab>('overview');
+  const [dark, setDark] = useState(true);
+  const [collapsed, setCollapsed] = useState(false);
+  const [proofZoom, setProofZoom] = useState(1);
   const [toast, setToast] = useState<string | null>(null);
 
   // Connected state
@@ -351,18 +354,56 @@ export default function AdminV1Panel() {
     flash('Reply sent & ticket resolved!');
   };
 
+  const palette = dark
+    ? {
+        bg: '#070E1C',
+        sidebar: '#0B1528',
+        card: 'rgba(17, 28, 51, 0.94)',
+        card2: '#172542',
+        border: 'rgba(196, 181, 253, 0.16)',
+        text: '#F8FAFF',
+        muted: '#A3B1D1',
+        okBg: 'rgba(6, 78, 59, 0.28)',
+        okBorder: 'rgba(52, 211, 153, 0.35)',
+        okFg: '#6EE7B7',
+        warnBg: 'rgba(120, 53, 15, 0.3)',
+        warnBorder: 'rgba(251, 191, 36, 0.45)',
+        warnFg: '#FDE68A',
+        pausedBg: 'rgba(127, 29, 29, 0.42)',
+        pausedBorder: 'rgba(244, 114, 182, 0.5)',
+        pausedFg: '#FECDD3',
+      }
+    : {
+        bg: '#F3F5FB',
+        sidebar: '#FFFFFF',
+        card: '#FFFFFF',
+        card2: '#EBF0FA',
+        border: 'rgba(15, 23, 42, 0.12)',
+        text: '#0F172A',
+        muted: '#475569',
+        okBg: 'rgba(16, 185, 129, 0.1)',
+        okBorder: 'rgba(5, 150, 105, 0.35)',
+        okFg: '#047857',
+        warnBg: 'rgba(245, 158, 11, 0.12)',
+        warnBorder: 'rgba(217, 119, 6, 0.35)',
+        warnFg: '#92400E',
+        pausedBg: 'rgba(225, 29, 72, 0.08)',
+        pausedBorder: 'rgba(225, 29, 72, 0.35)',
+        pausedFg: '#9F1239',
+      };
+
   const card: React.CSSProperties = {
-    background: 'rgba(17, 28, 51, 0.92)',
-    border: '1px solid rgba(196, 181, 253, 0.16)',
+    background: palette.card,
+    border: `1px solid ${palette.border}`,
     borderRadius: 16,
     padding: 16,
   };
   const inputStyle: React.CSSProperties = {
     padding: '8px 12px',
     borderRadius: 10,
-    border: '1px solid rgba(196, 181, 253, 0.2)',
-    background: '#081120',
-    color: '#F8FAFF',
+    border: `1px solid ${palette.border}`,
+    background: dark ? '#081120' : '#F8FAFF',
+    color: palette.text,
     fontSize: 12,
   };
   const gradBtn: React.CSSProperties = {
@@ -376,27 +417,116 @@ export default function AdminV1Panel() {
     cursor: 'pointer',
   };
 
-  const navItems: Array<{ id: AdminTab; label: string; badge?: number }> = [
-    { id: 'overview', label: 'Overview & Revenue' },
-    { id: 'payments', label: 'Payment Queue', badge: pendingCount },
-    { id: 'series', label: 'Test Series' },
-    { id: 'tests', label: 'Tests & Questions' },
-    { id: 'students', label: 'Students & Access' },
-    { id: 'support', label: 'Support Tickets', badge: openTicketsCount },
-    { id: 'categories', label: 'Categories & Notices' },
-    { id: 'settings', label: 'UPI / QR & App Version' },
-    { id: 'audit', label: 'Audit Log' },
+  const navItems: Array<{ id: AdminTab; icon: string; label: string; badge?: number }> = [
+    { id: 'overview', icon: '📊', label: 'Overview & Revenue' },
+    { id: 'payments', icon: '💳', label: 'Payment Queue', badge: pendingCount },
+    { id: 'series', icon: '📚', label: 'Test Series' },
+    { id: 'tests', icon: '📝', label: 'Tests & Questions' },
+    { id: 'students', icon: '👥', label: 'Students & Access' },
+    { id: 'support', icon: '🎧', label: 'Support Tickets', badge: openTicketsCount },
+    { id: 'categories', icon: '🏷️', label: 'Categories & Notices' },
+    { id: 'settings', icon: '⚙️', label: 'UPI / QR & APK' },
+    { id: 'audit', icon: '🛡️', label: 'Audit Log' },
   ];
 
   const selectedTestQuestions = questions.filter((q) => q.testId === selectedTestId);
 
   return (
-    <main style={{ maxWidth: 1240, margin: '0 auto', padding: '20px 16px 48px', color: '#F8FAFF' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexWrap: 'wrap', background: palette.bg, color: palette.text }}>
+      {/* Collapsible Left Side Navigation Bar */}
+      <aside
+        style={{
+          width: collapsed ? 76 : 256,
+          flexShrink: 0,
+          background: palette.sidebar,
+          borderRight: `1px solid ${palette.border}`,
+          padding: 14,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 16,
+          transition: 'width 0.2s ease',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', flexDirection: collapsed ? 'column' : 'row', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="36" height="36" style={{ borderRadius: 10, flexShrink: 0 }}>
+              <defs>
+                <linearGradient id="admNavAurora" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor="#2563eb" />
+                  <stop offset="0.5" stopColor="#9333ea" />
+                  <stop offset="1" stopColor="#db2777" />
+                </linearGradient>
+              </defs>
+              <rect width="120" height="120" rx="25" fill="url(#admNavAurora)" />
+              <g fill="none" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round">
+                <path stroke="#fff" d="M33 42H20c-12 0-12 18 0 18h4c12 0 12 18 0 18H11" />
+                <path stroke="#a5f3fc" d="M71 41H47l14 19-14 19h24" />
+                <path stroke="#fff" d="M87 41v38h10c16 0 16-19 0-19H87m10 0c14 0 14-19 0-19H87" />
+              </g>
+            </svg>
+            {!collapsed && (
+              <div>
+                <div style={{ fontWeight: 800, fontSize: 14, lineHeight: 1.15 }}>SΣB Academy</div>
+                <div style={{ fontSize: 11, color: palette.muted }}>Admin v1.0</div>
+              </div>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button onClick={() => setCollapsed((c) => !c)} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} style={{ ...inputStyle, width: 32, height: 32, padding: 0, cursor: 'pointer' }}>
+              {collapsed ? '»' : '«'}
+            </button>
+            <button onClick={() => setDark((d) => !d)} title="Toggle Light/Dark mode" style={{ ...inputStyle, width: 32, height: 32, padding: 0, cursor: 'pointer' }}>
+              {dark ? '☀️' : '🌙'}
+            </button>
+          </div>
+        </div>
+
+        <nav style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {navItems.map((it) => {
+            const active = tab === it.id;
+            return (
+              <button
+                key={it.id}
+                title={it.label}
+                onClick={() => setTab(it.id)}
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  border: 'none',
+                  background: active ? 'linear-gradient(135deg, #2563EB, #8B5CF6, #EC4899)' : 'transparent',
+                  color: active ? '#fff' : palette.muted,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: collapsed ? 'center' : 'space-between',
+                  gap: 8,
+                  textAlign: 'left',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                  <span style={{ fontSize: 14 }}>{it.icon}</span>
+                  {!collapsed && <span>{it.label}</span>}
+                </span>
+                {!collapsed && typeof it.badge === 'number' && it.badge > 0 && (
+                  <span style={{ padding: '1px 7px', borderRadius: 999, background: active ? 'rgba(255,255,255,0.25)' : palette.warnBg, color: active ? '#fff' : palette.warnFg, fontSize: 11 }}>
+                    {it.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
+
+      {/* Main Content Area */}
+      <main style={{ flex: 1, minWidth: 280, padding: '20px 20px 48px' }}>
       {/* Header */}
       <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>SΣB Academy v1.0 — Admin Control Center</h1>
-          <p style={{ margin: '4px 0 0', fontSize: 12, color: '#9AA6C4' }}>
+          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>{navItems.find((n) => n.id === tab)?.label}</h1>
+          <p style={{ margin: '4px 0 0', fontSize: 12, color: palette.muted }}>
             All tabs are interconnected: approvals auto-unlock student access, update revenue, and record audit logs.
           </p>
         </div>
@@ -407,9 +537,9 @@ export default function AdminV1Panel() {
 
       {/* Supabase Health / Sleep Warning Banner */}
       {health.state === 'paused' && (
-        <div style={{ ...card, borderColor: 'rgba(244, 114, 182, 0.5)', background: 'rgba(127, 29, 29, 0.35)', marginBottom: 16 }}>
+        <div style={{ ...card, borderColor: palette.pausedBorder, background: palette.pausedBg, color: palette.pausedFg, marginBottom: 16 }}>
           <div style={{ fontWeight: 700, fontSize: 14 }}>⚠️ Database (Supabase) is paused or unreachable</div>
-          <p style={{ margin: '6px 0 10px', fontSize: 12, color: '#FECDD3' }}>{health.message} Open Supabase Dashboard and click <strong>Restore</strong>.</p>
+          <p style={{ margin: '6px 0 10px', fontSize: 12 }}>{health.message} Open Supabase Dashboard and click <strong>Restore</strong>.</p>
           <div style={{ display: 'flex', gap: 8 }}>
             <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer" style={{ ...gradBtn, textDecoration: 'none' }}>Open Supabase Dashboard</a>
             <button onClick={() => void checkHealth()} style={{ ...inputStyle, cursor: 'pointer' }}>Retry Check</button>
@@ -417,50 +547,17 @@ export default function AdminV1Panel() {
         </div>
       )}
       {health.state === 'not_configured' && (
-        <div style={{ ...card, borderColor: 'rgba(251, 191, 36, 0.45)', background: 'rgba(120, 53, 15, 0.28)', marginBottom: 16 }}>
+        <div style={{ ...card, borderColor: palette.warnBorder, background: palette.warnBg, color: palette.warnFg, marginBottom: 16 }}>
           <div style={{ fontWeight: 700, fontSize: 13 }}>Preview Mode — Supabase env keys not connected yet</div>
-          <p style={{ margin: '4px 0 0', fontSize: 12, color: '#FDE68A' }}>{health.message} All 9 Admin tabs work interactively with connected sample data.</p>
+          <p style={{ margin: '4px 0 0', fontSize: 12 }}>{health.message} All 9 Admin tabs work interactively with connected sample data.</p>
         </div>
       )}
       {health.state === 'healthy' && (
-        <div style={{ ...card, borderColor: 'rgba(52, 211, 153, 0.35)', background: 'rgba(6, 78, 59, 0.26)', marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: 12, fontWeight: 600, color: '#6EE7B7' }}>● Supabase is awake & healthy ({health.latencyMs}ms)</span>
-          <span style={{ fontSize: 11, color: '#9AA6C4' }}>3-day keep-alive workflow enabled</span>
+        <div style={{ ...card, borderColor: palette.okBorder, background: palette.okBg, marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: 12, fontWeight: 600, color: palette.okFg }}>● Supabase is awake & healthy ({health.latencyMs}ms)</span>
+          <span style={{ fontSize: 11, color: palette.muted }}>3-day keep-alive workflow enabled</span>
         </div>
       )}
-
-      {/* Navigation Tabs */}
-      <nav style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-        {navItems.map((it) => {
-          const active = tab === it.id;
-          return (
-            <button
-              key={it.id}
-              onClick={() => setTab(it.id)}
-              style={{
-                padding: '8px 13px',
-                borderRadius: 12,
-                border: '1px solid rgba(196,181,253,0.18)',
-                background: active ? 'linear-gradient(135deg, #2563EB, #8B5CF6, #EC4899)' : '#111C33',
-                color: active ? '#fff' : '#9AA6C4',
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              <span>{it.label}</span>
-              {typeof it.badge === 'number' && it.badge > 0 && (
-                <span style={{ padding: '1px 6px', borderRadius: 999, background: active ? 'rgba(255,255,255,0.25)' : 'rgba(251,191,36,0.2)', color: active ? '#fff' : '#FBBF24', fontSize: 11 }}>
-                  {it.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
 
       {/* Tab 1: Overview & Revenue */}
       {tab === 'overview' && (
@@ -777,18 +874,28 @@ export default function AdminV1Panel() {
         </section>
       )}
 
-      {/* Screenshot Zoom Modal */}
+      {/* Zoomable Screenshot Modal */}
       {previewProof && (
         <div onClick={() => setPreviewProof(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, zIndex: 60 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ ...card, maxWidth: 420, width: '100%' }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ ...card, maxWidth: 480, width: '100%' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-              <strong>Payment Screenshot Proof</strong>
-              <button onClick={() => setPreviewProof(null)} style={{ background: 'none', border: 'none', color: '#9AA6C4', cursor: 'pointer' }}>Close ✕</button>
+              <strong>Payment Screenshot Proof (Zoomable)</strong>
+              <button onClick={() => setPreviewProof(null)} style={{ background: 'none', border: 'none', color: palette.muted, cursor: 'pointer' }}>Close ✕</button>
             </div>
-            <div style={{ borderRadius: 14, padding: 28, background: '#081120', border: '1px dashed rgba(196,181,253,0.25)', textAlign: 'center', fontSize: 12, color: '#9AA6C4' }}>
-              Private Storage Object:<br /><code style={{ color: '#E9D5FF' }}>{previewProof.screenshotLabel}</code><br /><br />
-              Amount: <strong style={{ color: '#34D399' }}>₹{previewProof.amountInr}</strong> • UTR: <strong>{previewProof.utrNumber}</strong><br />
-              (When Supabase keys are connected, this renders the private signed image.)
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+              <button onClick={() => setProofZoom((z) => Math.max(0.8, Number((z - 0.25).toFixed(2))))} style={{ ...inputStyle, cursor: 'pointer' }}>−</button>
+              <input type="range" min={80} max={250} value={Math.round(proofZoom * 100)} onChange={(e) => setProofZoom(Number(e.target.value) / 100)} style={{ flex: 1 }} />
+              <button onClick={() => setProofZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))} style={{ ...inputStyle, cursor: 'pointer' }}>+</button>
+              <span style={{ fontSize: 12, fontFamily: 'monospace' }}>{Math.round(proofZoom * 100)}%</span>
+              <button onClick={() => setProofZoom(1)} style={{ ...inputStyle, cursor: 'pointer' }}>Reset</button>
+            </div>
+            <div style={{ height: 240, overflow: 'auto', borderRadius: 14, padding: 20, background: dark ? '#081120' : '#F3F5FB', border: `1px dashed ${palette.border}`, textAlign: 'center', fontSize: 12, color: palette.muted }}>
+              <div style={{ transform: `scale(${proofZoom})`, transformOrigin: 'top center', transition: 'transform 0.15s ease', display: 'inline-block', padding: 18, borderRadius: 14, background: '#fff', color: '#0F172A' }}>
+                <div style={{ fontWeight: 800, fontSize: 20, color: '#059669' }}>₹{previewProof.amountInr}.00</div>
+                <div style={{ fontSize: 11, marginTop: 4 }}>From: <strong>{previewProof.studentName}</strong></div>
+                <div style={{ fontSize: 11, marginTop: 2 }}>UTR: <strong style={{ fontFamily: 'monospace', color: '#4338CA' }}>{previewProof.utrNumber}</strong></div>
+                <div style={{ fontSize: 10, color: '#64748B', marginTop: 6 }}>{previewProof.screenshotLabel}</div>
+              </div>
             </div>
           </div>
         </div>
@@ -799,6 +906,7 @@ export default function AdminV1Panel() {
           {toast}
         </div>
       )}
-    </main>
+      </main>
+    </div>
   );
 }
