@@ -15,4 +15,4 @@ export async function proxy(request:NextRequest){
  response.headers.set('Cache-Control','private, no-store');
  return response;
 }
-export const config={matcher:['/:locale(en|bn|hi)/account/:path*','/:locale(en|bn|hi)/login/:path*']};
+export const config={matcher:['/:locale(en|bn|hi)/account/:path*','/:locale(en|bn|hi)/login/:path*','/:locale(en|bn|hi)/admin-v1/:path*']};

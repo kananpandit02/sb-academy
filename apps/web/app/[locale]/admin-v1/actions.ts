@@ -1,0 +1,158 @@
+'use server';
+
+import {currentAccount} from '../../../lib/auth/server';
+import {SB_V1_TABLES as tables} from '../../../lib/v1/sb-v1-contract';
+
+async function staff() {
+  const account = await currentAccount();
+  if (!account || account.claims.aal !== 'aal2') return null;
+  const {data, error} = await account.client.rpc('sb_v1_is_admin');
+  return !error && data === true ? account.client : null;
+}
+
+export async function loadAdmin() {
+  const db = await staff();
+  if (!db) return null;
+  // PostgREST caps responses. Fetch each table in stable pages to avoid truncated totals.
+  async function rows(name: string) {
+    const all = [];
+    for (let start = 0; ; start += 500) {
+      const query = name === 'roster' ? db!.rpc('sb_v1_roster') : db!.from(name).select('*');
+      const {data,error} = await query.order('id').range(start, start + 499);
+      if (error || !data) throw new Error('Could not load staff data');
+      all.push(...data);
+      if (data.length < 500) return all;
+    }
+  }
+  const [series,tests,questions,payments,users,access,attempts,tickets,categories,notices,settings,config,log] =
+    await Promise.all([tables.testSeries,tables.tests,tables.questions,tables.paymentSubmissions,
+      'roster',tables.entitlements,tables.attempts,tables.supportTickets,tables.categories,
+      tables.announcements,tables.paymentSettings,tables.appConfig,tables.auditLog].map(rows));
+  const people = new Map(users.map(u => [u.id,u]));
+  const titles = new Map(series.map(s => [s.id,s.title]));
+  const recent = (a: {created_at:string}, b: {created_at:string}) => b.created_at.localeCompare(a.created_at);
+  const totals = new Map<string,{count:number,correct:number,total:number}>();
+  const days = Array.from({length:7}, (_,i) => {
+    const day = new Date(Date.now() - (6-i)*86400000).toISOString().slice(0,10);
+    return {day, count:0};
+  });
+  for (const a of attempts) {
+    const day = days.find(d => d.day === a.started_at.slice(0,10));
+    if (day) day.count++;
+    if (a.status !== 'submitted') continue;
+    const t = totals.get(a.student_id) ?? {count:0,correct:0,total:0};
+    t.count++;
+    t.correct += a.correct_count;
+    t.total += a.correct_count + a.wrong_count + a.skipped_count;
+    totals.set(a.student_id,t);
+  }
+  return {
+    days, settings:settings[0] ?? null, config:config[0] ?? null,
+    series: series.sort(recent).map(s => ({id:s.id,title:s.title,category:s.category_name,
+      accessType:s.access_type,priceInr:s.price_inr,hasFreeDemo:s.has_free_demo,isPublished:s.is_published})),
+    tests: tests.sort(recent).map(t => ({id:t.id,title:t.title,seriesId:t.series_id,durationMinutes:t.duration_minutes,
+      positiveMarks:t.positive_marks,negativeMarks:t.negative_marks,isPublished:t.is_published,
+      isFreeDemo:t.is_free_demo,leaderboardReleased:t.leaderboard_released,scheduledStart:t.scheduled_start_at})),
+    questions: questions.map(q => ({id:q.id,testId:q.test_id,topic:q.topic,prompt:q.prompt,options:q.options,
+      correctIndex:q.correct_index,explanation:q.explanation})),
+    payments: payments.sort(recent).map(p => ({id:p.id,studentId:p.student_id,studentName:people.get(p.student_id)?.name,
+      studentEmail:people.get(p.student_id)?.email,seriesId:p.series_id,seriesTitle:titles.get(p.series_id),amountInr:p.amount_inr,
+      utrNumber:p.utr_number,submittedAt:p.created_at,status:p.status,adminNote:p.admin_note,screenshotLabel:'Private receipt'})),
+    students: users.map(u => {
+      const t = totals.get(u.id);
+      return {id:u.id,name:u.name,email:u.email ?? '',joinedAt:u.joined_at.slice(0,10),attempts:t?.count ?? 0,
+        avgAccuracy:t?.total ? Math.round(100*t.correct/t.total) : 0,
+        unlockedSeriesIds:access.filter(e=> e.student_id===u.id && e.is_active).map(e=>e.series_id)};
+    }),
+    tickets: tickets.sort(recent).map(t => ({id:t.id,studentName:people.get(t.student_id)?.name,
+      studentEmail:people.get(t.student_id)?.email,category:t.category,message:t.message,
+      createdAt:t.created_at,status:t.status,adminReply:t.admin_reply})),
+    categories: categories.filter(c=>c.is_active).map(c=>String(c.name)),
+    notices: notices.sort(recent).map(n=>({id:n.id,title:n.title,body:n.body,createdAt:n.created_at})),
+    auditLog: log.sort(recent).map(a=>({id:a.id,action:a.action,detail:a.detail,actor:a.actor_id,at:a.created_at}))
+  };
+}
+
+export async function proofUrl(id: string) {
+  const db = await staff();
+  if (!db) return null;
+  const {data} = await db.from(tables.paymentSubmissions).select('screenshot_path,student_id').eq('id',id).single();
+  if (!data || !data.screenshot_path.startsWith(data.student_id+'/')) return null;
+  const signed = await db.storage.from('payment-proofs').createSignedUrl(data.screenshot_path,60);
+  return signed.data?.signedUrl ?? null;
+}
+
+type Change =
+ | {kind:'payment',id:string,approve:boolean,note:string}
+ | {kind:'series',title:string,category:string}
+ | {kind:'access',id:string,price:number,paid:boolean,published:boolean}
+ | {kind:'test',series:string,title:string,minutes:number}
+ | {kind:'publish',id:string,published:boolean,demo:boolean,leaderboard:boolean}
+ | {kind:'question',test:string,prompt:string,topic:string,options:string[],correct:number,explanation:string}
+ | {kind:'deleteQuestion',id:string}
+ | {kind:'ticket',id:string,reply:string}
+ | {kind:'category',name:string}
+ | {kind:'notice',title:string,body:string}
+ | {kind:'grant',student:string,series:string,active:boolean}
+ | {kind:'upi',upi:string,name:string,window:string}
+ | {kind:'version',version:string,minimum:number,url:string};
+
+export async function changeAdmin(c:Change) {
+  const db = await staff();
+  if (!db) return 'Sign in as an administrator and verify MFA.';
+  const invalid = 'Please check the form fields.';
+  const failed = 'Could not save. Check permissions, duplicate entries and draft status.';
+  const saved = ({data,error}:{data:unknown,error:unknown}) => error || !data ? failed : '';
+  switch(c.kind) {
+    case 'payment':
+      if (typeof c.approve !== 'boolean') return invalid;
+      return saved(await db.rpc('sb_v1_review_payment',{p_submission_id:c.id,p_approve:c.approve,p_note:c.note.trim() || null}));
+    case 'series':
+      if (!c.title.trim() || !c.category.trim()) return invalid;
+      return saved(await db.from(tables.testSeries).insert({title:c.title.trim(),category_name:c.category}).select('id').single());
+    case 'access':
+      if (c.paid && (!Number.isSafeInteger(c.price) || c.price<1)) return 'Enter a positive price for a paid series.';
+      return saved(await db.from(tables.testSeries).update({price_inr:c.paid?c.price:0,
+        access_type:c.paid?'paid':'free',is_published:c.published}).eq('id',c.id).select('id').single());
+    case 'test':
+      if (!c.title.trim() || !c.series || !Number.isInteger(c.minutes) || c.minutes<1 || c.minutes>1440) return invalid;
+      return saved(await db.from(tables.tests).insert({series_id:c.series,title:c.title.trim(),duration_minutes:c.minutes}).select('id').single());
+    case 'publish':
+      if (c.published) {
+        const q = await db.from(tables.questions).select('id').eq('test_id',c.id).limit(1);
+        if (!q.data?.length) return 'Add questions before publishing.';
+      }
+      return saved(await db.from(tables.tests).update({is_published:c.published,
+        is_free_demo:c.demo,leaderboard_released:c.leaderboard}).eq('id',c.id).select('id').single());
+    case 'question':
+      if (!c.test || !c.prompt.trim() || c.options.length!==4 || c.options.some(o=>!o.trim())) return invalid;
+      return saved(await db.from(tables.questions).insert({test_id:c.test,topic:c.topic,prompt:c.prompt,
+        options:c.options,correct_index:c.correct,explanation:c.explanation}).select('id').single());
+    case 'deleteQuestion':
+      return saved(await db.from(tables.questions).delete().eq('id',c.id).select('id').single());
+    case 'ticket':
+      if (!c.reply.trim()) return invalid;
+      return saved(await db.from(tables.supportTickets).update({status:'resolved',admin_reply:c.reply.trim()})
+        .eq('id',c.id).eq('status','open').select('id').single());
+    case 'category':
+      if (!c.name.trim()) return invalid;
+      return saved(await db.from(tables.categories).insert({name:c.name.trim(),slug:crypto.randomUUID()}).select('id').single());
+    case 'notice':
+      if (!c.title.trim() || !c.body.trim()) return invalid;
+      return saved(await db.from(tables.announcements).insert({title:c.title,body:c.body}).select('id').single());
+    case 'grant': {
+      const existing = await db.from(tables.entitlements).select('id').eq('student_id',c.student).eq('series_id',c.series).maybeSingle();
+      if (existing.error) return failed;
+      if (existing.data) return saved(await db.from(tables.entitlements).update({is_active:c.active}).eq('id',existing.data.id).select('id').single());
+      if (!c.active) return failed;
+      return saved(await db.from(tables.entitlements).insert({student_id:c.student,series_id:c.series,source:'admin_grant',is_active:true}).select('id').single());
+    }
+    case 'upi':
+      if (!/^[\w.-]{2,128}@[\w.-]{2,64}$/.test(c.upi.trim()) || !c.name.trim() || c.name.length>100) return invalid;
+      return saved(await db.from(tables.paymentSettings).upsert({id:1,upi_id:c.upi.trim(),payee_name:c.name.trim(),verification_window:c.window}).select('id').single());
+    case 'version':
+      if (!c.version.trim() || !Number.isInteger(c.minimum) || c.minimum<1 || (c.url && !/^https:\/\//.test(c.url)) || (c.minimum>1 && !c.url)) return invalid;
+      return saved(await db.from(tables.appConfig).upsert({id:1,min_version_code:c.minimum,latest_version_name:c.version,apk_download_url:c.url||null}).select('id').single());
+    default: return invalid;
+  }
+}
