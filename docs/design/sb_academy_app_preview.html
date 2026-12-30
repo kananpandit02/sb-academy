@@ -91,6 +91,20 @@
       from { transform: translateY(24px); opacity: 0; }
       to { transform: translateY(0); opacity: 1; }
     }
+    @keyframes shimmer {
+      0% { background-position: -220px 0; }
+      100% { background-position: 220px 0; }
+    }
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+    .shimmer-bar {
+      background: linear-gradient(90deg, var(--p-surface-2) 25%, rgba(139,92,246,0.18) 50%, var(--p-surface-2) 75%);
+      background-size: 440px 100%;
+      animation: shimmer 1.25s infinite linear;
+    }
+    .splash-pulse { animation: pulseGlow 1.6s ease-in-out infinite; }
     .anim-drawer { animation: slideInLeft 0.22s ease-out forwards; }
     .anim-sheet { animation: slideUp 0.2s ease-out forwards; }
   </style>
@@ -444,6 +458,7 @@
 
     // ---------- Quick Jump Bar ----------
     const QUICK_SCREENS = [
+      { id: 'splash', label: '0. Aurora Splash' },
       { id: 'login', label: '1. Google Login' },
       { id: 'home', label: '2. Home (Catalog)' },
       { id: 'detail', label: '3. Series Detail' },
@@ -455,6 +470,8 @@
       { id: 'profile', label: '9. Profile' },
       { id: 'support', label: '10. Help & FAQ' },
       { id: 'leaderboard', label: '11. Leaderboard' },
+      { id: 'loading', label: '12. Shimmer (Slow Net)' },
+      { id: 'offline', label: '13. No Internet' },
       { id: 'drawer', label: '☰ Open Side Drawer' }
     ];
 
@@ -1452,10 +1469,70 @@
       render();
     });
 
+    function screenSplash() {
+      return `
+        <div class="flex-1 flex flex-col items-center justify-center p-6 text-center relative overflow-hidden">
+          <div class="absolute inset-0 opacity-20 blur-3xl aurora-grad"></div>
+          <div class="relative z-10 flex flex-col items-center gap-4">
+            <div class="p-1.5 rounded-[30px] aurora-grad shadow-2xl splash-pulse">
+              ${LOGO_SVG('w-20 h-20')}
+            </div>
+            <div>
+              <div class="text-2xl font-extrabold tracking-tight">SΣB Academy</div>
+              <div class="text-xs mt-1" style="color: var(--p-muted);">Beyond the Blackboard. Beyond Boundaries.</div>
+            </div>
+            <div class="w-40 h-1.5 rounded-full overflow-hidden mt-3" style="background: var(--p-surface-2);">
+              <div class="w-2/3 h-full aurora-grad shimmer-bar"></div>
+            </div>
+            <div class="text-xs" style="color: var(--p-muted);">Checking session & cached tests...</div>
+            <button onclick="jumpScreen('home')" class="mt-2 px-4 py-1.5 rounded-full text-xs font-semibold border cursor-pointer" style="border-color: var(--p-border); color: var(--p-muted);">Skip to Home →</button>
+          </div>
+        </div>`;
+    }
+
+    function screenLoading() {
+      const skel = () => `
+        <div class="p-3.5 rounded-2xl border space-y-2.5" style="background: var(--p-surface); border-color: var(--p-border);">
+          <div class="flex gap-2"><div class="h-4 w-14 rounded-full shimmer-bar"></div><div class="h-4 w-16 rounded-full shimmer-bar"></div></div>
+          <div class="h-4 w-3/4 rounded-md shimmer-bar"></div>
+          <div class="h-3 w-1/2 rounded-md shimmer-bar"></div>
+          <div class="h-2 w-full rounded-full shimmer-bar"></div>
+        </div>`;
+      return `
+        ${renderTopBar('SΣB Academy')}
+        <div class="flex-1 overflow-y-auto phone-scroll p-3.5 space-y-3">
+          <div class="h-20 rounded-2xl shimmer-bar"></div>
+          <div class="h-9 rounded-xl shimmer-bar"></div>
+          <div class="flex gap-2"><div class="h-7 w-14 rounded-full shimmer-bar"></div><div class="h-7 w-20 rounded-full shimmer-bar"></div><div class="h-7 w-20 rounded-full shimmer-bar"></div></div>
+          ${skel()}${skel()}${skel()}
+          <div class="text-center text-xs py-1" style="color: var(--p-muted);">🐢 Slow connection — still loading...</div>
+        </div>
+        ${renderBottomNav()}`;
+    }
+
+    function screenOffline() {
+      return `
+        ${renderTopBar('SΣB Academy')}
+        <div class="flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
+          <div class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl border" style="background: var(--p-surface); border-color: var(--p-border);">📡</div>
+          <div class="text-base font-extrabold">No Internet Connection</div>
+          <p class="text-xs max-w-[260px]" style="color: var(--p-muted);">You're offline right now. Your ongoing exam answers are safely saved locally on this device.</p>
+          <div class="flex gap-2 mt-2">
+            <button onclick="showToast('Reconnected! Loading live tests...'); jumpScreen('home');" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white phone-grad cursor-pointer">Retry Connection</button>
+            <button onclick="openExam('Offline Saved Demo')" class="px-4 py-2.5 rounded-xl text-xs font-semibold border cursor-pointer" style="background: var(--p-surface); border-color: var(--p-border);">Resume Saved</button>
+          </div>
+          <p class="text-xs mt-2" style="color: var(--p-muted);">If server is waking up, try again in 1 minute.</p>
+        </div>
+        ${renderBottomNav()}`;
+    }
+
     // ---------- Main Render ----------
     function render() {
       const body = document.getElementById('appBody');
       const map = {
+        splash: screenSplash,
+        loading: screenLoading,
+        offline: screenOffline,
         login: screenLogin,
         home: screenHome,
         mytests: screenMyTests,
