@@ -298,6 +298,7 @@
       bookmarks: { 2: true },
       shareModalOpen: false,
       updateModalOpen: false,
+      devModalOpen: false,
       // Payment form
       utrInput: '',
       screenshotName: '',
@@ -574,7 +575,7 @@
         { label: 'Test Leaderboard', action: "drawerGo('leaderboard')", icon: '🏆' },
         { label: 'Announcements', action: "drawerGo('announcements')", icon: '🔔' },
         { label: 'Help & Support / FAQ', action: "drawerGo('support')", icon: '❓' },
-        { label: 'Contact Developer', action: "drawerGo('support')", icon: '👨‍💻' },
+        { label: 'Contact Developer', action: "state.drawerOpen=false; state.devModalOpen=true; render();", icon: '👨‍💻' },
         { label: 'Check for Update (v1.0.0)', action: "state.drawerOpen=false; state.updateModalOpen=true; render();", icon: '🔄' },
         { label: 'Profile & Language', action: "drawerGo('profile')", icon: '⚙️' }
       ];
@@ -1569,7 +1570,27 @@
             </div>
           </div>
         </div>` : '';
-      body.innerHTML = (map[state.screen] || screenHome)() + renderSideDrawer() + updateModal;
+      const devModal = state.devModalOpen ? `
+        <div class="absolute inset-0 z-50 bg-black/65 flex items-center justify-center p-5">
+          <div class="w-full rounded-3xl overflow-hidden shadow-2xl anim-sheet" style="background: var(--p-surface); border: 1px solid var(--p-border);">
+            <div class="phone-grad p-5 text-white text-center space-y-1">
+              <div class="text-2xl">👨‍💻</div>
+              <div class="text-base font-extrabold">Kanan Pandit</div>
+              <div class="text-xs text-white/85">App & Web Developer • SΣB Academy v1.0.0</div>
+            </div>
+            <div class="p-4 space-y-3 text-xs">
+              <div class="p-2.5 rounded-xl flex items-center justify-between" style="background: var(--p-surface-2);">
+                <span class="font-mono">kananpandit02@gmail.com</span>
+                <button onclick="showToast('Email copied!');" class="font-bold aurora-text cursor-pointer">Copy</button>
+              </div>
+              <div class="flex gap-2">
+                <a href="mailto:kananpandit02@gmail.com?subject=SB%20Academy%20App" class="flex-1 py-2.5 rounded-xl text-center font-bold text-white phone-grad">Email Developer</a>
+                <button onclick="state.devModalOpen=false; render();" class="px-4 py-2.5 rounded-xl font-semibold cursor-pointer" style="background: var(--p-surface-2);">Close</button>
+              </div>
+            </div>
+          </div>
+        </div>` : '';
+      body.innerHTML = (map[state.screen] || screenHome)() + renderSideDrawer() + updateModal + devModal;
       renderQuickNav();
     }
 

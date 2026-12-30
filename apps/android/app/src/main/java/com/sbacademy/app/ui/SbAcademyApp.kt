@@ -10,6 +10,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,16 +62,20 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     var exitExamDialogOpen by remember { mutableStateOf(false) }
+    var devDialogOpen by remember { mutableStateOf(false) }
 
     // Proper Android hardware/gesture Back button handling (no accidental app exit!)
     val shouldHandleBack = drawerState.isOpen ||
+        devDialogOpen ||
         !state.updateVersionName.isNullOrBlank() ||
         state.screen !in listOf(AppScreen.HOME, AppScreen.LOGIN)
 
     BackHandler(enabled = shouldHandleBack) {
         when {
             drawerState.isOpen -> scope.launch { drawerState.close() }
+            devDialogOpen -> devDialogOpen = false
             !state.updateVersionName.isNullOrBlank() -> vm.dismissUpdateDialog()
             state.screen == AppScreen.EXAM -> exitExamDialogOpen = true
             state.screen == AppScreen.PAYMENT_QR -> vm.navigate(AppScreen.DETAIL)
@@ -127,6 +133,10 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
                         scope.launch { drawerState.close() }
                         vm.setAccessFilter(access)
                         vm.navigate(AppScreen.HOME)
+                    },
+                    onContactDeveloper = {
+                        scope.launch { drawerState.close() }
+                        devDialogOpen = true
                     },
                     onCheckForUpdate = {
                         scope.launch { drawerState.close() }
@@ -220,6 +230,37 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
                         )
                     }
                 }
+            }
+
+            // Dedicated Contact Developer Dialog
+            if (devDialogOpen) {
+                AlertDialog(
+                    onDismissRequest = { devDialogOpen = false },
+                    title = { Text("Contact Developer") },
+                    text = {
+                        Text(
+                            "Kanan Pandit\nApp & Web Developer • SΣB Academy v1.0.0\n\nEmail: kananpandit02@gmail.com\n\nFor bugs, technical issues, or app updates, reach out directly."
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            devDialogOpen = false
+                            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:kananpandit02@gmail.com?subject=SB%20Academy%20App"))
+                            runCatching { context.startActivity(intent) }
+                                .onFailure {
+                                    clipboard.setText(AnnotatedString("kananpandit02@gmail.com"))
+                                    vm.showToast("Email copied: kananpandit02@gmail.com")
+                                }
+                        }) { Text("Email Developer") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = {
+                            clipboard.setText(AnnotatedString("kananpandit02@gmail.com"))
+                            vm.showToast("Email copied: kananpandit02@gmail.com")
+                            devDialogOpen = false
+                        }) { Text("Copy Email") }
+                    }
+                )
             }
 
             // Confirm Exit Exam Dialog (prevents accidental back-press loss)
