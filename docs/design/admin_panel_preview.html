@@ -126,21 +126,50 @@
       }
       render();
     };
+    window.proofZoom = 1;
+    window.setProofZoom = (z) => {
+      window.proofZoom = Math.min(2.5, Math.max(0.8, Number(z.toFixed(2))));
+      const el = document.getElementById('proofCanvas');
+      const lbl = document.getElementById('proofZoomLabel');
+      const rng = document.getElementById('proofZoomRange');
+      if (el) el.style.transform = `scale(${window.proofZoom})`;
+      if (lbl) lbl.textContent = Math.round(window.proofZoom * 100) + '%';
+      if (rng) rng.value = String(Math.round(window.proofZoom * 100));
+    };
     window.openProof = (id) => {
       const p = state.payments.find(x => x.id === id);
       if (!p) return;
+      window.proofZoom = 1;
       document.getElementById('modalRoot').innerHTML = `
-        <div onclick="closeModal()" class="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
-          <div onclick="event.stopPropagation()" class="w-full max-w-md rounded-2xl border p-5 shadow-2xl" style="background: var(--a-card); border-color: var(--a-border);">
+        <div onclick="closeModal()" class="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
+          <div onclick="event.stopPropagation()" class="w-full max-w-lg rounded-2xl border p-5 shadow-2xl" style="background: var(--a-card); border-color: var(--a-border);">
             <div class="flex items-center justify-between mb-3">
-              <strong class="text-sm">Payment Proof Screenshot</strong>
+              <strong class="text-sm">Payment Proof Screenshot (Zoomable)</strong>
               <button onclick="closeModal()" class="text-xs cursor-pointer" style="color: var(--a-muted);">Close ✕</button>
             </div>
-            <div class="rounded-xl p-8 text-center border border-dashed text-xs space-y-2" style="background: var(--a-bg); border-color: var(--a-border); color: var(--a-muted);">
-              <div class="text-3xl">🧾</div>
-              <div class="font-mono font-semibold" style="color: var(--a-text);">${p.file}</div>
-              <div>Student: <strong>${p.student}</strong> • Amount: <strong class="text-emerald-400">₹${p.amount}</strong></div>
-              <div>UTR: <code class="px-1.5 py-0.5 rounded" style="background: var(--a-card-2);">${p.utr}</code></div>
+            <!-- Zoom Controls -->
+            <div class="flex items-center gap-2 mb-3 p-2 rounded-xl" style="background: var(--a-card-2);">
+              <button onclick="setProofZoom(window.proofZoom - 0.25)" class="w-7 h-7 rounded-lg text-xs font-bold cursor-pointer" style="background: var(--a-card);">−</button>
+              <input id="proofZoomRange" type="range" min="80" max="250" value="100" oninput="setProofZoom(this.value / 100)" class="flex-1 accent-purple-500" />
+              <button onclick="setProofZoom(window.proofZoom + 0.25)" class="w-7 h-7 rounded-lg text-xs font-bold cursor-pointer" style="background: var(--a-card);">+</button>
+              <span id="proofZoomLabel" class="text-xs font-mono w-11 text-right">100%</span>
+              <button onclick="setProofZoom(1)" class="px-2 py-1 rounded-lg text-xs font-semibold cursor-pointer" style="background: var(--a-card);">Reset</button>
+            </div>
+            <!-- Scroll/Pan Zoom Viewport -->
+            <div class="h-64 overflow-auto rounded-xl border p-4 flex items-center justify-center" style="background: var(--a-bg); border-color: var(--a-border);">
+              <div id="proofCanvas" class="w-60 rounded-2xl bg-white text-slate-900 p-4 shadow-lg text-center transition-transform duration-150 origin-top">
+                <div class="w-10 h-10 mx-auto rounded-full bg-emerald-500 text-white flex items-center justify-center text-lg font-bold">✓</div>
+                <div class="text-xs text-slate-500 mt-2">UPI Payment Successful</div>
+                <div class="text-2xl font-extrabold text-slate-900 mt-1">₹${p.amount}.00</div>
+                <div class="text-xs text-slate-600 mt-2 border-t border-slate-200 pt-2 space-y-1 text-left">
+                  <div><span class="text-slate-400">To:</span> <strong>SΣB Academy</strong></div>
+                  <div><span class="text-slate-400">UPI:</span> sbacademy@upi</div>
+                  <div><span class="text-slate-400">From:</span> ${p.student}</div>
+                  <div><span class="text-slate-400">UTR:</span> <strong class="font-mono text-indigo-700">${p.utr}</strong></div>
+                  <div><span class="text-slate-400">Time:</span> ${p.at}</div>
+                </div>
+                <div class="mt-2 text-[10px] font-mono text-slate-400 truncate">${p.file}</div>
+              </div>
             </div>
             ${p.status === 'pending' ? `
               <div class="grid grid-cols-2 gap-2 mt-4">
