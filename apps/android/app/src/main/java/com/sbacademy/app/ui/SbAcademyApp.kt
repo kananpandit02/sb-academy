@@ -1,0 +1,192 @@
+package com.sbacademy.app.ui
+
+import android.app.Activity
+import android.view.WindowManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sbacademy.app.data.model.PaymentStatus
+import com.sbacademy.app.ui.components.FloatingGlassBottomNav
+import com.sbacademy.app.ui.components.SbSideDrawerContent
+import com.sbacademy.app.ui.components.SbTopBar
+import com.sbacademy.app.ui.screens.AnnouncementsScreen
+import com.sbacademy.app.ui.screens.ExamScreen
+import com.sbacademy.app.ui.screens.HomeScreen
+import com.sbacademy.app.ui.screens.LeaderboardScreen
+import com.sbacademy.app.ui.screens.LoginScreen
+import com.sbacademy.app.ui.screens.MyTestsScreen
+import com.sbacademy.app.ui.screens.PaymentQrScreen
+import com.sbacademy.app.ui.screens.PaymentsStatusScreen
+import com.sbacademy.app.ui.screens.ProfileScreen
+import com.sbacademy.app.ui.screens.ResultScreen
+import com.sbacademy.app.ui.screens.SeriesDetailScreen
+import com.sbacademy.app.ui.screens.SupportScreen
+import com.sbacademy.app.ui.theme.LocalSbPalette
+import com.sbacademy.app.ui.theme.SbAcademyTheme
+import kotlinx.coroutines.launch
+
+@Composable
+fun SbAcademyApp(vm: AppViewModel = viewModel()) {
+    val state by vm.state.collectAsState()
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    // Toast feedback
+    LaunchedEffect(state.toastMessage) {
+        val msg = state.toastMessage
+        if (!msg.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(msg)
+            vm.clearToast()
+        }
+    }
+
+    // Exam Focus Security: FLAG_SECURE (screenshot block) + KEEP_SCREEN_ON
+    DisposableEffect(state.screen) {
+        val window = (context as? Activity)?.window
+        if (state.screen == AppScreen.EXAM) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    SbAcademyTheme(mode = state.themeMode) {
+        val p = LocalSbPalette.current
+        val unreadAnnouncements = state.announcements.count { it.unread }
+        val hasPendingPayment = state.payments.any { it.status == PaymentStatus.PENDING }
+
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = state.screen !in listOf(AppScreen.LOGIN, AppScreen.EXAM),
+            drawerContent = {
+                SbSideDrawerContent(
+                    user = state.user,
+                    onNavigate = { target ->
+                        scope.launch { drawerState.close() }
+                        vm.navigate(target)
+                    },
+                    onFilterAccess = { access ->
+                        scope.launch { drawerState.close() }
+                        vm.setAccessFilter(access)
+                        vm.navigate(AppScreen.HOME)
+                    },
+                    onSignOut = {
+                        scope.launch { drawerState.close() }
+                        vm.signOut()
+                    }
+                )
+            }
+        ) {
+            Scaffold(
+                containerColor = p.bg,
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(p.bg)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .background(p.bg)
+                ) {
+                    val showTopBar = state.screen !in listOf(AppScreen.LOGIN, AppScreen.EXAM)
+                    val showBack = state.screen in listOf(
+                        AppScreen.DETAIL, AppScreen.PAYMENT_QR, AppScreen.RESULT,
+                        AppScreen.LEADERBOARD, AppScreen.ANNOUNCEMENTS, AppScreen.SUPPORT
+                    )
+                    val topTitle = when (state.screen) {
+                        AppScreen.HOME -> "SΣB Academy"
+                        AppScreen.MY_TESTS -> "My Tests"
+                        AppScreen.PAYMENTS -> "Payments & Status"
+                        AppScreen.PROFILE -> "Profile"
+                        AppScreen.DETAIL -> state.seriesList.find { it.id == state.selectedSeriesId }?.category?.plus(" Series") ?: "Series"
+                        AppScreen.PAYMENT_QR -> "Pay via UPI QR"
+                        AppScreen.RESULT -> "Result & Analytics"
+                        AppScreen.LEADERBOARD -> "Leaderboard"
+                        AppScreen.ANNOUNCEMENTS -> "Announcements"
+                        AppScreen.SUPPORT -> "Help & Support"
+                        else -> "SΣB Academy"
+                    }
+
+                    if (showTopBar) {
+                        SbTopBar(
+                            title = topTitle,
+                            user = state.user,
+                            unreadCount = unreadAnnouncements,
+                            showBack = showBack,
+                            onBack = {
+                                val dest = when (state.screen) {
+                                    AppScreen.PAYMENT_QR -> AppScreen.DETAIL
+                                    AppScreen.LEADERBOARD -> AppScreen.RESULT
+                                    else -> state.activeTab
+                                }
+                                vm.navigate(dest)
+                            },
+                            onOpenDrawer = { scope.launch { drawerState.open() } },
+                            onOpenAnnouncements = { vm.openAnnouncements() },
+                            onOpenProfile = { vm.navigate(AppScreen.PROFILE) }
+                        )
+                    }
+
+                    Box(modifier = Modifier.weight(1f)) {
+                        when (state.screen) {
+                            AppScreen.LOGIN -> LoginScreen(vm)
+                            AppScreen.HOME -> HomeScreen(state, vm)
+                            AppScreen.MY_TESTS -> MyTestsScreen(state, vm)
+                            AppScreen.PAYMENTS -> PaymentsStatusScreen(state, vm)
+                            AppScreen.PROFILE -> ProfileScreen(state, vm)
+                            AppScreen.DETAIL -> SeriesDetailScreen(state, vm)
+                            AppScreen.PAYMENT_QR -> PaymentQrScreen(state, vm)
+                            AppScreen.EXAM -> ExamScreen(state, vm)
+                            AppScreen.RESULT -> ResultScreen(state, vm)
+                            AppScreen.LEADERBOARD -> LeaderboardScreen(state, vm)
+                            AppScreen.ANNOUNCEMENTS -> AnnouncementsScreen(state)
+                            AppScreen.SUPPORT -> SupportScreen(vm)
+                        }
+                    }
+
+                    val showBottomNav = state.screen !in listOf(AppScreen.LOGIN, AppScreen.EXAM, AppScreen.PAYMENT_QR)
+                    if (showBottomNav) {
+                        FloatingGlassBottomNav(
+                            activeTab = state.activeTab,
+                            currentScreen = state.screen,
+                            hasPendingPayment = hasPendingPayment,
+                            onSelect = { vm.navigate(it) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

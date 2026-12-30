@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SΣB Academy — Android App UI Preview</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --sb-blue: #3B82FF;
+      --sb-purple: #8B5CF6;
+      --sb-pink: #EC4899;
+      --sb-lavender: #C4B5FD;
+      --sb-pearl: #F8FAFF;
+      --sb-navy: #081120;
+      --sb-action: #5334C8;
+    }
+    .aurora-grad {
+      background: linear-gradient(135deg, #2563eb 0%, #8B5CF6 52%, #EC4899 100%);
+    }
+    .aurora-text {
+      background: linear-gradient(135deg, #3B82FF 0%, #8B5CF6 50%, #EC4899 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    /* Phone inner theme variables */
+    .phone-light {
+      --p-bg: #F4F6FC;
+      --p-surface: #FFFFFF;
+      --p-surface-2: #EEF1FB;
+      --p-border: rgba(8, 17, 32, 0.09);
+      --p-text: #0B1222;
+      --p-muted: #5A647D;
+      --p-nav: #FFFFFF;
+      --p-pill: rgba(83, 52, 200, 0.12);
+      --p-pill-text: #5334C8;
+      --p-drawer: #FFFFFF;
+      --p-accent-grad: linear-gradient(135deg, #2563eb 0%, #8B5CF6 52%, #EC4899 100%);
+    }
+    .phone-dark {
+      --p-bg: #081120;
+      --p-surface: #111C33;
+      --p-surface-2: #172542;
+      --p-border: rgba(196, 181, 253, 0.14);
+      --p-text: #F8FAFF;
+      --p-muted: #9AA6C4;
+      --p-nav: #0C172B;
+      --p-pill: rgba(139, 92, 246, 0.24);
+      --p-pill-text: #E9D5FF;
+      --p-drawer: #0C172B;
+      --p-accent-grad: linear-gradient(135deg, #2563eb 0%, #8B5CF6 52%, #EC4899 100%);
+    }
+    .phone-amoled {
+      --p-bg: #000000;
+      --p-surface: #0A0B0F;
+      --p-surface-2: #141720;
+      --p-border: rgba(165, 243, 252, 0.16);
+      --p-text: #FFFFFF;
+      --p-muted: #94A3B8;
+      --p-nav: #050608;
+      --p-pill: rgba(59, 130, 255, 0.22);
+      --p-pill-text: #93C5FD;
+      --p-drawer: #050608;
+      --p-accent-grad: linear-gradient(135deg, #06b6d4 0%, #6366f1 55%, #a855f7 100%);
+    }
+    .phone-focus {
+      --p-bg: #071A19;
+      --p-surface: #0D2726;
+      --p-surface-2: #143735;
+      --p-border: rgba(94, 234, 212, 0.16);
+      --p-text: #F0FDFA;
+      --p-muted: #8DBEB8;
+      --p-nav: #09201F;
+      --p-pill: rgba(20, 184, 166, 0.24);
+      --p-pill-text: #99F6E4;
+      --p-drawer: #09201F;
+      --p-accent-grad: linear-gradient(135deg, #0d9488 0%, #10b981 55%, #3b82f6 100%);
+    }
+    .phone-grad { background: var(--p-accent-grad, linear-gradient(135deg, #2563eb 0%, #8B5CF6 52%, #EC4899 100%)); }
+    .phone-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+    .phone-scroll::-webkit-scrollbar-track { background: transparent; }
+    .phone-scroll::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.35); border-radius: 999px; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes slideInLeft {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(0); }
+    }
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .anim-drawer { animation: slideInLeft 0.22s ease-out forwards; }
+    .anim-sheet { animation: slideUp 0.2s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto">
+    <!-- Top Workspace Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 pb-4 mb-6 border-b border-[var(--border)]">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 shrink-0 rounded-xl overflow-hidden shadow-md">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" class="w-full h-full">
+            <defs>
+              <linearGradient id="hdrAurora" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#2563eb"/>
+                <stop offset=".5" stop-color="#9333ea"/>
+                <stop offset="1" stop-color="#db2777"/>
+              </linearGradient>
+            </defs>
+            <rect width="120" height="120" rx="25" fill="url(#hdrAurora)"/>
+            <g fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+              <path stroke="#fff" d="M33 42H20c-12 0-12 18 0 18h4c12 0 12 18 0 18H11"/>
+              <path stroke="#a5f3fc" d="M71 41H47l14 19-14 19h24"/>
+              <path stroke="#fff" d="M87 41v38h10c16 0 16-19 0-19H87m10 0c14 0 14-19 0-19H87"/>
+            </g>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold leading-tight truncate">SΣB Academy — Interactive Android App Preview</h1>
+          <p class="text-xs text-[var(--muted-foreground)]">Kotlin + Jetpack Compose v1.0 • Side Drawer + Bottom Nav • Free/Paid + UPI QR Flow</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1 p-1 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs">
+          <button onclick="setPhoneTheme('dark')" class="theme-chip px-2 py-1 rounded-lg font-medium cursor-pointer" data-theme="dark">Aurora</button>
+          <button onclick="setPhoneTheme('light')" class="theme-chip px-2 py-1 rounded-lg font-medium cursor-pointer" data-theme="light">Pearl</button>
+          <button onclick="setPhoneTheme('amoled')" class="theme-chip px-2 py-1 rounded-lg font-medium cursor-pointer" data-theme="amoled">AMOLED</button>
+          <button onclick="setPhoneTheme('focus')" class="theme-chip px-2 py-1 rounded-lg font-medium cursor-pointer" data-theme="focus">Focus</button>
+        </div>
+        <button id="simulateApproveBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white aurora-grad shadow-sm hover:opacity-90 transition cursor-pointer">
+          Simulate Admin Approve
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Split: Controls Panel + Interactive Phone -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Left: Quick Screen Jump & Specs -->
+      <aside class="lg:col-span-5 space-y-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold">Jump to Screen</h2>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)]">Clickable Mockup</span>
+          </div>
+          <div id="quickNav" class="grid grid-cols-2 gap-2">
+            <!-- Filled by JS -->
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <h2 class="text-sm font-semibold">What You Can Test Live</h2>
+          <ul class="space-y-2 text-xs text-[var(--muted-foreground)]">
+            <li class="flex gap-2"><span class="text-[var(--primary)] font-bold">1.</span><span>Tap <strong class="text-[var(--foreground)]">☰ Menu</strong> inside the phone to open the slide-out <strong class="text-[var(--foreground)]">Side Nav Drawer</strong>.</span></li>
+            <li class="flex gap-2"><span class="text-[var(--primary)] font-bold">2.</span><span>Switch between <strong class="text-[var(--foreground)]">Free / Paid</strong> and tap <strong class="text-[var(--foreground)]">Class / Exam</strong> filter chips.</span></li>
+            <li class="flex gap-2"><span class="text-[var(--primary)] font-bold">3.</span><span>Tap <strong class="text-[var(--foreground)]">Unlock ₹199</strong> on a Paid series to test the <strong class="text-[var(--foreground)]">UPI QR + Screenshot + UTR</strong> flow.</span></li>
+            <li class="flex gap-2"><span class="text-[var(--primary)] font-bold">4.</span><span>Submit a UTR, then click <strong class="text-[var(--foreground)]">Simulate Admin Approve</strong> above to watch the Paid series unlock live!</span></li>
+            <li class="flex gap-2"><span class="text-[var(--primary)] font-bold">5.</span><span>Open any Free/Demo test to try the <strong class="text-[var(--foreground)]">Live CBT Exam</strong> with timer, Question Palette & instant Result.</span></li>
+          </ul>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2.5">
+          <h2 class="text-sm font-semibold">Brand Palette (from <code class="text-xs px-1 py-0.5 rounded bg-[var(--secondary)]">tokens.json</code>)</h2>
+          <div class="grid grid-cols-3 gap-2 text-xs">
+            <div class="flex items-center gap-2"><span class="w-4 h-4 rounded-md shrink-0" style="background:#3B82FF"></span><span class="truncate">Blue #3B82FF</span></div>
+            <div class="flex items-center gap-2"><span class="w-4 h-4 rounded-md shrink-0" style="background:#8B5CF6"></span><span class="truncate">Purple #8B5CF6</span></div>
+            <div class="flex items-center gap-2"><span class="w-4 h-4 rounded-md shrink-0" style="background:#EC4899"></span><span class="truncate">Pink #EC4899</span></div>
+            <div class="flex items-center gap-2"><span class="w-4 h-4 rounded-md shrink-0" style="background:#5334C8"></span><span class="truncate">Action #5334C8</span></div>
+            <div class="flex items-center gap-2"><span class="w-4 h-4 rounded-md shrink-0 border border-[var(--border)]" style="background:#081120"></span><span class="truncate">Navy #081120</span></div>
+            <div class="flex items-center gap-2"><span class="w-4 h-4 rounded-md shrink-0 border border-[var(--border)]" style="background:#F8FAFF"></span><span class="truncate">Pearl #F8FAFF</span></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right: Android Phone Mockup -->
+      <section class="lg:col-span-7 flex justify-center">
+        <div class="w-full max-w-[390px] rounded-[42px] p-[11px] bg-[#161c2e] shadow-2xl border border-white/10">
+          <!-- Phone Screen Container -->
+          <div id="phone" class="phone-dark relative w-full h-[740px] rounded-[32px] overflow-hidden flex flex-col" style="background: var(--p-bg); color: var(--p-text);">
+            <!-- Android Status Bar -->
+            <div class="h-7 px-5 flex items-center justify-between text-xs shrink-0 select-none" style="color: var(--p-muted);">
+              <span class="font-semibold tabular-nums">7:55</span>
+              <div class="w-16 h-4 rounded-full bg-black/70"></div>
+              <div class="flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-6.36-2.36 1.42 1.42a7 7 0 0 1 9.9 0l1.41-1.42a9 9 0 0 0-12.73 0zm-2.83-2.83 1.42 1.42a11 11 0 0 1 15.56 0l1.41-1.42a13 13 0 0 0-18.39 0z"/></svg>
+                <span class="font-semibold">86%</span>
+              </div>
+            </div>
+
+            <!-- App Content Area (rendered by JS) -->
+            <div id="appBody" class="flex-1 flex flex-col min-h-0 relative overflow-hidden"></div>
+
+            <!-- Toast Notification -->
+            <div id="toast" class="hidden absolute top-14 left-4 right-4 z-50 px-3.5 py-2.5 rounded-xl text-xs font-medium text-white shadow-lg aurora-grad text-center"></div>
+
+            <!-- Android Gesture Handle -->
+            <div class="h-4 flex items-center justify-center shrink-0" style="background: var(--p-nav);">
+              <div class="w-28 h-1 rounded-full opacity-35" style="background: var(--p-text);"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Shared Brand Logo ----------
+    const LOGO_SVG = (cls = 'w-8 h-8') => `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" class="${cls} shrink-0">
+        <defs>
+          <linearGradient id="appAurora" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#2563eb"/>
+            <stop offset=".5" stop-color="#9333ea"/>
+            <stop offset="1" stop-color="#db2777"/>
+          </linearGradient>
+        </defs>
+        <rect width="120" height="120" rx="25" fill="url(#appAurora)"/>
+        <g fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+          <path stroke="#fff" d="M33 42H20c-12 0-12 18 0 18h4c12 0 12 18 0 18H11"/>
+          <path stroke="#a5f3fc" d="M71 41H47l14 19-14 19h24"/>
+          <path stroke="#fff" d="M87 41v38h10c16 0 16-19 0-19H87m10 0c14 0 14-19 0-19H87"/>
+        </g>
+      </svg>`;
+
+    // ---------- Sample Data ----------
+    const CATEGORIES = ['All', 'Class 10', 'Class 11', 'Class 12', 'WBJEE', 'JEE', 'Boards'];
+
+    const SAMPLE_QUESTIONS = [
+      {
+        id: 1,
+        q: 'If f(x) = x² + 3x + 2, what is the value of f′(2)?',
+        options: ['5', '7', '9', '12'],
+        answer: 1,
+        exp: 'f′(x) = 2x + 3, so f′(2) = 2(2) + 3 = 7.'
+      },
+      {
+        id: 2,
+        q: 'Evaluate the definite integral: ∫₀² (3x²) dx',
+        options: ['4', '6', '8', '12'],
+        answer: 2,
+        exp: 'Antiderivative is x³. Evaluating from 0 to 2 gives 2³ − 0³ = 8.'
+      },
+      {
+        id: 3,
+        q: 'For a 2×2 matrix A = [[3, 1], [2, 4]], what is det(A)?',
+        options: ['10', '12', '14', '8'],
+        answer: 0,
+        exp: 'det(A) = (3×4) − (1×2) = 12 − 2 = 10.'
+      },
+      {
+        id: 4,
+        q: 'What is lim(x→0) (sin 5x) / x ?',
+        options: ['0', '1', '5', '1/5'],
+        answer: 2,
+        exp: 'Using standard limit lim(u→0) sin(u)/u = 1, answer is 5.'
+      },
+      {
+        id: 5,
+        q: 'The sum of the roots of 2x² − 10x + 7 = 0 is:',
+        options: ['7/2', '5', '−5', '10'],
+        answer: 1,
+        exp: 'Sum of roots = −b/a = 10/2 = 5.'
+      }
+    ];
+
+    // ---------- App State ----------
+    const state = {
+      screen: 'home',        // login | home | mytests | payments | profile | detail | payment | exam | result | announcements | support
+      tab: 'home',           // home | mytests | payments | profile
+      drawerOpen: false,
+      theme: 'dark',         // dark | light | amoled | focus
+      accessTab: 'free',     // free | paid
+      category: 'All',
+      search: '',
+      selectedSeriesId: 's-wbjee',
+      language: 'EN',
+      // Premium features
+      streakDays: 5,
+      dailyDone: 1,
+      dailyGoal: 2,
+      fontSizeIdx: 1,        // 0 = sm, 1 = md, 2 = lg
+      isOnline: true,
+      bookmarks: { 2: true },
+      shareModalOpen: false,
+      // Payment form
+      utrInput: '',
+      screenshotName: '',
+      // Exam state
+      examTitle: 'Algebra & Calculus Demo',
+      qIndex: 0,
+      answers: {},
+      marked: {},
+      timerSec: 2700,
+      paletteOpen: false,
+      showSolutions: false,
+      lastScore: null,
+      openFaq: 0,
+      supportCat: 'Payment Issue',
+      supportMsg: '',
+      lbScope: 'test',       // test | series
+      lbTestIdx: 0,
+      // Series list
+      series: [
+        {
+          id: 's-c12-free',
+          title: 'HS Class 12 Math Starter',
+          category: 'Class 12',
+          tags: ['Class 12', 'Boards'],
+          access: 'free',
+          price: 0,
+          testsCount: 5,
+          duration: '45 min',
+          completed: 2,
+          demoAvailable: true,
+          desc: 'Curated chapter-wise free practice tests covering Relations, Matrices, Continuity & Integrals.'
+        },
+        {
+          id: 's-c10-free',
+          title: 'Madhyamik Class 10 Mock',
+          category: 'Class 10',
+          tags: ['Class 10', 'Boards'],
+          access: 'free',
+          price: 0,
+          testsCount: 4,
+          duration: '60 min',
+          completed: 1,
+          demoAvailable: true,
+          desc: 'Free board-pattern mock tests with instant auto-scoring and step-by-step solutions.'
+        },
+        {
+          id: 's-wbjee',
+          title: 'WBJEE 2026 Mega Test Series',
+          category: 'WBJEE',
+          tags: ['WBJEE', 'Class 12'],
+          access: 'paid',
+          price: 199,
+          testsCount: 15,
+          duration: '90 min',
+          completed: 0,
+          demoAvailable: true,
+          status: 'locked', // locked | pending | unlocked
+          desc: '15 full-length exam-pattern CBT tests with rank prediction, topic analytics & detailed solutions.'
+        },
+        {
+          id: 's-jee',
+          title: 'JEE Main Mathematics Pro',
+          category: 'JEE',
+          tags: ['JEE', 'Class 12'],
+          access: 'paid',
+          price: 299,
+          testsCount: 20,
+          duration: '60 min',
+          completed: 4,
+          demoAvailable: true,
+          status: 'unlocked',
+          desc: 'High-difficulty JEE Main mock tests with negative marking simulation and solution breakdowns.'
+        },
+        {
+          id: 's-c11-paid',
+          title: 'Class 11 Full Syllabus Series',
+          category: 'Class 11',
+          tags: ['Class 11', 'Boards'],
+          access: 'paid',
+          price: 149,
+          testsCount: 10,
+          duration: '60 min',
+          completed: 0,
+          demoAvailable: true,
+          status: 'pending',
+          desc: 'Complete Trigonometry, Coordinate Geometry, Limits & Probability test pack.'
+        }
+      ],
+      payments: [
+        {
+          id: 'pay-101',
+          seriesId: 's-c11-paid',
+          seriesTitle: 'Class 11 Full Syllabus Series',
+          amount: 149,
+          utr: '436512908411',
+          date: 'Today, 6:40 PM',
+          status: 'pending',
+          note: 'Admin is verifying your screenshot & UTR.'
+        },
+        {
+          id: 'pay-102',
+          seriesId: 's-jee',
+          seriesTitle: 'JEE Main Mathematics Pro',
+          amount: 299,
+          utr: '436100239845',
+          date: '24 Dec 2026',
+          status: 'approved',
+          note: 'Verified by Admin. Series unlocked.'
+        },
+        {
+          id: 'pay-103',
+          seriesId: 's-wbjee',
+          seriesTitle: 'WBJEE 2026 Mega Test Series',
+          amount: 199,
+          utr: '435998112004',
+          date: '20 Dec 2026',
+          status: 'rejected',
+          note: 'Screenshot blurry — UTR could not be matched. Please re-submit.'
+        }
+      ],
+      announcements: [
+        { id: 1, title: 'WBJEE 2026 Mock #1 Live!', body: 'Attempt the free demo test before Sunday 8 PM to see your live rank.', time: '2h ago', unread: true },
+        { id: 2, title: 'HS Class 12 Integral Solutions Added', body: 'Detailed step-by-step solutions are now available inside the Result screen.', time: '1d ago', unread: true },
+        { id: 3, title: 'UPI Verification Window', body: 'Manual payment proofs are verified daily between 9 AM and 10 PM.', time: '3d ago', unread: false }
+      ]
+    };
+
+    // ---------- Helpers ----------
+    let timerInterval = null;
+    function startExamTimer() {
+      stopExamTimer();
+      timerInterval = setInterval(() => {
+        if (state.screen !== 'exam') return stopExamTimer();
+        if (state.timerSec > 0) {
+          state.timerSec -= 1;
+          const el = document.getElementById('examTimer');
+          if (el) el.textContent = formatTime(state.timerSec);
+        }
+      }, 1000);
+    }
+    function stopExamTimer() {
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    }
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+    function getSelectedSeries() {
+      return state.series.find(s => s.id === state.selectedSeriesId) || state.series[0];
+    }
+
+    // ---------- Quick Jump Bar ----------
+    const QUICK_SCREENS = [
+      { id: 'login', label: '1. Google Login' },
+      { id: 'home', label: '2. Home (Catalog)' },
+      { id: 'detail', label: '3. Series Detail' },
+      { id: 'payment', label: '4. UPI QR Payment' },
+      { id: 'payments', label: '5. Payment Status' },
+      { id: 'exam', label: '6. Live CBT Exam' },
+      { id: 'result', label: '7. Result & Analytics' },
+      { id: 'announcements', label: '8. Announcements' },
+      { id: 'profile', label: '9. Profile' },
+      { id: 'support', label: '10. Help & FAQ' },
+      { id: 'leaderboard', label: '11. Leaderboard' },
+      { id: 'drawer', label: '☰ Open Side Drawer' }
+    ];
+
+    function renderQuickNav() {
+      const el = document.getElementById('quickNav');
+      el.innerHTML = QUICK_SCREENS.map(s => {
+        const active = (s.id === 'drawer' && state.drawerOpen) || state.screen === s.id;
+        return `<button onclick="jumpScreen('${s.id}')" class="px-2.5 py-2 rounded-xl border text-left text-xs font-medium transition cursor-pointer ${
+          active
+            ? 'border-transparent text-white aurora-grad shadow-sm'
+            : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)]'
+        }">${s.label}</button>`;
+      }).join('');
+    }
+
+    window.jumpScreen = function(id) {
+      if (id === 'drawer') {
+        if (state.screen === 'login' || state.screen === 'exam') state.screen = 'home';
+        state.drawerOpen = true;
+        render();
+        return;
+      }
+      state.drawerOpen = false;
+      state.screen = id;
+      if (['home', 'mytests', 'payments', 'profile'].includes(id)) state.tab = id;
+      if (id === 'detail' && !state.selectedSeriesId) state.selectedSeriesId = 's-wbjee';
+      if (id === 'payment') state.selectedSeriesId = 's-wbjee';
+      if (id === 'exam') { state.qIndex = 0; state.timerSec = 2700; startExamTimer(); }
+      else stopExamTimer();
+      if (id === 'result' && !state.lastScore) {
+        state.lastScore = { correct: 4, wrong: 1, skipped: 0, total: 5, timeUsed: '08:14' };
+      }
+      render();
+    };
+
+    // ---------- UI Pieces ----------
+    function renderTopBar(title = 'SΣB Academy', showBack = false, backTo = 'home') {
+      const unread = state.announcements.filter(a => a.unread).length;
+      return `
+        <div class="h-14 px-3 flex items-center justify-between border-b shrink-0 backdrop-blur-md" style="background: color-mix(in srgb, var(--p-nav) 82%, transparent); border-color: var(--p-border);">
+          <div class="flex items-center gap-2.5 min-w-0">
+            ${showBack
+              ? `<button onclick="jumpScreen('${backTo}')" class="w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer" style="background: var(--p-surface-2);" aria-label="Back">
+                   <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                 </button>`
+              : `<button onclick="toggleDrawer(true)" class="w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer" style="background: var(--p-surface-2);" aria-label="Open menu">
+                   <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+                 </button>`
+            }
+            ${!showBack ? LOGO_SVG('w-7 h-7') : ''}
+            <span class="font-bold text-sm truncate">${title}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openAnnouncements()" class="relative w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer" style="background: var(--p-surface-2);" aria-label="Announcements">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5m6 0a3 3 0 1 1-6 0"/></svg>
+              ${unread > 0 ? `<span class="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-pink-500 ring-2" style="--tw-ring-color: var(--p-nav)"></span>` : ''}
+            </button>
+            <button onclick="jumpScreen('profile')" class="w-9 h-9 rounded-xl phone-grad text-white text-xs font-extrabold flex items-center justify-center shadow-sm cursor-pointer" aria-label="Profile">AD</button>
+          </div>
+        </div>`;
+    }
+
+    function renderBottomNav() {
+      const hasPending = state.payments.some(p => p.status === 'pending');
+      const items = [
+        { id: 'home', label: 'Home', icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/>' },
+        { id: 'mytests', label: 'Tests', icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 9 2 2 4-4"/>' },
+        { id: 'payments', label: 'Payments', dot: hasPending, icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h3m-5 4h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2z"/>' },
+        { id: 'profile', label: 'Profile', icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM4 21a8 8 0 0 1 16 0"/>' }
+      ];
+      return `
+        <div class="px-3 pb-2 pt-1 shrink-0" style="background: transparent;">
+          <nav class="h-[62px] px-2 rounded-3xl border shadow-xl flex items-center justify-around backdrop-blur-md" style="background: color-mix(in srgb, var(--p-nav) 88%, transparent); border-color: var(--p-border);">
+            ${items.map(it => {
+              const active = state.tab === it.id && ['home', 'mytests', 'payments', 'profile'].includes(state.screen);
+              return `
+                <button onclick="jumpScreen('${it.id}')" class="relative flex flex-col items-center justify-center gap-0.5 flex-1 py-1.5 rounded-2xl transition-all duration-200 cursor-pointer ${
+                  active ? 'phone-grad text-white shadow-md scale-[1.03]' : ''
+                }" style="${active ? '' : 'color: var(--p-muted);'}">
+                  <div class="relative">
+                    <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="${active ? '2.2' : '1.8'}" viewBox="0 0 24 24">${it.icon}</svg>
+                    ${it.dot && !active ? `<span class="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-amber-400 ring-2" style="--tw-ring-color: var(--p-nav)"></span>` : ''}
+                  </div>
+                  <span class="text-xs leading-none font-${active ? 'bold' : 'medium'}">${it.label}</span>
+                </button>`;
+            }).join('')}
+          </nav>
+        </div>`;
+    }
+
+    function renderSideDrawer() {
+      if (!state.drawerOpen) return '';
+      const drawerItems = [
+        { label: 'Home Catalog', action: "drawerGo('home')", icon: '🏠' },
+        { label: 'Free Test Series', action: "drawerFilter('free')", icon: '🟢' },
+        { label: 'Paid Test Series', action: "drawerFilter('paid')", icon: '💎' },
+        { label: 'My Tests & Progress', action: "drawerGo('mytests')", icon: '📝' },
+        { label: 'Payments & UPI Status', action: "drawerGo('payments')", icon: '💳' },
+        { label: 'Result & Analytics', action: "drawerGo('result')", icon: '📊' },
+        { label: 'Test Leaderboard', action: "drawerGo('leaderboard')", icon: '🏆' },
+        { label: 'Announcements', action: "drawerGo('announcements')", icon: '🔔' },
+        { label: 'Help & Support / FAQ', action: "drawerGo('support')", icon: '❓' },
+        { label: 'Profile & Language', action: "drawerGo('profile')", icon: '⚙️' }
+      ];
+      return `
+        <div class="absolute inset-0 z-40 flex">
+          <div class="anim-drawer w-[275px] h-full flex flex-col border-r shadow-2xl" style="background: var(--p-drawer); border-color: var(--p-border);">
+            <!-- Drawer Aurora Header -->
+            <div class="aurora-grad p-4 text-white">
+              <div class="flex items-center justify-between mb-3">
+                ${LOGO_SVG('w-11 h-11 ring-2 ring-white/30 rounded-2xl')}
+                <button onclick="toggleDrawer(false)" class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-sm cursor-pointer">✕</button>
+              </div>
+              <div class="font-bold text-sm">SΣB Academy</div>
+              <div class="text-xs text-white/85">Beyond the Blackboard.</div>
+              <div class="mt-3 pt-2.5 border-t border-white/20 flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-full bg-white/25 flex items-center justify-center text-xs font-bold">AD</div>
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold truncate">Aarav Das</div>
+                  <div class="text-xs text-white/80 truncate">aarav.das@gmail.com</div>
+                </div>
+              </div>
+            </div>
+            <!-- Drawer Links -->
+            <div class="flex-1 overflow-y-auto phone-scroll p-2.5 space-y-1">
+              ${drawerItems.map(i => `
+                <button onclick="${i.action}" class="w-full px-3 py-2.5 rounded-xl flex items-center gap-3 text-xs font-medium hover:opacity-85 transition cursor-pointer text-left" style="background: transparent; color: var(--p-text);" onmouseover="this.style.background='var(--p-surface-2)'" onmouseout="this.style.background='transparent'">
+                  <span class="text-sm">${i.icon}</span>
+                  <span>${i.label}</span>
+                </button>`).join('')}
+            </div>
+            <!-- Drawer Footer -->
+            <div class="p-3 border-t flex items-center justify-between" style="border-color: var(--p-border);">
+              <button onclick="drawerGo('login')" class="text-xs font-semibold text-pink-500 cursor-pointer">Sign Out</button>
+              <span class="text-xs" style="color: var(--p-muted);">v1.0</span>
+            </div>
+          </div>
+          <div onclick="toggleDrawer(false)" class="flex-1 bg-black/50"></div>
+        </div>`;
+    }
+
+    // ---------- Screen Renderers ----------
+    function screenLogin() {
+      return `
+        <div class="flex-1 flex flex-col justify-between p-6 text-center relative overflow-hidden">
+          <div class="absolute -top-20 -right-20 w-56 h-56 rounded-full opacity-25 blur-3xl aurora-grad"></div>
+          <div class="absolute -bottom-24 -left-20 w-64 h-64 rounded-full opacity-20 blur-3xl aurora-grad"></div>
+
+          <div class="pt-12 flex flex-col items-center relative z-10">
+            <div class="p-1 rounded-[28px] aurora-grad shadow-xl mb-5">
+              ${LOGO_SVG('w-20 h-20')}
+            </div>
+            <h2 class="text-2xl font-extrabold tracking-tight">SΣB Academy</h2>
+            <p class="text-xs mt-1.5" style="color: var(--p-muted);">Beyond the Blackboard. Beyond Boundaries.</p>
+            <div class="mt-6 flex flex-wrap justify-center gap-2 text-xs">
+              <span class="px-2.5 py-1 rounded-full" style="background: var(--p-surface); border: 1px solid var(--p-border);">Free & Paid Tests</span>
+              <span class="px-2.5 py-1 rounded-full" style="background: var(--p-surface); border: 1px solid var(--p-border);">Live Timer</span>
+              <span class="px-2.5 py-1 rounded-full" style="background: var(--p-surface); border: 1px solid var(--p-border);">Instant Results</span>
+            </div>
+          </div>
+
+          <div class="space-y-4 relative z-10 pb-4">
+            <div class="p-4 rounded-2xl text-left space-y-2" style="background: var(--p-surface); border: 1px solid var(--p-border);">
+              <div class="text-xs font-semibold">Fast 1-Tap Access</div>
+              <p class="text-xs" style="color: var(--p-muted);">Sign in directly with Google. No password, no long form — jump straight into your test series.</p>
+              <button onclick="googleLogin()" class="mt-2 w-full py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-2.5 bg-white text-[#1f2937] shadow-md hover:opacity-95 transition cursor-pointer">
+                <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.4H12v4.6h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.9-5H1.1v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.1 14.2a7.2 7.2 0 0 1 0-4.4V6.7H1.1a12 12 0 0 0 0 10.6l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5A12 12 0 0 0 1.1 6.7l4 3.1c1-2.9 3.7-5 6.9-5z"/></svg>
+                Continue with Google
+              </button>
+            </div>
+            <p class="text-xs" style="color: var(--p-muted);">English • বাংলা • हिन्दी</p>
+          </div>
+        </div>`;
+    }
+
+    function screenHome() {
+      const filtered = state.series.filter(s => {
+        const matchAccess = s.access === state.accessTab;
+        const matchCat = state.category === 'All' || s.tags.includes(state.category);
+        const matchSearch = !state.search.trim() || s.title.toLowerCase().includes(state.search.toLowerCase());
+        return matchAccess && matchCat && matchSearch;
+      });
+      return `
+        ${renderTopBar('SΣB Academy')}
+        <div class="flex-1 overflow-y-auto phone-scroll p-3.5 space-y-3.5">
+          <!-- Welcome & Streak Banner -->
+          <div class="phone-grad rounded-2xl p-3.5 text-white shadow-md space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs text-white/85">Welcome back, Aarav 👋</div>
+                <div class="text-sm font-bold mt-0.5">🔥 ${state.streakDays}-Day Streak • ${state.dailyDone}/${state.dailyGoal} Today</div>
+              </div>
+              <button onclick="openExam('Daily Practice Mini Test')" class="px-3 py-1.5 rounded-xl bg-white text-[#5334C8] text-xs font-bold shrink-0 cursor-pointer">Start</button>
+            </div>
+            <div class="h-1.5 rounded-full bg-white/25 overflow-hidden">
+              <div class="h-full bg-white rounded-full" style="width: ${Math.min(100, Math.round((state.dailyDone / state.dailyGoal) * 100))}%"></div>
+            </div>
+          </div>
+
+          <!-- Resume Ongoing Test -->
+          <button onclick="openExam('Calculus Mock #2')" class="w-full px-3 py-2 rounded-xl border flex items-center justify-between text-left cursor-pointer" style="background: var(--p-surface); border-color: var(--p-border);">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+              <span class="text-xs font-semibold truncate">Resume: Calculus Mock #2</span>
+            </div>
+            <span class="text-xs font-bold shrink-0 ml-2" style="color: var(--p-pill-text);">18:20 →</span>
+          </button>
+
+          <!-- Search -->
+          <div class="flex items-center gap-2 px-3 py-2 rounded-xl border" style="background: var(--p-surface); border-color: var(--p-border);">
+            <svg class="w-4 h-4 shrink-0" style="color: var(--p-muted);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0z"/></svg>
+            <input type="text" value="${state.search}" oninput="setSearch(this.value)" placeholder="Search test series..." class="w-full bg-transparent text-xs outline-none" style="color: var(--p-text);" />
+          </div>
+
+          <!-- Category Chips (Class / Exam / Category) -->
+          <div class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            ${CATEGORIES.map(c => {
+              const active = state.category === c;
+              return `<button onclick="setCategory('${c}')" class="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
+                active ? 'text-white aurora-grad' : ''
+              }" style="${active ? '' : 'background: var(--p-surface); border: 1px solid var(--p-border); color: var(--p-muted);'}">${c}</button>`;
+            }).join('')}
+          </div>
+
+          <!-- Free / Paid Segmented Control -->
+          <div class="grid grid-cols-2 gap-1 p-1 rounded-xl border" style="background: var(--p-surface); border-color: var(--p-border);">
+            <button onclick="setAccessTab('free')" class="py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+              state.accessTab === 'free' ? 'text-white aurora-grad shadow-sm' : ''
+            }" style="${state.accessTab === 'free' ? '' : 'color: var(--p-muted);'}">Free Tests</button>
+            <button onclick="setAccessTab('paid')" class="py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+              state.accessTab === 'paid' ? 'text-white aurora-grad shadow-sm' : ''
+            }" style="${state.accessTab === 'paid' ? '' : 'color: var(--p-muted);'}">Paid Series</button>
+          </div>
+
+          <!-- Series Cards -->
+          <div class="space-y-2.5 pb-2">
+            ${filtered.length === 0
+              ? `<div class="p-6 rounded-2xl text-center text-xs" style="background: var(--p-surface); border: 1px dashed var(--p-border); color: var(--p-muted);">No ${state.accessTab} test series found for "${state.category}".</div>`
+              : filtered.map(s => renderSeriesCard(s)).join('')
+            }
+          </div>
+        </div>
+        ${renderBottomNav()}`;
+    }
+
+    function renderSeriesCard(s) {
+      let badge = '';
+      let cta = '';
+      let progress = '';
+      if (s.access === 'free') {
+        badge = `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400">FREE</span>`;
+        cta = `<button onclick="openDetail('${s.id}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white aurora-grad cursor-pointer">Open →</button>`;
+        const pct = Math.round((s.completed / s.testsCount) * 100);
+        progress = `<div class="mt-2.5"><div class="h-1.5 rounded-full overflow-hidden" style="background: var(--p-surface-2);"><div class="h-full aurora-grad" style="width:${pct}%"></div></div><div class="text-xs mt-1" style="color: var(--p-muted);">${s.completed}/${s.testsCount} tests completed</div></div>`;
+      } else if (s.status === 'unlocked') {
+        badge = `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-teal-500/15 text-teal-400">UNLOCKED</span>`;
+        cta = `<button onclick="openDetail('${s.id}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white aurora-grad cursor-pointer">Continue →</button>`;
+        const pct = Math.round((s.completed / s.testsCount) * 100);
+        progress = `<div class="mt-2.5"><div class="h-1.5 rounded-full overflow-hidden" style="background: var(--p-surface-2);"><div class="h-full bg-teal-400" style="width:${pct}%"></div></div><div class="text-xs mt-1" style="color: var(--p-muted);">${s.completed}/${s.testsCount} tests completed</div></div>`;
+      } else if (s.status === 'pending') {
+        badge = `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400">PENDING</span>`;
+        cta = `<button onclick="jumpScreen('payments')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-400 cursor-pointer">View Status</button>`;
+      } else {
+        badge = `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-pink-500/15 text-pink-400">₹${s.price}</span>`;
+        cta = `<button onclick="openPayment('${s.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold text-white aurora-grad cursor-pointer">🔒 Unlock ₹${s.price}</button>`;
+      }
+      return `
+        <div class="p-3.5 rounded-2xl border transition" style="background: var(--p-surface); border-color: var(--p-border);">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${badge}
+              ${s.tags.map(t => `<span class="text-xs px-2 py-0.5 rounded-md" style="background: var(--p-surface-2); color: var(--p-muted);">${t}</span>`).join('')}
+            </div>
+          </div>
+          <div onclick="openDetail('${s.id}')" class="font-bold text-sm cursor-pointer">${s.title}</div>
+          <div class="text-xs mt-1" style="color: var(--p-muted);">${s.testsCount} Tests • ${s.duration} each${s.access === 'paid' && s.status !== 'unlocked' ? ' • 1 Free Demo' : ''}</div>
+          ${progress}
+          <div class="mt-3 flex items-center justify-between">
+            <button onclick="openDetail('${s.id}')" class="text-xs font-medium cursor-pointer" style="color: var(--p-muted);">View syllabus</button>
+            ${cta}
+          </div>
+        </div>`;
+    }
+
+    function screenDetail() {
+      const s = getSelectedSeries();
+      const locked = s.access === 'paid' && s.status !== 'unlocked';
+      const tests = [
+        { name: 'Test 1 — Foundation Demo', meta: '30 Qs • 45 min', demo: true, done: false },
+        { name: 'Test 2 — Calculus Core', meta: '40 Qs • 60 min', demo: false, done: s.completed >= 1 },
+        { name: 'Test 3 — Matrices & Vectors', meta: '40 Qs • 60 min', demo: false, done: s.completed >= 2 },
+        { name: 'Test 4 — Full Syllabus Mock 1', meta: '50 Qs • 90 min', demo: false, done: false }
+      ];
+      return `
+        ${renderTopBar(s.category + ' Series', true, 'home')}
+        <div class="flex-1 overflow-y-auto phone-scroll p-3.5 space-y-3.5">
+          <div class="aurora-grad p-4 rounded-2xl text-white">
+            <div class="flex items-center gap-2 mb-1.5">
+              <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-white/20">${s.access === 'free' ? 'FREE' : s.status === 'unlocked' ? 'UNLOCKED' : '₹' + s.price}</span>
+              <span class="text-xs text-white/85">${s.tags.join(' • ')}</span>
+            </div>
+            <h2 class="text-base font-extrabold leading-snug">${s.title}</h2>
+            <p class="text-xs text-white/85 mt-1.5">${s.desc}</p>
+          </div>
+
+          <div class="text-xs font-bold uppercase tracking-wider px-0.5" style="color: var(--p-muted);">Tests Included (${s.testsCount})</div>
+          <div class="space-y-2.5">
+            ${tests.map(t => {
+              const canOpen = !locked || t.demo;
+              return `
+                <div class="p-3 rounded-2xl border flex items-center justify-between gap-2" style="background: var(--p-surface); border-color: var(--p-border);">
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold truncate">${t.name}</div>
+                    <div class="text-xs mt-0.5 flex items-center gap-2" style="color: var(--p-muted);">
+                      <span>${t.meta}</span>
+                      ${t.demo && locked ? `<span class="text-emerald-400 font-semibold">• Free Demo</span>` : ''}
+                      ${t.done ? `<span class="text-teal-400 font-semibold">• Done</span>` : ''}
+                    </div>
+                  </div>
+                  ${t.done
+                    ? `<button onclick="jumpScreen('result')" class="px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 cursor-pointer" style="background: var(--p-surface-2); color: var(--p-text);">Result</button>`
+                    : canOpen
+                      ? `<button onclick="openExam('${t.name}')" class="px-3 py-1.5 rounded-xl text-xs font-bold text-white aurora-grad shrink-0 cursor-pointer">Start</button>`
+                      : `<span class="px-2.5 py-1.5 rounded-xl text-xs shrink-0" style="background: var(--p-surface-2); color: var(--p-muted);">🔒 Locked</span>`
+                  }
+                </div>`;
+            }).join('')}
+          </div>
+        </div>
+        ${locked
+          ? `<div class="p-3 border-t flex items-center justify-between gap-3 shrink-0" style="background: var(--p-nav); border-color: var(--p-border);">
+               <div>
+                 <div class="text-xs" style="color: var(--p-muted);">Full Series Price</div>
+                 <div class="text-base font-extrabold">₹${s.price}</div>
+               </div>
+               ${s.status === 'pending'
+                 ? `<button onclick="jumpScreen('payments')" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-400 cursor-pointer">Verification Pending →</button>`
+                 : `<button onclick="openPayment('${s.id}')" class="flex-1 py-2.5 rounded-xl text-xs font-bold text-white aurora-grad shadow-md cursor-pointer">Unlock via UPI QR</button>`
+               }
+             </div>`
+          : renderBottomNav()
+        }`;
+    }
+
+    function screenPayment() {
+      const s = getSelectedSeries();
+      return `
+        ${renderTopBar('Pay via UPI QR', true, 'detail')}
+        <div class="flex-1 overflow-y-auto phone-scroll p-3.5 space-y-3">
+          <!-- Order Summary -->
+          <div class="p-3 rounded-2xl border flex items-center justify-between" style="background: var(--p-surface); border-color: var(--p-border);">
+            <div class="min-w-0">
+              <div class="text-xs" style="color: var(--p-muted);">Unlocking Series</div>
+              <div class="text-xs font-bold truncate">${s.title}</div>
+            </div>
+            <div class="text-base font-extrabold aurora-text shrink-0">₹${s.price}</div>
+          </div>
+
+          <!-- QR Card -->
+          <div class="p-4 rounded-2xl border flex flex-col items-center text-center" style="background: var(--p-surface); border-color: var(--p-border);">
+            <div class="text-xs font-semibold mb-2">1. Scan QR & Pay Exact Amount</div>
+            <div class="p-2.5 bg-white rounded-2xl shadow-sm">
+              <!-- Clean Vector Placeholder QR -->
+              <svg viewBox="0 0 120 120" class="w-32 h-32">
+                <rect width="120" height="120" fill="#fff"/>
+                <rect x="8" y="8" width="32" height="32" rx="4" fill="#081120"/><rect x="14" y="14" width="20" height="20" rx="2" fill="#fff"/><rect x="18" y="18" width="12" height="12" fill="#5334C8"/>
+                <rect x="80" y="8" width="32" height="32" rx="4" fill="#081120"/><rect x="86" y="14" width="20" height="20" rx="2" fill="#fff"/><rect x="90" y="18" width="12" height="12" fill="#5334C8"/>
+                <rect x="8" y="80" width="32" height="32" rx="4" fill="#081120"/><rect x="14" y="86" width="20" height="20" rx="2" fill="#fff"/><rect x="18" y="90" width="12" height="12" fill="#5334C8"/>
+                <rect x="48" y="12" width="8" height="8" fill="#081120"/><rect x="60" y="12" width="8" height="8" fill="#081120"/><rect x="48" y="28" width="12" height="8" fill="#8B5CF6"/><rect x="64" y="28" width="8" height="12" fill="#081120"/>
+                <rect x="12" y="48" width="12" height="8" fill="#081120"/><rect x="30" y="48" width="8" height="12" fill="#081120"/><rect x="48" y="48" width="24" height="24" rx="5" fill="#5334C8"/><rect x="54" y="54" width="12" height="12" rx="2" fill="#fff"/>
+                <rect x="80" y="48" width="8" height="12" fill="#081120"/><rect x="94" y="52" width="16" height="8" fill="#081120"/>
+                <rect x="12" y="64" width="16" height="8" fill="#081120"/><rect x="80" y="68" width="12" height="8" fill="#EC4899"/><rect x="98" y="68" width="12" height="12" fill="#081120"/>
+                <rect x="48" y="84" width="12" height="8" fill="#081120"/><rect x="68" y="84" width="8" height="16" fill="#081120"/><rect x="84" y="88" width="24" height="8" fill="#081120"/><rect x="48" y="100" width="16" height="10" fill="#081120"/><rect x="84" y="102" width="12" height="8" fill="#8B5CF6"/><rect x="102" y="102" width="8" height="8" fill="#081120"/>
+              </svg>
+            </div>
+            <div class="mt-2.5 flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs" style="background: var(--p-surface-2);">
+              <span class="font-mono font-semibold">sbacademy@upi</span>
+              <button onclick="showToast('UPI ID copied: sbacademy@upi')" class="text-xs font-bold aurora-text cursor-pointer">Copy</button>
+            </div>
+          </div>
+
+          <!-- Form -->
+          <div class="p-3.5 rounded-2xl border space-y-3" style="background: var(--p-surface); border-color: var(--p-border);">
+            <div>
+              <label class="text-xs font-semibold block mb-1">2. UTR / Reference Number (12 digits)</label>
+              <input id="utrField" type="text" maxlength="12" value="${state.utrInput}" oninput="state.utrInput=this.value" placeholder="e.g. 436512908411" class="w-full px-3 py-2 rounded-xl border bg-transparent text-xs font-mono outline-none" style="border-color: var(--p-border); color: var(--p-text);" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold block mb-1">3. Upload Payment Screenshot</label>
+              <label class="w-full p-3 rounded-xl border border-dashed flex items-center justify-center gap-2 text-xs cursor-pointer" style="border-color: var(--p-border); background: var(--p-surface-2); color: var(--p-muted);">
+                <span>📎</span>
+                <span>${state.screenshotName || 'Tap to attach screenshot (JPG/PNG)'}</span>
+                <input type="file" accept="image/*" class="hidden" onchange="pickScreenshot(this)" />
+              </label>
+            </div>
+            <button onclick="submitPayment('${s.id}')" class="w-full py-2.5 rounded-xl text-xs font-bold text-white aurora-grad shadow-md cursor-pointer">Submit for Verification</button>
+            <p class="text-xs text-center" style="color: var(--p-muted);">Admin verifies manually. Duplicate UTRs are automatically blocked.</p>
+          </div>
+        </div>`;
+    }
+
+    function screenPayments() {
+      const styleMap = {
+        pending: 'bg-amber-500/15 text-amber-400',
+        approved: 'bg-emerald-500/15 text-emerald-400',
+        rejected: 'bg-pink-500/15 text-pink-400'
+      };
+      return `
+        ${renderTopBar('Payments & Status')}
+        <div class="flex-1 overflow-y-auto phone-scroll p-3.5 space-y-2.5">
+          <div class="text-xs" style="color: var(--p-muted);">Track your UPI payment proofs. Approved series unlock automatically.</div>
+          ${state.payments.map(p => `
+            <div class="p-3.5 rounded-2xl border space-y-2" style="background: var(--p-surface); border-color: var(--p-border);">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold truncate">${p.seriesTitle}</div>
+                  <div class="text-xs mt-0.5 font-mono" style="color: var(--p-muted);">UTR: ${p.utr} • ${p.date}</div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-xs font-bold uppercase shrink-0 ${styleMap[p.status]}">${p.status}</span>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t text-xs" style="border-color: var(--p-border);">
+                <span style="color: var(--p-muted);">${p.note}</span>
+                <span class="font-bold shrink-0 ml-2">₹${p.amount}</span>
+              </div>
+              ${p.status === 'rejected'
+                ? `<button onclick="openPayment('${p.seriesId}')" class="w-full py-1.5 rounded-xl text-xs font-bold text-white aurora-grad cursor-pointer">Re-submit Proof</button>`
+                : ''
+              }
+            </div>`).join('')}
+        </div>
+        ${renderBottomNav()}`;
+    }
+
+    function screenMyTests() {
+      const unlockedOrFree = state.series.filter(s => s.access === 'free' || s.status === 'unlocked');
+      return `
+        ${renderTopBar('My Tests')}
+        <div class="flex-1 overflow-y-auto phone-scroll p-3.5 space-y-3">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="p-3 rounded-2xl border" style="background: var(--p-surface); border-color: var(--p-border);">
+              <div class="text-xs" style="color: var(--p-muted);">Attempted</div>
+              <div class="text-xl font-extrabold mt-0.5">7</div>
+            </div>
+            <div class="p-3 rounded-2xl border" style="background: var(--p-surface); border-color: var(--p-border);">
+              <div class="text-xs" style="color: var(--p-muted);">Avg. Accuracy</div>
+              <div class="text-xl font-extrabold mt-0.5 aurora-text">82%</div>
+            </div>
+          </div>
+          <div class="text-xs font-bold uppercase tracking-wider" style="color: var(--p-muted);">Your Active Series</div>
+          ${unlockedOrFree.map(s => renderSeriesCard(s)).join('')}
+        </div>
+        ${renderBottomNav()}`;
+    }
+
+    function screenExam() {
+      const q = SAMPLE_QUESTIONS[state.qIndex];
+      const chosen = state.answers[q.id];
+      const isMarked = !!state.marked[q.id];
+      return `
+        <div class="h-14 px-3 flex items-center justify-between border-b shrink-0" style="background: var(--p-nav); border-color: var(--p-border);">
+          <div>
+            <div class="text-xs font-bold truncate max-w-[165px]">${state.examTitle}</div>
+            <div class="text-xs flex items-center gap-1.5" style="color: var(--p-muted);">
+              <span>Q ${state.qIndex + 1}/${SAMPLE_QUESTIONS.length}</span>
+              <button onclick="state.isOnline=!state.isOnline; showToast(state.isOnline ? 'Synced with server' : 'Offline mode — answers saved locally'); render();" class="px-1.5 py-0.2 rounded font-semibold cursor-pointer ${state.isOnline ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}">
+                ${state.isOnline ? '● Synced' : '● Offline'}
+              </button>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="cycleFont()" class="px-2 h-8 rounded-lg text-xs font-bold cursor-pointer" style="background: var(--p-surface-2); color: var(--p-text);" title="Font size">${['A-', 'A', 'A+'][state.fontSizeIdx]}</button>
+            <span id="examTimer" class="px-2 py-1 rounded-lg font-mono text-xs font-bold bg-pink-500/15 text-pink-400 tabular-nums">${formatTime(state.timerSec)}</span>
+            <button onclick="state.paletteOpen=!state.paletteOpen; render();" class="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer" style="background: var(--p-surface-2);" title="Question Palette">⋮⋮</button>
+          </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto phone-scroll p-4 space-y-4">
+          <div class="p-4 rounded-2xl border" style="background: var(--p-surface); border-color: var(--p-border);">
+            <div class="text-xs mb-1.5 flex items-center justify-between" style="color: var(--p-muted);">
+              <span>Single Choice (+4 / −1)</span>
+              <div class="flex items-center gap-2">
+                <button onclick="toggleBookmark(${q.id})" class="cursor-pointer font-semibold ${state.bookmarks[q.id] ? 'text-amber-400' : ''}">${state.bookmarks[q.id] ? '★ Saved' : '☆ Save'}</button>
+                <span>🔒</span>
+              </div>
+            </div>
+            <div class="${['text-xs', 'text-sm', 'text-base'][state.fontSizeIdx]} font-semibold leading-relaxed">${q.q}</div>
+          </div>
+
+          <div class="space-y-2.5">
+            ${q.options.map((opt, idx) => {
+              const letter = ['A', 'B', 'C', 'D'][idx];
+              const active = chosen === idx;
+              return `
+                <button onclick="selectAnswer(${q.id}, ${idx})" class="w-full p-3 rounded-2xl border text-left flex items-center gap-3 transition cursor-pointer" style="${
+                  active
+                    ? 'background: var(--p-pill); border-color: #8B5CF6; color: var(--p-text);'
+                    : 'background: var(--p-surface); border-color: var(--p-border); color: var(--p-text);'
+                }">
+                  <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                    active ? 'aurora-grad text-white' : ''
+                  }" style="${active ? '' : 'background: var(--p-surface-2); color: var(--p-muted);'}">${letter}</span>
+                  <span class="text-sm font-medium">${opt}</span>
+                </button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        ${state.paletteOpen ? `
+          <div class="absolute inset-x-0 bottom-16 z-30 p-4 rounded-t-3xl border-t shadow-2xl anim-sheet" style="background: var(--p-surface); border-color: var(--p-border);">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold">Question Palette</span>
+              <button onclick="state.paletteOpen=false; render();" class="text-xs cursor-pointer" style="color: var(--p-muted);">Close ✕</button>
+            </div>
+            <div class="grid grid-cols-5 gap-2">
+              ${SAMPLE_QUESTIONS.map((qq, i) => {
+                const ans = state.answers[qq.id] !== undefined;
+                const mk = !!state.marked[qq.id];
+                const bg = mk ? 'bg-amber-500 text-white' : ans ? 'bg-emerald-500 text-white' : '';
+                return `<button onclick="state.qIndex=${i}; state.paletteOpen=false; render();" class="h-9 rounded-xl text-xs font-bold border cursor-pointer ${bg}" style="${!bg ? 'background: var(--p-surface-2); border-color: var(--p-border); color: var(--p-text);' : 'border-color: transparent;'}">${i + 1}</button>`;
+              }).join('')}
+            </div>
+            <button onclick="submitExam()" class="mt-4 w-full py-2.5 rounded-xl text-xs font-bold text-white aurora-grad cursor-pointer">Submit Exam</button>
+          </div>` : ''
+        }
+
+        <div class="h-16 px-3 flex items-center justify-between gap-2 border-t shrink-0" style="background: var(--p-nav); border-color: var(--p-border);">
+          <button onclick="prevQ()" class="px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer" style="background: var(--p-surface-2); color: var(--p-text);">Prev</button>
+          <button onclick="toggleMark(${q.id})" class="px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer ${isMarked ? 'bg-amber-500/20 text-amber-400' : ''}" style="${!isMarked ? 'background: var(--p-surface-2); color: var(--p-muted);' : ''}">${isMarked ? 'Marked ★' : 'Review'}</button>
+          ${state.qIndex === SAMPLE_QUESTIONS.length - 1
+            ? `<button onclick="submitExam()" class="flex-1 py-2 rounded-xl text-xs font-bold text-white aurora-grad cursor-pointer">Submit Exam</button>`
+            : `<button onclick="nextQ()" class="flex-1 py-2 rounded-xl text-xs font-bold text-white aurora-grad cursor-pointer">Save & Next</button>`
+          }
+        </div>`;
+    }
+
+    function screenResult() {
+      const r = state.lastScore || { correct: 4, wrong: 1, skipped: 0, total: 5, timeUsed: '08:14' };
+      const acc = Math.round((r.correct / r.total) * 100);
+      return `
+        ${renderTopBar('Result & Analytics', true, 'home')}
+        <div class="flex-1 overflow-y-auto phone-scroll p-3.5 space-y-3.5">
+          <div class="phone-grad p-4 rounded-2xl text-white text-center relative">
+            <span class="absolute top-3 right-3 px-2 py-0.5 rounded-full text-xs font-bold bg-white/20">Top 8%</span>
+            <div class="text-xs text-white/85">Final Score • Rank #12</div>
+            <div class="text-3xl font-extrabold mt-1">${r.correct * 4 - r.wrong} / ${r.total * 4}</div>
+            <div class="mt-2 inline-flex gap-3 text-xs bg-white/15 px-3 py-1 rounded-full">
+              <span>Accuracy ${acc}%</span>
+              <span>•</span>
+              <span>Time ${r.timeUsed}</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="p-2.5 rounded-2xl border" style="background: var(--p-surface); border-color: var(--p-border);">
+              <div class="text-lg font-extrabold text-emerald-400">${r.correct}</div>
+              <div class="text-xs" style="color: var(--p-muted);">Correct</div>
+            </div>
+            <div class="p-2.5 rounded-2xl border" style="background: var(--p-surface); border-color: var(--p-border);">
+              <div class="text-lg font-extrabold text-pink-400">${r.wrong}</div>
+              <div class="text-xs" style="color: var(--p-muted);">Wrong</div>
+            </div>
+            <div class="p-2.5 rounded-2xl border" style="background: var(--p-surface); border-color: var(--p-border);">
+              <div class="text-lg font-extrabold">${r.skipped}</div>
+              <div class="text-xs" style="color: var(--p-muted);">Skipped</div>
+            </div>
+          </div>
+
+          <!-- Topic Analytics -->
+          <div class="p-3.5 rounded-2xl border space-y-2.5" style="background: var(--p-surface); border-color: var(--p-border);">
+            <div class="text-xs font-bold">Topic-wise Accuracy</div>
+            ${[['Calculus', 90], ['Matrices', 100], ['Limits', 65], ['Quadratics', 80]].map(([t, p]) => `
+              <div>
+                <div class="flex justify-between text-xs mb-1"><span>${t}</span><span class="font-semibold">${p}%</span></div>
+                <div class="h-1.5 rounded-full overflow-hidden" style="background: var(--p-surface-2);"><div class="h-full phone-grad" style="width:${p}%"></div></div>
+              </div>`).join('')}
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="state.showSolutions=!state.showSolutions; render();" class="py-2.5 rounded-xl text-xs font-bold text-white phone-grad cursor-pointer">
+              ${state.showSolutions ? 'Hide Solutions' : 'Review Solutions'}
+            </button>
+            <button onclick="state.shareModalOpen=true; render();" class="py-2.5 rounded-xl text-xs font-bold border cursor-pointer" style="background: var(--p-surface); border-color: var(--p-border); color: var(--p-text);">
+              📤 Share Card
+            </button>
+          </div>
+
+          <button onclick="jumpScreen('leaderboard')" class="w-full py-2.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 cursor-pointer" style="background: var(--p-surface); border-color: var(--p-border); color: var(--p-text);">
+            <span>🏆</span><span>View Test Leaderboard (Rank #12)</span>
+          </button>
+
+          ${state.showSolutions ? SAMPLE_QUESTIONS.map((q, i) => `
+            <div class="p-3 rounded-2xl border space-y-1 text-xs" style="background: var(--p-surface); border-color: var(--p-border);">
+              <div class="flex items-start justify-between gap-2">
+                <div class="font-bold">Q${i + 1}. ${q.q}</div>
+                <button onclick="toggleBookmark(${q.id})" class="shrink-0 cursor-pointer ${state.bookmarks[q.id] ? 'text-amber-400' : ''}">${state.bookmarks[q.id] ? '★' : '☆'}</button>
+              </div>
+              <div class="text-emerald-400 font-semibold">Correct: ${q.options[q.answer]}</div>
+              <div style="color: var(--p-muted);">${q.exp}</div>
+            </div>`).join('') : ''}
+        </div>
+        ${state.shareModalOpen ? `
+          <div class="absolute inset-0 z-50 bg-black/60 flex items-center justify-center p-5">
+            <div class="w-full rounded-3xl overflow-hidden shadow-2xl anim-sheet" style="background: var(--p-surface); border: 1px solid var(--p-border);">
+              <div class="phone-grad p-5 text-white text-center space-y-2">
+                <div class="flex justify-center">${LOGO_SVG('w-11 h-11 rounded-2xl ring-2 ring-white/30')}</div>
+                <div class="text-xs uppercase tracking-widest text-white/80 font-semibold">SΣB Academy Result Card</div>
+                <div class="text-3xl font-extrabold">${acc}% Accuracy</div>
+                <div class="text-xs text-white/90">Score ${r.correct * 4 - r.wrong}/${r.total * 4} • Rank #12 • Top 8%</div>
+              </div>
+              <div class="p-3.5 flex gap-2">
+                <button onclick="state.shareModalOpen=false; showToast('Score card ready to share on WhatsApp!'); render();" class="flex-1 py-2 rounded-xl text-xs font-bold text-white phone-grad cursor-pointer">Share WhatsApp</button>
+                <button onclick="state.shareModalOpen=false; render();" class="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer" style="background: var(--p-surface-2);">Close</button>
+              </div>
+            </div>
+          </div>` : ''}
+        ${renderBottomNav()}`;
+    }
+
+    function screenAnnouncements() {
+      return `
+        ${renderTopBar('Announcements', true, state.tab || 'home')}
+        <div class="flex-1 overflow-y-auto phone-scroll p-3.5 space-y-2.5">
+          ${state.announcements.map(a => `
+            <div class="p-3.5 rounded-2xl border space-y-1" style="background: var(--p-surface); border-color: var(--p-border);">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold">${a.title}</span>
+                <span class="text-xs shrink-0" style="color: var(--p-muted);">${a.time}</span>
+              </div>
+              <p class="text-xs" style="color: var(--p-muted);">${a.body}</p>
+            </div>`).join('')}
+        </div>
+        ${renderBottomNav()}`;
+    }
+
+    function screenProfile() {
+      return `
+        ${renderTopBar('Profile')}
+        <div class="flex-1 overflow-y-auto phone-scroll p-3.5 space-y-3">
+          <div class="p-4 rounded-2xl border flex items-center gap-3" style="background: var(--p-surface); border-color: var(--p-border);">
+            <div class="w-12 h-12 rounded-2xl aurora-grad text-white font-bold flex items-center justify-center text-base">AD</div>
+            <div class="min-w-0">
+              <div class="font-bold text-sm truncate">Aarav Das</div>
+              <div class="text-xs truncate" style="color: var(--p-muted);">aarav.das@gmail.com</div>
+              <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400">Google Verified</span>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl border space-y-2.5" style="background: var(--p-surface); border-color: var(--p-border);">
+            <div class="text-xs font-bold">Color Theme</div>
+            <div class="grid grid-cols-2 gap-2">
+              ${[
+                ['dark', 'Aurora Dark'],
+                ['light', 'Pearl Light'],
+                ['amoled', 'AMOLED Black'],
+                ['focus', 'Emerald Focus']
+              ].map(([id, label]) => `
+                <button onclick="setPhoneTheme('${id}')" class="py-2 rounded-xl text-xs font-semibold border cursor-pointer ${
+                  state.theme === id ? 'text-white phone-grad border-transparent' : ''
+                }" style="${state.theme === id ? '' : 'border-color: var(--p-border); color: var(--p-muted);'}">${label}</button>`).join('')}
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl border space-y-2.5" style="background: var(--p-surface); border-color: var(--p-border);">
+            <div class="text-xs font-bold">App Language</div>
+            <div class="grid grid-cols-3 gap-2">
+              ${['EN', 'বাংলা', 'हिन्दी'].map(l => `
+                <button onclick="state.language='${l}'; showToast('Language set to ${l}'); render();" class="py-2 rounded-xl text-xs font-semibold border cursor-pointer ${
+                  state.language === l ? 'text-white phone-grad border-transparent' : ''
+                }" style="${state.language === l ? '' : 'border-color: var(--p-border); color: var(--p-muted);'}">${l}</button>`).join('')}
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl border flex items-center justify-between text-xs font-semibold" style="background: var(--p-surface); border-color: var(--p-border);">
+            <span>★ Saved / Mistake Notebook</span>
+            <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 font-bold">${Object.values(state.bookmarks).filter(Boolean).length} Saved</span>
+          </div>
+
+          <button onclick="jumpScreen('result')" class="w-full p-3.5 rounded-2xl border flex items-center justify-between text-xs font-semibold cursor-pointer" style="background: var(--p-surface); border-color: var(--p-border);">
+            <span>📊 Overall Analytics</span><span>→</span>
+          </button>
+          <button onclick="jumpScreen('payments')" class="w-full p-3.5 rounded-2xl border flex items-center justify-between text-xs font-semibold cursor-pointer" style="background: var(--p-surface); border-color: var(--p-border);">
+            <span>💳 Payment History</span><span>→</span>
+          </button>
+          <button onclick="jumpScreen('support')" class="w-full p-3.5 rounded-2xl border flex items-center justify-between text-xs font-semibold cursor-pointer" style="background: var(--p-surface); border-color: var(--p-border);">
+            <span>❓ Help & Support / FAQ</span><span>→</span>
+          </button>
+          <button onclick="jumpScreen('login')" class="w-full py-2.5 rounded-xl text-xs font-bold bg-pink-500/15 text-pink-400 cursor-pointer">Sign Out</button>
+        </div>
+        ${renderBottomNav()}`;
+    }
+
+    const FAQS = [
+      {
+        q: 'How long does UPI payment verification take?',
+        a: 'Payments submitted with a clear screenshot and valid 12-digit UTR are verified manually by Admin daily between 9 AM and 10 PM (usually within 1–3 hours).'
+      },
+      {
+        q: 'My payment was rejected. What should I do?',
+        a: 'Open the Payments tab to read the exact rejection reason (e.g., blurry screenshot or mismatched UTR) and tap "Re-submit Proof".'
+      },
+      {
+        q: 'What if my internet disconnects during an exam?',
+        a: 'Your selected answers are saved locally on your phone immediately and auto-sync when your connection returns. The server timer continues normally.'
+      },
+      {
+        q: 'Can I sign in without a password?',
+        a: 'Yes! SΣB Academy uses direct 1-tap Google Sign-In. No password or long registration form is needed.'
+      },
+      {
+        q: 'Can I try a Paid Test Series before paying?',
+        a: 'Yes, series with "1 Free Demo" let you attempt one test free before unlocking the full pack via UPI QR.'
+      }
+    ];
+
+    function screenSupport() {
+      return `
+        ${renderTopBar('Help & Support', true, state.tab || 'profile')}
+        <div class="flex-1 overflow-y-auto phone-scroll p-3.5 space-y-3.5">
+          <!-- Contact Quick Cards -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="showToast('Opening WhatsApp Help: +91 XXXXX XXXXX')" class="p-3 rounded-2xl border text-left cursor-pointer" style="background: var(--p-surface); border-color: var(--p-border);">
+              <div class="text-base mb-1">💬</div>
+              <div class="text-xs font-bold">WhatsApp Help</div>
+              <div class="text-xs" style="color: var(--p-muted);">9 AM – 10 PM</div>
+            </button>
+            <button onclick="showToast('Email copied: support@sbacademy.in')" class="p-3 rounded-2xl border text-left cursor-pointer" style="background: var(--p-surface); border-color: var(--p-border);">
+              <div class="text-base mb-1">📧</div>
+              <div class="text-xs font-bold">Email Support</div>
+              <div class="text-xs truncate" style="color: var(--p-muted);">support@sbacademy.in</div>
+            </button>
+          </div>
+
+          <!-- FAQ Accordion -->
+          <div class="space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider px-0.5" style="color: var(--p-muted);">Frequently Asked Questions</div>
+            ${FAQS.map((f, i) => {
+              const open = state.openFaq === i;
+              return `
+                <div class="rounded-2xl border overflow-hidden" style="background: var(--p-surface); border-color: var(--p-border);">
+                  <button onclick="state.openFaq = ${open ? -1 : i}; render();" class="w-full p-3 flex items-center justify-between gap-2 text-left cursor-pointer">
+                    <span class="text-xs font-semibold">${f.q}</span>
+                    <span class="text-xs shrink-0 font-bold" style="color: var(--p-muted);">${open ? '−' : '+'}</span>
+                  </button>
+                  ${open ? `<div class="px-3 pb-3 text-xs leading-relaxed border-t pt-2" style="border-color: var(--p-border); color: var(--p-muted);">${f.a}</div>` : ''}
+                </div>`;
+            }).join('')}
+          </div>
+
+          <!-- Quick Issue Report Form -->
+          <div class="p-3.5 rounded-2xl border space-y-2.5" style="background: var(--p-surface); border-color: var(--p-border);">
+            <div class="text-xs font-bold">Report an Issue / Ask Help</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${['Payment Issue', 'Exam Bug', 'Wrong Question', 'Other'].map(c => `
+                <button onclick="state.supportCat='${c}'; render();" class="px-2.5 py-1 rounded-full text-xs font-semibold border cursor-pointer ${
+                  state.supportCat === c ? 'text-white aurora-grad border-transparent' : ''
+                }" style="${state.supportCat === c ? '' : 'border-color: var(--p-border); color: var(--p-muted);'}">${c}</button>`).join('')}
+            </div>
+            <textarea rows="2" oninput="state.supportMsg=this.value" placeholder="Write your issue briefly..." class="w-full px-3 py-2 rounded-xl border bg-transparent text-xs outline-none resize-none" style="border-color: var(--p-border); color: var(--p-text);">${state.supportMsg}</textarea>
+            <button onclick="submitSupport()" class="w-full py-2 rounded-xl text-xs font-bold text-white aurora-grad cursor-pointer">Send to Support</button>
+          </div>
+        </div>
+        ${renderBottomNav()}`;
+    }
+
+    window.submitSupport = () => {
+      if (!state.supportMsg.trim()) { showToast('Please describe your issue first'); return; }
+      state.supportMsg = '';
+      showToast('Ticket sent! Admin will reply soon.');
+      render();
+    };
+
+    const LEADERBOARD_TESTS = [
+      {
+        name: 'WBJEE Mock #1',
+        participants: 428,
+        yourRank: 12,
+        yourScore: '15/20',
+        yourAcc: '80%',
+        top: [
+          { rank: 1, name: 'Riya Sen', initials: 'RS', score: '20/20', time: '06:12', acc: '100%' },
+          { rank: 2, name: 'Subham Paul', initials: 'SP', score: '19/20', time: '07:05', acc: '95%' },
+          { rank: 3, name: 'Ananya Roy', initials: 'AR', score: '19/20', time: '07:48', acc: '95%' },
+          { rank: 4, name: 'Debjit Ghosh', initials: 'DG', score: '18/20', time: '08:02', acc: '90%' },
+          { rank: 5, name: 'Priya Mondal', initials: 'PM', score: '18/20', time: '08:30', acc: '90%' }
+        ]
+      },
+      {
+        name: 'Calculus Core',
+        participants: 312,
+        yourRank: 7,
+        yourScore: '18/20',
+        yourAcc: '90%',
+        top: [
+          { rank: 1, name: 'Subham Paul', initials: 'SP', score: '20/20', time: '05:44', acc: '100%' },
+          { rank: 2, name: 'Tanmoy Das', initials: 'TD', score: '20/20', time: '06:19', acc: '100%' },
+          { rank: 3, name: 'Riya Sen', initials: 'RS', score: '19/20', time: '06:55', acc: '95%' },
+          { rank: 4, name: 'Koushik Bose', initials: 'KB', score: '19/20', time: '07:10', acc: '95%' },
+          { rank: 5, name: 'Sreya Dey', initials: 'SD', score: '18/20', time: '07:42', acc: '90%' }
+        ]
+      },
+      {
+        name: 'Matrices & Vectors',
+        participants: 265,
+        yourRank: 3,
+        yourScore: '19/20',
+        yourAcc: '95%',
+        top: [
+          { rank: 1, name: 'Ananya Roy', initials: 'AR', score: '20/20', time: '06:01', acc: '100%' },
+          { rank: 2, name: 'Debjit Ghosh', initials: 'DG', score: '19/20', time: '06:28', acc: '95%' },
+          { rank: 3, name: 'Aarav Das (You)', initials: 'AD', score: '19/20', time: '06:50', acc: '95%', isYou: true },
+          { rank: 4, name: 'Priya Mondal', initials: 'PM', score: '18/20', time: '07:15', acc: '90%' },
+          { rank: 5, name: 'Riya Sen', initials: 'RS', score: '18/20', time: '07:38', acc: '90%' }
+        ]
+      }
+    ];
+
+    function screenLeaderboard() {
+      const lb = LEADERBOARD_TESTS[state.lbTestIdx] || LEADERBOARD_TESTS[0];
+      const [first, second, third] = lb.top;
+      return `
+        ${renderTopBar('Leaderboard', true, 'result')}
+        <div class="flex-1 overflow-y-auto phone-scroll p-3.5 space-y-3">
+          <!-- Scope Switch -->
+          <div class="grid grid-cols-2 gap-1 p-1 rounded-xl border" style="background: var(--p-surface); border-color: var(--p-border);">
+            <button onclick="state.lbScope='test'; render();" class="py-1.5 rounded-lg text-xs font-bold cursor-pointer ${state.lbScope === 'test' ? 'text-white phone-grad' : ''}" style="${state.lbScope === 'test' ? '' : 'color: var(--p-muted);'}">This Test</button>
+            <button onclick="state.lbScope='series'; render();" class="py-1.5 rounded-lg text-xs font-bold cursor-pointer ${state.lbScope === 'series' ? 'text-white phone-grad' : ''}" style="${state.lbScope === 'series' ? '' : 'color: var(--p-muted);'}">Overall Series</button>
+          </div>
+
+          <!-- Test-specific Chips -->
+          <div class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            ${LEADERBOARD_TESTS.map((t, i) => `
+              <button onclick="state.lbTestIdx=${i}; render();" class="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                state.lbTestIdx === i ? 'text-white phone-grad' : ''
+              }" style="${state.lbTestIdx === i ? '' : 'background: var(--p-surface); border: 1px solid var(--p-border); color: var(--p-muted);'}">${t.name}</button>`).join('')}
+          </div>
+
+          <!-- Top 3 Podium -->
+          <div class="phone-grad rounded-2xl p-3.5 text-white">
+            <div class="text-xs text-white/85 text-center mb-3">${lb.name} • ${lb.participants} Students</div>
+            <div class="grid grid-cols-3 gap-2 items-end text-center">
+              <!-- #2 -->
+              <div class="bg-white/15 rounded-2xl p-2">
+                <div class="text-xs font-bold">🥈 #2</div>
+                <div class="w-9 h-9 mx-auto my-1 rounded-full bg-white/25 flex items-center justify-center text-xs font-bold">${second.initials}</div>
+                <div class="text-xs font-semibold truncate">${second.name}</div>
+                <div class="text-xs text-white/85 font-bold">${second.score}</div>
+              </div>
+              <!-- #1 -->
+              <div class="bg-white/25 rounded-2xl p-2.5 -mt-2 ring-2 ring-amber-300/80">
+                <div class="text-xs font-extrabold">👑 #1</div>
+                <div class="w-11 h-11 mx-auto my-1 rounded-full bg-amber-300 text-[#081120] flex items-center justify-center text-xs font-extrabold">${first.initials}</div>
+                <div class="text-xs font-bold truncate">${first.name}</div>
+                <div class="text-xs text-amber-200 font-extrabold">${first.score}</div>
+              </div>
+              <!-- #3 -->
+              <div class="bg-white/15 rounded-2xl p-2">
+                <div class="text-xs font-bold">🥉 #3</div>
+                <div class="w-9 h-9 mx-auto my-1 rounded-full bg-white/25 flex items-center justify-center text-xs font-bold">${third.initials}</div>
+                <div class="text-xs font-semibold truncate">${third.name}</div>
+                <div class="text-xs text-white/85 font-bold">${third.score}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ranked List -->
+          <div class="space-y-2">
+            ${lb.top.slice(3).map(u => `
+              <div class="p-3 rounded-2xl border flex items-center justify-between gap-2" style="background: var(--p-surface); border-color: var(--p-border);">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-6 text-xs font-bold text-center" style="color: var(--p-muted);">#${u.rank}</span>
+                  <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0" style="background: var(--p-surface-2);">${u.initials}</div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold truncate">${u.name}</div>
+                    <div class="text-xs" style="color: var(--p-muted);">${u.time} • ${u.acc}</div>
+                  </div>
+                </div>
+                <span class="text-xs font-extrabold shrink-0">${u.score}</span>
+              </div>`).join('')}
+          </div>
+          <p class="text-xs text-center" style="color: var(--p-muted);">Ranked by score first, then faster completion time (tie-breaker).</p>
+        </div>
+
+        <!-- Pinned Your Rank Bar -->
+        <div class="px-3.5 py-2.5 border-t flex items-center justify-between gap-2 shrink-0" style="background: var(--p-pill); border-color: var(--p-border);">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xs font-extrabold" style="color: var(--p-pill-text);">#${lb.yourRank}</span>
+            <div class="w-8 h-8 rounded-full phone-grad text-white flex items-center justify-center text-xs font-bold">AD</div>
+            <div>
+              <div class="text-xs font-bold">You (Aarav Das)</div>
+              <div class="text-xs" style="color: var(--p-muted);">Accuracy ${lb.yourAcc}</div>
+            </div>
+          </div>
+          <span class="text-xs font-extrabold" style="color: var(--p-pill-text);">${lb.yourScore}</span>
+        </div>
+        ${renderBottomNav()}`;
+    }
+
+    // ---------- Actions ----------
+    window.toggleDrawer = (open) => { state.drawerOpen = open; render(); };
+    window.drawerGo = (screen) => { state.drawerOpen = false; jumpScreen(screen); };
+    window.drawerFilter = (access) => { state.drawerOpen = false; state.accessTab = access; state.tab = 'home'; state.screen = 'home'; render(); };
+    window.googleLogin = () => { state.screen = 'home'; state.tab = 'home'; showToast('Signed in with Google as aarav.das@gmail.com'); render(); };
+    window.setCategory = (c) => { state.category = c; render(); };
+    window.setAccessTab = (t) => { state.accessTab = t; render(); };
+    window.setSearch = (v) => { state.search = v; render(); };
+    window.openDetail = (id) => { state.selectedSeriesId = id; state.screen = 'detail'; render(); };
+    window.openPayment = (id) => { state.selectedSeriesId = id; state.utrInput = ''; state.screenshotName = ''; state.screen = 'payment'; render(); };
+    window.openExam = (title) => { state.examTitle = title; state.qIndex = 0; state.answers = {}; state.marked = {}; state.timerSec = 2700; state.paletteOpen = false; state.screen = 'exam'; startExamTimer(); render(); };
+    window.openAnnouncements = () => { state.announcements.forEach(a => a.unread = false); state.screen = 'announcements'; render(); };
+    window.pickScreenshot = (input) => {
+      if (input.files && input.files[0]) {
+        state.screenshotName = input.files[0].name;
+        render();
+      }
+    };
+    window.submitPayment = (seriesId) => {
+      const utr = (state.utrInput || '').trim();
+      if (utr.length < 6) { showToast('Enter a valid UTR / Reference number'); return; }
+      const s = state.series.find(x => x.id === seriesId);
+      if (s) s.status = 'pending';
+      state.payments.unshift({
+        id: 'pay-' + Date.now(),
+        seriesId,
+        seriesTitle: s ? s.title : 'Paid Series',
+        amount: s ? s.price : 0,
+        utr,
+        date: 'Just now',
+        status: 'pending',
+        note: 'Submitted! Waiting for Admin verification.'
+      });
+      state.tab = 'payments';
+      state.screen = 'payments';
+      showToast('Proof submitted! Status: Pending Verification');
+      render();
+    };
+    window.selectAnswer = (qid, idx) => { state.answers[qid] = idx; render(); };
+    window.toggleMark = (qid) => { state.marked[qid] = !state.marked[qid]; render(); };
+    window.nextQ = () => { if (state.qIndex < SAMPLE_QUESTIONS.length - 1) { state.qIndex++; render(); } };
+    window.prevQ = () => { if (state.qIndex > 0) { state.qIndex--; render(); } };
+    window.submitExam = () => {
+      stopExamTimer();
+      let correct = 0, wrong = 0, skipped = 0;
+      SAMPLE_QUESTIONS.forEach(q => {
+        if (state.answers[q.id] === undefined) skipped++;
+        else if (state.answers[q.id] === q.answer) correct++;
+        else wrong++;
+      });
+      state.lastScore = { correct, wrong, skipped, total: SAMPLE_QUESTIONS.length, timeUsed: formatTime(2700 - state.timerSec) };
+      state.paletteOpen = false;
+      state.showSolutions = false;
+      state.screen = 'result';
+      showToast('Exam submitted & scored!');
+      render();
+    };
+
+    // ---------- Premium Actions ----------
+    window.setPhoneTheme = (theme) => {
+      state.theme = theme;
+      const phone = document.getElementById('phone');
+      phone.className = phone.className.replace(/phone-(dark|light|amoled|focus)/, 'phone-' + theme);
+      document.querySelectorAll('.theme-chip').forEach(btn => {
+        const active = btn.dataset.theme === theme;
+        btn.className = `theme-chip px-2 py-1 rounded-lg font-medium cursor-pointer ${active ? 'text-white aurora-grad' : ''}`;
+      });
+      render();
+    };
+    window.cycleFont = () => {
+      state.fontSizeIdx = (state.fontSizeIdx + 1) % 3;
+      render();
+    };
+    window.toggleBookmark = (qid) => {
+      state.bookmarks[qid] = !state.bookmarks[qid];
+      showToast(state.bookmarks[qid] ? 'Saved to Mistake Notebook ★' : 'Removed from Saved');
+      render();
+    };
+
+    // Header Controls
+    document.querySelectorAll('.theme-chip').forEach(btn => {
+      if (btn.dataset.theme === state.theme) btn.classList.add('text-white', 'aurora-grad');
+    });
+
+    document.getElementById('simulateApproveBtn').addEventListener('click', () => {
+      const pending = state.payments.find(p => p.status === 'pending');
+      if (!pending) { showToast('No pending payments to approve right now'); return; }
+      pending.status = 'approved';
+      pending.note = 'Verified by Admin. Series unlocked!';
+      const s = state.series.find(x => x.id === pending.seriesId);
+      if (s) s.status = 'unlocked';
+      state.tab = 'payments';
+      state.screen = 'payments';
+      showToast(`Approved "${pending.seriesTitle}" — Unlocked!`);
+      render();
+    });
+
+    // ---------- Main Render ----------
+    function render() {
+      const body = document.getElementById('appBody');
+      const map = {
+        login: screenLogin,
+        home: screenHome,
+        mytests: screenMyTests,
+        payments: screenPayments,
+        profile: screenProfile,
+        detail: screenDetail,
+        payment: screenPayment,
+        exam: screenExam,
+        result: screenResult,
+        announcements: screenAnnouncements,
+        support: screenSupport,
+        leaderboard: screenLeaderboard
+      };
+      body.innerHTML = (map[state.screen] || screenHome)() + renderSideDrawer();
+      renderQuickNav();
+    }
+
+    render();
+  </script>
+</body>
+</html>
