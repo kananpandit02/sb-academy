@@ -1,0 +1,36 @@
+name: Supabase Keep-Alive Ping
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Runs every 3 days at 04:30 UTC (10:00 AM IST) to prevent Free Tier 7-day auto-pause.
+    - cron: "30 4 */3 * *"
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST health endpoint
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY secret not set yet — skipping keep-alive ping."
+            exit 0
+          fi
+
+          BASE="${SUPABASE_URL%/}"
+          HTTP_CODE=$(curl -sS -o /tmp/sb_ping.json -w "%{http_code}" \
+            --max-time 15 \
+            -H "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_PUBLISHABLE_KEY}" \
+            "${BASE}/rest/v1/sb_v1_app_config?select=id&limit=1")
+
+          echo "Supabase ping HTTP status: ${HTTP_CODE}"
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "Warning: Supabase ping returned non-2xx status (project may be paused or unreachable)."
+            cat /tmp/sb_ping.json || true
+            exit 1
+          fi
+          echo "Supabase is awake and healthy."

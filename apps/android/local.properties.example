@@ -1,0 +1,4 @@
+# Copy this file to local.properties and fill in real values (never commit local.properties).
+SUPABASE_URL=
+SUPABASE_PUBLISHABLE_KEY=
+GOOGLE_WEB_CLIENT_ID=

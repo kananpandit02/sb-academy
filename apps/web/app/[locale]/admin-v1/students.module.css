@@ -1,0 +1,51 @@
+.root {
+  --line:#d9dfec; --panel:#fff; --sub:#526179; --accent:#5742be;
+  display:grid; gap:16px; min-width:0; grid-template-columns:minmax(0,1fr);
+  font-size:14px; line-height:1.55; overflow-wrap:anywhere;
+}
+.root[data-dark="true"] {
+  --line:#303e58; --panel:#111c33; --sub:#afbed8; --accent:#bdadff;
+  color-scheme:dark;
+}
+.root h2,.root h3,.root p {margin:0 0 10px}
+.root h3 {font-size:16px}
+.root small,.hint {display:block; font-size:12px; color:var(--sub)}
+.root button,.root input {
+  border:1px solid var(--line); border-radius:10px; padding:9px 14px;
+  color:inherit; font:inherit; background:var(--panel); cursor:pointer;
+}
+.root button:hover,.root button:focus-visible {border-color:var(--accent)}
+.root button:disabled {opacity:.55; cursor:wait}
+.root input {cursor:text; flex:1; min-width:min(225px,100%)}
+.metrics,.stats,.charts {display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,124px),1fr))}
+.metrics button {text-align:left; color:var(--sub); font-weight:500; font-size:13px}
+.metrics strong {display:block; font-size:26px; font-variant-numeric:tabular-nums}
+.metrics button[aria-pressed=true] {background:#553ac0; color:white; border-color:#856bde}
+.tools {display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13px}
+.tools .danger {margin-left:auto; border-color:#da667d}
+.box {background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px; min-width:0}
+.root button.row {
+  display:grid; width:100%; grid-template-columns:1.6fr 1fr 1fr auto; align-items:center;
+  text-align:left; gap:14px; padding:14px 6px; border-radius:0; border:0;
+  border-bottom:1px solid var(--line);
+}
+.row:last-child {border-bottom:0}
+.row:hover,.row b,.row [data-live=true] {color:var(--accent)}
+.stats {grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); margin-top:16px}
+.charts {grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.graph {height:165px; display:flex; gap:6px; align-items:flex-end; margin-bottom:12px; overflow:auto}
+.graph div {min-width:40px; flex:1; text-align:center; font-size:12px}
+.graph i {display:block; max-width:44px; margin:4px auto; border-radius:5px 5px 0 0; min-height:2px; background:linear-gradient(#9274eb,#4562ce)}
+.graph small {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.topic {display:grid; grid-template-columns:1fr auto; gap:5px; margin:12px 0}
+.topic progress {grid-column:1/-1; width:100%; height:10px; accent-color:#8266db}
+.scroll {overflow:auto; max-height:420px}
+.root table {width:100%; border-collapse:collapse; text-align:left; font-size:13px}
+.root th,.root td {padding:10px; border-bottom:1px solid var(--line); min-width:72px}
+.root th {position:sticky; top:0; background:var(--panel); color:var(--sub)}
+.root td:nth-child(1),.root td:nth-child(3) {min-width:130px}
+@media(max-width:720px) {
+  .root button.row {grid-template-columns:1fr 1fr}
+  .box {padding:12px}
+  .metrics {grid-template-columns:1fr 1fr}
+}

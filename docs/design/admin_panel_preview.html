@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SΣB Academy v1.0 — Admin Control Center Preview</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .aurora-grad { background: linear-gradient(135deg, #2563eb 0%, #8B5CF6 52%, #EC4899 100%); }
+    .aurora-text {
+      background: linear-gradient(135deg, #3B82FF 0%, #8B5CF6 52%, #EC4899 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .admin-dark {
+      --a-bg: #070E1C;
+      --a-sidebar: #0B1528;
+      --a-card: #111C33;
+      --a-card-2: #172542;
+      --a-border: rgba(196, 181, 253, 0.14);
+      --a-text: #F8FAFF;
+      --a-muted: #A3B1D1;
+      --a-ok-bg: rgba(16, 185, 129, 0.16);
+      --a-ok-fg: #34D399;
+      --a-warn-bg: rgba(245, 158, 11, 0.18);
+      --a-warn-fg: #FBBF24;
+      --a-bad-bg: rgba(236, 72, 153, 0.18);
+      --a-bad-fg: #F472B6;
+      --a-health-bg: rgba(6, 78, 59, 0.28);
+      --a-health-bd: rgba(52, 211, 153, 0.35);
+      --a-paused-bg: rgba(127, 29, 29, 0.42);
+      --a-paused-bd: rgba(244, 114, 182, 0.5);
+      --a-paused-fg: #FECDD3;
+    }
+    .admin-light {
+      --a-bg: #F3F5FB;
+      --a-sidebar: #FFFFFF;
+      --a-card: #FFFFFF;
+      --a-card-2: #EBF0FA;
+      --a-border: rgba(15, 23, 42, 0.11);
+      --a-text: #0F172A;
+      --a-muted: #475569;
+      --a-ok-bg: rgba(5, 150, 105, 0.12);
+      --a-ok-fg: #047857;
+      --a-warn-bg: rgba(217, 119, 6, 0.12);
+      --a-warn-fg: #B45309;
+      --a-bad-bg: rgba(219, 39, 119, 0.11);
+      --a-bad-fg: #BE185D;
+      --a-health-bg: rgba(16, 185, 129, 0.10);
+      --a-health-bd: rgba(5, 150, 105, 0.35);
+      --a-paused-bg: rgba(225, 29, 72, 0.08);
+      --a-paused-bd: rgba(225, 29, 72, 0.35);
+      --a-paused-fg: #9F1239;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.35); border-radius: 999px; }
+  </style>
+</head>
+<body class="m-0 p-0 antialiased admin-dark" style="background: var(--a-bg); color: var(--a-text);">
+  <div id="root" class="min-h-screen flex flex-col md:flex-row"></div>
+  <div id="modalRoot"></div>
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-xs font-bold text-white aurora-grad shadow-xl"></div>
+
+  <script>
+    const LOGO = `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" class="w-9 h-9 shrink-0 rounded-xl shadow">
+        <defs><linearGradient id="admAur" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563eb"/><stop offset=".5" stop-color="#9333ea"/><stop offset="1" stop-color="#db2777"/></linearGradient></defs>
+        <rect width="120" height="120" rx="25" fill="url(#admAur)"/>
+        <g fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+          <path stroke="#fff" d="M33 42H20c-12 0-12 18 0 18h4c12 0 12 18 0 18H11"/>
+          <path stroke="#a5f3fc" d="M71 41H47l14 19-14 19h24"/>
+          <path stroke="#fff" d="M87 41v38h10c16 0 16-19 0-19H87m10 0c14 0 14-19 0-19H87"/>
+        </g>
+      </svg>`;
+
+    const state = {
+      tab: 'overview',
+      dark: true,
+      sidebarCollapsed: false,
+      mobileDrawerOpen: false,
+      dbHealth: 'healthy',
+      payments: [
+        { id: 'p1', studentId: 'u1', student: 'Aarav Das', email: 'aarav.das@gmail.com', seriesId: 's5', series: 'Class 11 Full Syllabus Series', amount: 149, utr: '436512908411', at: 'Today, 6:40 PM', status: 'pending', note: '', file: 'payment-proofs/u1/436512908411.jpg' },
+        { id: 'p2', studentId: 'u3', student: 'Sreya Dey', email: 'sreya.dey@gmail.com', seriesId: 's3', series: 'WBJEE 2026 Mega Test Series', amount: 199, utr: '436599881204', at: 'Today, 7:15 PM', status: 'pending', note: '', file: 'payment-proofs/u3/436599881204.jpg' },
+        { id: 'p3', studentId: 'u2', student: 'Riya Sen', email: 'riya.sen@gmail.com', seriesId: 's4', series: 'JEE Main Mathematics Pro', amount: 299, utr: '436100239845', at: '24 Dec 2026', status: 'approved', note: 'Verified by Admin. Series unlocked.', file: 'payment-proofs/u2/436100239845.jpg' }
+      ],
+      series: [
+        { id: 's1', title: 'HS Class 12 Math Starter', cat: 'Class 12', tests: 5, access: 'free', price: 0, demo: true },
+        { id: 's2', title: 'Madhyamik Class 10 Mock', cat: 'Class 10', tests: 4, access: 'free', price: 0, demo: true },
+        { id: 's3', title: 'WBJEE 2026 Mega Test Series', cat: 'WBJEE', tests: 15, access: 'paid', price: 199, demo: true },
+        { id: 's4', title: 'JEE Main Mathematics Pro', cat: 'JEE', tests: 20, access: 'paid', price: 299, demo: true },
+        { id: 's5', title: 'Class 11 Full Syllabus Series', cat: 'Class 11', tests: 10, access: 'paid', price: 149, demo: true }
+      ],
+      students: [
+        { id: 'u1', name: 'Aarav Das', email: 'aarav.das@gmail.com', attempts: 7, acc: 82, unlocked: ['s4'] },
+        { id: 'u2', name: 'Riya Sen', email: 'riya.sen@gmail.com', attempts: 12, acc: 94, unlocked: ['s3', 's4'] },
+        { id: 'u3', name: 'Sreya Dey', email: 'sreya.dey@gmail.com', attempts: 3, acc: 76, unlocked: [] }
+      ],
+      tickets: [
+        { id: 't1', student: 'Sreya Dey', cat: 'Payment Issue', msg: 'I paid ₹199 for WBJEE Mega Series 30 min ago. Please verify.', at: '7:45 PM', status: 'open', reply: '' },
+        { id: 't2', student: 'Aarav Das', cat: 'Wrong Question', msg: 'Check sign in Q4 of Calculus Core demo.', at: 'Yesterday', status: 'resolved', reply: 'Verified correct. Thanks for reporting!' }
+      ],
+      categories: ['Class 10', 'Class 11', 'Class 12', 'WBJEE', 'JEE', 'Boards'],
+      notices: [
+        { id: 'n1', title: 'WBJEE 2026 Mock #1 Live!', body: 'Attempt the free demo test before Sunday 8 PM to see your live rank.', at: '2h ago' },
+        { id: 'n2', title: 'UPI Verification Window', body: 'Payments can be submitted 24×7 and are manually verified within 24 hours.', at: '3d ago' }
+      ],
+      upiId: 'sbacademy@upi',
+      payeeName: 'SΣB Academy',
+      windowText: 'Submit 24×7 • Approved within 24 hours',
+      qrDataUrl: '',
+      latestVersion: '1.0.0',
+      minCode: '1',
+      apkUrl: '',
+      audit: [
+        { act: 'PAYMENT_APPROVED', detail: 'Approved ₹299 for Riya Sen (JEE Main Mathematics Pro)', at: '24 Dec, 8:10 PM' },
+        { act: 'TICKET_RESOLVED', detail: 'Replied to Aarav Das (Wrong Question)', at: 'Yesterday, 9:05 PM' }
+      ]
+    };
+
+    const NAV = [
+      { id: 'overview', icon: '📊', label: 'Overview' },
+      { id: 'payments', icon: '💳', label: 'Payment Queue', badge: () => state.payments.filter(p => p.status === 'pending').length },
+      { id: 'series', icon: '📚', label: 'Test Series' },
+      { id: 'students', icon: '👥', label: 'Students & Access' },
+      { id: 'support', icon: '🎧', label: 'Support Tickets', badge: () => state.tickets.filter(t => t.status === 'open').length },
+      { id: 'categories', icon: '🏷️', label: 'Categories & Notices' },
+      { id: 'settings', icon: '⚙️', label: 'UPI / QR & APK' },
+      { id: 'audit', icon: '🛡️', label: 'Audit Log' }
+    ];
+
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2400);
+    }
+    function logAudit(act, detail) { state.audit.unshift({ act, detail, at: 'Just now' }); }
+
+    window.setTab = (t) => { state.tab = t; state.mobileDrawerOpen = false; render(); };
+    window.toggleSidebar = () => { state.sidebarCollapsed = !state.sidebarCollapsed; render(); };
+    window.toggleMobileDrawer = (open) => { state.mobileDrawerOpen = open; render(); };
+    window.toggleTheme = () => {
+      state.dark = !state.dark;
+      document.body.className = `m-0 p-0 antialiased ${state.dark ? 'admin-dark' : 'admin-light'}`;
+      render();
+    };
+    window.toggleHealth = () => { state.dbHealth = state.dbHealth === 'healthy' ? 'paused' : 'healthy'; render(); };
+    window.reviewPay = (id, approve) => {
+      const p = state.payments.find(x => x.id === id);
+      if (!p) return;
+      p.status = approve ? 'approved' : 'rejected';
+      p.note = approve ? 'Verified by Admin. Series unlocked!' : 'UTR mismatch — please re-submit.';
+      if (approve) {
+        const s = state.students.find(u => u.id === p.studentId);
+        if (s && !s.unlocked.includes(p.seriesId)) s.unlocked.push(p.seriesId);
+        logAudit('PAYMENT_APPROVED', `Approved ₹${p.amount} for ${p.student} (${p.series})`);
+        toast(`Approved & unlocked for ${p.student}!`);
+      } else {
+        logAudit('PAYMENT_REJECTED', `Rejected UTR ${p.utr} (${p.student})`);
+        toast('Payment rejected with reason.');
+      }
+      render();
+    };
+    window.proofZoom = 1;
+    window.setProofZoom = (z) => {
+      window.proofZoom = Math.min(2.5, Math.max(0.8, Number(z.toFixed(2))));
+      const el = document.getElementById('proofCanvas');
+      const lbl = document.getElementById('proofZoomLabel');
+      const rng = document.getElementById('proofZoomRange');
+      if (el) el.style.transform = `scale(${window.proofZoom})`;
+      if (lbl) lbl.textContent = Math.round(window.proofZoom * 100) + '%';
+      if (rng) rng.value = String(Math.round(window.proofZoom * 100));
+    };
+    window.openProof = (id) => {
+      const p = state.payments.find(x => x.id === id);
+      if (!p) return;
+      window.proofZoom = 1;
+      document.getElementById('modalRoot').innerHTML = `
+        <div onclick="closeModal()" class="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
+          <div onclick="event.stopPropagation()" class="w-full max-w-lg rounded-2xl border p-5 shadow-2xl" style="background: var(--a-card); border-color: var(--a-border);">
+            <div class="flex items-center justify-between mb-3">
+              <strong class="text-sm">Payment Proof Screenshot (Zoomable)</strong>
+              <button onclick="closeModal()" class="text-xs cursor-pointer" style="color: var(--a-muted);">Close ✕</button>
+            </div>
+            <!-- Zoom Controls -->
+            <div class="flex items-center gap-2 mb-3 p-2 rounded-xl" style="background: var(--a-card-2);">
+              <button onclick="setProofZoom(window.proofZoom - 0.25)" class="w-7 h-7 rounded-lg text-xs font-bold cursor-pointer" style="background: var(--a-card);">−</button>
+              <input id="proofZoomRange" type="range" min="80" max="250" value="100" oninput="setProofZoom(this.value / 100)" class="flex-1 accent-purple-500" />
+              <button onclick="setProofZoom(window.proofZoom + 0.25)" class="w-7 h-7 rounded-lg text-xs font-bold cursor-pointer" style="background: var(--a-card);">+</button>
+              <span id="proofZoomLabel" class="text-xs font-mono w-11 text-right">100%</span>
+              <button onclick="setProofZoom(1)" class="px-2 py-1 rounded-lg text-xs font-semibold cursor-pointer" style="background: var(--a-card);">Reset</button>
+            </div>
+            <!-- Scroll/Pan Zoom Viewport -->
+            <div class="h-64 overflow-auto rounded-xl border p-4 flex items-center justify-center" style="background: var(--a-bg); border-color: var(--a-border);">
+              <div id="proofCanvas" class="w-60 rounded-2xl bg-white text-slate-900 p-4 shadow-lg text-center transition-transform duration-150 origin-top">
+                <div class="w-10 h-10 mx-auto rounded-full bg-emerald-500 text-white flex items-center justify-center text-lg font-bold">✓</div>
+                <div class="text-xs text-slate-500 mt-2">UPI Payment Successful</div>
+                <div class="text-2xl font-extrabold text-slate-900 mt-1">₹${p.amount}.00</div>
+                <div class="text-xs text-slate-600 mt-2 border-t border-slate-200 pt-2 space-y-1 text-left">
+                  <div><span class="text-slate-400">To:</span> <strong>SΣB Academy</strong></div>
+                  <div><span class="text-slate-400">UPI:</span> sbacademy@upi</div>
+                  <div><span class="text-slate-400">From:</span> ${p.student}</div>
+                  <div><span class="text-slate-400">UTR:</span> <strong class="font-mono text-indigo-700">${p.utr}</strong></div>
+                  <div><span class="text-slate-400">Time:</span> ${p.at}</div>
+                </div>
+                <div class="mt-2 text-[10px] font-mono text-slate-400 truncate">${p.file}</div>
+              </div>
+            </div>
+            ${p.status === 'pending' ? `
+              <div class="grid grid-cols-2 gap-2 mt-4">
+                <button onclick="reviewPay('${p.id}', true); closeModal();" class="py-2 rounded-xl bg-emerald-500 text-[#052e16] text-xs font-extrabold cursor-pointer">Approve & Unlock</button>
+                <button onclick="reviewPay('${p.id}', false); closeModal();" class="py-2 rounded-xl bg-pink-500/20 text-pink-400 text-xs font-bold cursor-pointer">Reject</button>
+              </div>` : ''}
+          </div>
+        </div>`;
+    };
+    window.closeModal = () => { document.getElementById('modalRoot').innerHTML = ''; };
+    window.openDevModal = () => {
+      document.getElementById('modalRoot').innerHTML = `
+        <div onclick="closeModal()" class="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
+          <div onclick="event.stopPropagation()" class="w-full max-w-sm rounded-2xl border p-5 shadow-2xl" style="background: var(--a-card); border-color: var(--a-border);">
+            <div class="flex items-center justify-between mb-3">
+              <strong class="text-sm">Contact Developer</strong>
+              <button onclick="closeModal()" class="text-xs cursor-pointer" style="color: var(--a-muted);">Close ✕</button>
+            </div>
+            <div class="aurora-grad p-4 rounded-xl text-white mb-3">
+              <div class="font-extrabold text-base">Kanan Pandit</div>
+              <div class="text-xs text-white/85">App & Web Developer • SΣB Academy v1.0</div>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="p-2.5 rounded-xl flex items-center justify-between" style="background: var(--a-card-2);">
+                <span class="font-mono">kananpandit02@gmail.com</span>
+                <button onclick="toast('Email copied!')" class="font-bold aurora-text cursor-pointer">Copy</button>
+              </div>
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <a href="mailto:kananpandit02@gmail.com?subject=SB%20Academy%20Support" class="py-2 rounded-xl text-center font-bold text-white aurora-grad">Email Developer</a>
+                <a href="https://github.com/kananpandit02/sb-academy" target="_blank" rel="noreferrer" class="py-2 rounded-xl text-center font-semibold border" style="border-color: var(--a-border);">GitHub Repo</a>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    };
+    window.toggleAccess = (id) => {
+      const s = state.series.find(x => x.id === id);
+      if (!s) return;
+      s.access = s.access === 'free' ? 'paid' : 'free';
+      s.price = s.access === 'paid' ? Math.max(s.price, 149) : 0;
+      logAudit('SERIES_ACCESS', `${s.title} set to ${s.access.toUpperCase()}`);
+      toast(`${s.title} → ${s.access.toUpperCase()}`);
+      render();
+    };
+    window.grantToggle = (uid, sid) => {
+      const u = state.students.find(x => x.id === uid);
+      const s = state.series.find(x => x.id === sid);
+      if (!u || !s) return;
+      if (u.unlocked.includes(sid)) {
+        u.unlocked = u.unlocked.filter(i => i !== sid);
+        logAudit('ACCESS_REVOKED', `Revoked ${s.title} from ${u.name}`);
+        toast(`Revoked ${s.title}`);
+      } else {
+        u.unlocked.push(sid);
+        logAudit('ACCESS_GRANTED', `Granted ${s.title} to ${u.name}`);
+        toast(`Granted ${s.title}`);
+      }
+      render();
+    };
+    window.resolveTicket = (id) => {
+      const t = state.tickets.find(x => x.id === id);
+      if (!t) return;
+      t.status = 'resolved';
+      t.reply = 'Resolved by Admin. Check your app now!';
+      logAudit('TICKET_RESOLVED', `Replied to ${t.student} (${t.cat})`);
+      toast('Ticket resolved!');
+      render();
+    };
+
+    function card(html, extra = '') {
+      return `<div class="rounded-2xl border p-4 ${extra}" style="background: var(--a-card); border-color: var(--a-border);">${html}</div>`;
+    }
+
+    function viewOverview() {
+      const rev = state.payments.filter(p => p.status === 'approved').reduce((a, b) => a + b.amount, 0);
+      const pend = state.payments.filter(p => p.status === 'pending').length;
+      const openT = state.tickets.filter(t => t.status === 'open').length;
+      return `
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
+          ${card(`<div class="text-xs" style="color:var(--a-muted)">Verified Revenue</div><div class="text-2xl font-extrabold text-emerald-400 mt-1">₹${rev}</div>`)}
+          ${card(`<div class="text-xs" style="color:var(--a-muted)">Pending Payments</div><div class="text-2xl font-extrabold text-amber-400 mt-1">${pend}</div>`)}
+          ${card(`<div class="text-xs" style="color:var(--a-muted)">Active Students</div><div class="text-2xl font-extrabold aurora-text mt-1">${state.students.length}</div>`)}
+          ${card(`<div class="text-xs" style="color:var(--a-muted)">Open Tickets</div><div class="text-2xl font-extrabold text-pink-400 mt-1">${openT}</div>`)}
+        </div>
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+          ${card(`
+            <div class="flex items-center justify-between mb-4">
+              <strong class="text-sm">Daily Test Attempts (Last 7 Days)</strong>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-semibold">+18%</span>
+            </div>
+            <div class="grid grid-cols-7 gap-2 items-end h-40">
+              ${[['Mon',42],['Tue',58],['Wed',49],['Thu',76],['Fri',91],['Sat',120],['Sun',105]].map(([d,v]) => `
+                <div class="flex flex-col items-center gap-1.5">
+                  <span class="text-xs" style="color:var(--a-muted)">${v}</span>
+                  <div class="w-full max-w-[34px] rounded-t-lg aurora-grad" style="height:${Math.round((v/120)*100)}px"></div>
+                  <span class="text-xs" style="color:var(--a-muted)">${d}</span>
+                </div>`).join('')}
+            </div>
+          `, 'xl:col-span-2')}
+          ${card(`
+            <strong class="text-sm block mb-3">Quick Actions</strong>
+            <div class="space-y-2">
+              <button onclick="setTab('payments')" class="w-full p-2.5 rounded-xl text-left text-xs font-semibold flex justify-between cursor-pointer" style="background: var(--a-card-2);"><span>Review Pending Payments</span><span class="text-amber-400 font-bold">${pend}</span></button>
+              <button onclick="setTab('series')" class="w-full p-2.5 rounded-xl text-left text-xs font-semibold flex justify-between cursor-pointer" style="background: var(--a-card-2);"><span>Manage Free / Paid Series</span><span>→</span></button>
+              <button onclick="setTab('support')" class="w-full p-2.5 rounded-xl text-left text-xs font-semibold flex justify-between cursor-pointer" style="background: var(--a-card-2);"><span>Reply Support Tickets</span><span class="text-pink-400 font-bold">${openT}</span></button>
+              <button onclick="setTab('settings')" class="w-full p-2.5 rounded-xl text-left text-xs font-semibold flex justify-between cursor-pointer" style="background: var(--a-card-2);"><span>Update UPI QR / APK Version</span><span>→</span></button>
+            </div>
+          `)}
+        </div>`;
+    }
+
+    function viewPayments() {
+      return `<div class="space-y-3">${state.payments.map(p => card(`
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="font-bold text-sm">${p.series} — <span class="aurora-text">₹${p.amount}</span></div>
+            <div class="text-xs mt-0.5" style="color:var(--a-muted)">${p.student} (${p.email}) • UTR: <code class="font-mono font-semibold">${p.utr}</code> • ${p.at}</div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="openProof('${p.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer" style="background: var(--a-card-2);">🔍 Screenshot</button>
+            ${p.status === 'pending' ? `
+              <button onclick="reviewPay('${p.id}', true)" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500 text-[#052e16] cursor-pointer">Approve & Unlock</button>
+              <button onclick="reviewPay('${p.id}', false)" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-pink-500/20 text-pink-400 cursor-pointer">Reject</button>
+            ` : `<span class="px-2.5 py-1 rounded-full text-xs font-bold uppercase ${p.status==='approved'?'bg-emerald-500/15 text-emerald-400':'bg-pink-500/15 text-pink-400'}">${p.status}</span>`}
+          </div>
+        </div>
+        ${p.note ? `<div class="text-xs mt-2 pt-2 border-t" style="border-color:var(--a-border); color:var(--a-muted)">${p.note}</div>` : ''}
+      `)).join('')}</div>`;
+    }
+
+    function viewSeries() {
+      return `<div class="space-y-3">${state.series.map(s => card(`
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="font-bold text-sm">${s.title}</div>
+            <div class="text-xs mt-0.5" style="color:var(--a-muted)">${s.cat} • ${s.tests} Tests • ${s.demo ? '1 Free Demo ✓' : 'No Demo'}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="toggleAccess('${s.id}')" class="px-3 py-1 rounded-full text-xs font-extrabold cursor-pointer ${s.access==='free'?'bg-emerald-500/15 text-emerald-400':'bg-pink-500/15 text-pink-400'}">${s.access.toUpperCase()} ${s.access==='paid'?'₹'+s.price:''}</button>
+            <span class="px-2.5 py-1 rounded-xl text-xs" style="background: var(--a-card-2);">Published</span>
+          </div>
+        </div>
+      `)).join('')}</div>`;
+    }
+
+    function viewStudents() {
+      const paid = state.series.filter(s => s.access === 'paid');
+      return `<div class="space-y-3">${state.students.map(u => card(`
+        <div class="flex flex-wrap justify-between gap-2 mb-3">
+          <div><div class="font-bold text-sm">${u.name}</div><div class="text-xs" style="color:var(--a-muted)">${u.email} • ${u.attempts} attempts • ${u.acc}% accuracy</div></div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          ${paid.map(s => {
+            const has = u.unlocked.includes(s.id);
+            return `<button onclick="grantToggle('${u.id}','${s.id}')" class="px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${has?'bg-emerald-500/15 text-emerald-400 border-emerald-500/30':''}" style="${!has?'border-color:var(--a-border); color:var(--a-muted)':''}">${has?'✓ '+s.title+' (Revoke)':'+ Grant '+s.title}</button>`;
+          }).join('')}
+        </div>
+      `)).join('')}</div>`;
+    }
+
+    function viewSupport() {
+      return `<div class="space-y-3">${state.tickets.map(t => card(`
+        <div class="flex justify-between gap-2">
+          <div><strong class="text-sm">${t.cat} — ${t.student}</strong><div class="text-xs" style="color:var(--a-muted)">${t.at}</div></div>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold h-fit ${t.status==='resolved'?'bg-emerald-500/15 text-emerald-400':'bg-amber-500/15 text-amber-400'}">${t.status.toUpperCase()}</span>
+        </div>
+        <p class="text-xs my-2">${t.msg}</p>
+        ${t.status==='open'
+          ? `<button onclick="resolveTicket('${t.id}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white aurora-grad cursor-pointer">Send Reply & Resolve</button>`
+          : `<div class="text-xs text-emerald-400">Reply: ${t.reply}</div>`}
+      `)).join('')}</div>`;
+    }
+
+    window.addCat = () => {
+      const inp = document.getElementById('newCatInp');
+      const val = (inp?.value || '').trim();
+      if (!val || state.categories.includes(val)) return;
+      state.categories.push(val);
+      logAudit('CATEGORY_ADDED', `Added category "${val}"`);
+      toast(`Category "${val}" added!`);
+      render();
+    };
+    window.pubNotice = () => {
+      const t = (document.getElementById('noticeTitleInp')?.value || '').trim();
+      const b = (document.getElementById('noticeBodyInp')?.value || '').trim();
+      if (!t) { toast('Enter notice title first'); return; }
+      state.notices.unshift({ id: 'n' + Date.now(), title: t, body: b || 'Check the app for details.', at: 'Just now' });
+      logAudit('NOTICE_PUBLISHED', t);
+      toast('Announcement published to App & Web!');
+      render();
+    };
+    window.pickQrImage = (input) => {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { state.qrDataUrl = r.result; toast('QR image loaded! Click Save to publish.'); render(); };
+      r.readAsDataURL(f);
+    };
+    window.saveUpiSettings = () => {
+      state.upiId = document.getElementById('upiIdInp')?.value || state.upiId;
+      state.payeeName = document.getElementById('payeeInp')?.value || state.payeeName;
+      state.windowText = document.getElementById('winInp')?.value || state.windowText;
+      logAudit('UPI_SETTINGS_UPDATED', `Updated UPI ID to ${state.upiId}`);
+      toast('UPI & QR published! App updates automatically.');
+      render();
+    };
+    window.saveApkSettings = () => {
+      state.latestVersion = document.getElementById('verInp')?.value || state.latestVersion;
+      state.minCode = document.getElementById('codeInp')?.value || state.minCode;
+      state.apkUrl = document.getElementById('apkUrlInp')?.value || state.apkUrl;
+      logAudit('APK_VERSION_UPDATED', `Latest v${state.latestVersion} (code ${state.minCode})`);
+      toast(`Saved APK config v${state.latestVersion}!`);
+      render();
+    };
+
+    function viewCategories() {
+      return `<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        ${card(`
+          <strong class="text-sm block mb-3">Dynamic Categories (App Filter Chips)</strong>
+          <div class="flex flex-wrap gap-2 mb-3">${state.categories.map(c => `<span class="px-3 py-1 rounded-full text-xs font-semibold" style="background: var(--a-card-2);">${c}</span>`).join('')}</div>
+          <div class="flex gap-2">
+            <input id="newCatInp" placeholder="e.g. NEET or Class 9" class="flex-1 px-3 py-2 rounded-xl border text-xs bg-transparent outline-none" style="border-color: var(--a-border); color: var(--a-text);" />
+            <button onclick="addCat()" class="px-4 py-2 rounded-xl text-xs font-bold text-white aurora-grad cursor-pointer">Add</button>
+          </div>
+        `)}
+        ${card(`
+          <strong class="text-sm block mb-3">Publish Announcement</strong>
+          <div class="space-y-2 mb-3">
+            <input id="noticeTitleInp" placeholder="Title (e.g. WBJEE Mock #2 Live!)" class="w-full px-3 py-2 rounded-xl border text-xs bg-transparent outline-none" style="border-color: var(--a-border); color: var(--a-text);" />
+            <textarea id="noticeBodyInp" rows="2" placeholder="Message for students..." class="w-full px-3 py-2 rounded-xl border text-xs bg-transparent outline-none resize-none" style="border-color: var(--a-border); color: var(--a-text);"></textarea>
+            <button onclick="pubNotice()" class="w-full py-2 rounded-xl text-xs font-bold text-white aurora-grad cursor-pointer">+ Publish Notice</button>
+          </div>
+          <div class="space-y-2">${state.notices.map(n => `<div class="p-2.5 rounded-xl text-xs" style="background: var(--a-card-2);"><strong>${n.title}</strong> <span style="color:var(--a-muted)">• ${n.at}</span><div class="mt-0.5" style="color:var(--a-muted)">${n.body}</div></div>`).join('')}</div>
+        `)}
+      </div>`;
+    }
+
+    function viewSettings() {
+      return `<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        ${card(`<strong class="text-sm block mb-3">Dynamic UPI & QR Upload</strong>
+          <div class="space-y-2.5 text-xs">
+            <div class="flex items-center gap-3">
+              <div class="w-20 h-20 rounded-xl bg-white p-1.5 flex items-center justify-center shrink-0 overflow-hidden border" style="border-color: var(--a-border);">
+                ${state.qrDataUrl ? `<img src="${state.qrDataUrl}" class="w-full h-full object-contain" />` : `<span class="text-slate-500 text-center text-[10px] font-bold">QR Preview</span>`}
+              </div>
+              <label class="flex-1 p-3 rounded-xl border border-dashed text-center cursor-pointer font-semibold" style="border-color: var(--a-border); background: var(--a-card-2);">
+                📤 Upload New QR Image (PNG/JPG)
+                <input type="file" accept="image/*" class="hidden" onchange="pickQrImage(this)" />
+              </label>
+            </div>
+            <input id="upiIdInp" value="${state.upiId}" placeholder="UPI ID" class="w-full px-3 py-2 rounded-xl border bg-transparent outline-none font-mono" style="border-color: var(--a-border); color: var(--a-text);" />
+            <input id="payeeInp" value="${state.payeeName}" placeholder="Payee Name" class="w-full px-3 py-2 rounded-xl border bg-transparent outline-none" style="border-color: var(--a-border); color: var(--a-text);" />
+            <input id="winInp" value="${state.windowText}" placeholder="Verification Window" class="w-full px-3 py-2 rounded-xl border bg-transparent outline-none" style="border-color: var(--a-border); color: var(--a-text);" />
+            <button onclick="saveUpiSettings()" class="w-full py-2 rounded-xl font-bold text-white aurora-grad cursor-pointer">Save & Publish QR</button>
+          </div>`)}
+        ${card(`<strong class="text-sm block mb-3">Android APK Version & Force-Update</strong>
+          <div class="space-y-2.5 text-xs">
+            <input id="verInp" value="${state.latestVersion}" placeholder="Latest Version (e.g. 1.0.0)" class="w-full px-3 py-2 rounded-xl border bg-transparent outline-none" style="border-color: var(--a-border); color: var(--a-text);" />
+            <input id="codeInp" type="number" value="${state.minCode}" placeholder="Min Version Code" class="w-full px-3 py-2 rounded-xl border bg-transparent outline-none" style="border-color: var(--a-border); color: var(--a-text);" />
+            <input id="apkUrlInp" value="${state.apkUrl}" placeholder="APK Download URL (GitHub Release / Web)" class="w-full px-3 py-2 rounded-xl border bg-transparent outline-none" style="border-color: var(--a-border); color: var(--a-text);" />
+            <button onclick="saveApkSettings()" class="w-full py-2 rounded-xl font-bold text-white aurora-grad cursor-pointer">Save Version Config</button>
+            <div class="p-2.5 rounded-xl" style="background:var(--a-card-2)">Keep-Alive: <strong style="color:var(--a-ok-fg)">Active (every 3 days)</strong></div>
+          </div>`)}
+      </div>`;
+    }
+
+    function viewAudit() {
+      return `<div class="space-y-2">${state.audit.map(a => card(`
+        <div class="flex flex-wrap justify-between gap-2 text-xs">
+          <div><span class="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-bold mr-2">${a.act}</span>${a.detail}</div>
+          <span style="color:var(--a-muted)">${a.at}</span>
+        </div>
+      `)).join('')}</div>`;
+    }
+
+    function render() {
+      const views = { overview: viewOverview, payments: viewPayments, series: viewSeries, students: viewStudents, support: viewSupport, categories: viewCategories, settings: viewSettings, audit: viewAudit };
+      document.getElementById('root').innerHTML = `
+        <!-- Desktop / Side-pane Left Sidebar -->
+        <aside class="hidden md:flex ${state.sidebarCollapsed ? 'w-[78px]' : 'w-60'} shrink-0 border-r p-3.5 flex-col gap-4 transition-all duration-200" style="background: var(--a-sidebar); border-color: var(--a-border);">
+          <div class="flex items-center ${state.sidebarCollapsed ? 'flex-col gap-2' : 'justify-between'}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${LOGO}
+              ${state.sidebarCollapsed ? '' : `
+                <div class="truncate">
+                  <div class="font-extrabold text-sm leading-tight">SΣB Academy</div>
+                  <div class="text-xs" style="color: var(--a-muted);">Admin v1.0</div>
+                </div>`}
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="toggleSidebar()" title="${state.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}" class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-xs border cursor-pointer" style="border-color: var(--a-border); color: var(--a-text);">${state.sidebarCollapsed ? '»' : '«'}</button>
+              <button onclick="toggleTheme()" title="Toggle Light/Dark theme" class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-xs border cursor-pointer" style="border-color: var(--a-border);">${state.dark ? '☀️' : '🌙'}</button>
+            </div>
+          </div>
+          <nav class="flex flex-col gap-1.5">
+            ${NAV.map(n => {
+              const active = state.tab === n.id;
+              const b = n.badge ? n.badge() : 0;
+              return `<button onclick="setTab('${n.id}')" title="${n.label}" class="px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center ${state.sidebarCollapsed ? 'justify-center' : 'justify-between'} gap-2 whitespace-nowrap shrink-0 transition cursor-pointer ${active ? 'aurora-grad text-white shadow' : ''}" style="${!active ? 'color: var(--a-muted);' : ''}">
+                <span class="flex items-center gap-2.5"><span class="text-sm">${n.icon}</span>${state.sidebarCollapsed ? '' : `<span>${n.label}</span>`}</span>
+                ${!state.sidebarCollapsed && b > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-xs font-bold" style="${active ? 'background: rgba(255,255,255,0.25); color: #fff;' : 'background: var(--a-warn-bg); color: var(--a-warn-fg);'}">${b}</span>` : ''}
+              </button>`;
+            }).join('')}
+          </nav>
+          <div class="mt-auto pt-3 border-t" style="border-color: var(--a-border);">
+            <button onclick="openDevModal()" title="Contact Developer" class="w-full px-3 py-2.5 rounded-xl border text-xs font-semibold flex items-center ${state.sidebarCollapsed ? 'justify-center' : 'gap-2'} cursor-pointer" style="background: var(--a-card); border-color: var(--a-border); color: var(--a-text);">
+              <span>👨‍💻</span>${state.sidebarCollapsed ? '' : '<span>Contact Developer</span>'}
+            </button>
+          </div>
+        </aside>
+
+        <!-- Mobile Slide-Out Side Drawer -->
+        ${state.mobileDrawerOpen ? `
+          <div class="fixed inset-0 z-50 flex md:hidden">
+            <aside class="w-64 h-full border-r p-4 flex flex-col gap-4 shadow-2xl" style="background: var(--a-sidebar); border-color: var(--a-border);">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">${LOGO}<div><div class="font-extrabold text-sm">SΣB Academy</div><div class="text-xs" style="color: var(--a-muted);">Admin v1.0</div></div></div>
+                <button onclick="toggleMobileDrawer(false)" class="w-8 h-8 rounded-lg border text-xs cursor-pointer" style="border-color: var(--a-border);">✕</button>
+              </div>
+              <nav class="flex flex-col gap-1.5 overflow-y-auto">
+                ${NAV.map(n => {
+                  const active = state.tab === n.id;
+                  const b = n.badge ? n.badge() : 0;
+                  return `<button onclick="setTab('${n.id}')" class="px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 cursor-pointer ${active ? 'aurora-grad text-white shadow' : ''}" style="${!active ? 'color: var(--a-muted);' : ''}">
+                    <span class="flex items-center gap-2.5"><span>${n.icon}</span><span>${n.label}</span></span>
+                    ${b > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-xs font-bold" style="${active ? 'background: rgba(255,255,255,0.25); color: #fff;' : 'background: var(--a-warn-bg); color: var(--a-warn-fg);'}">${b}</span>` : ''}
+                  </button>`;
+                }).join('')}
+              </nav>
+            </aside>
+            <div onclick="toggleMobileDrawer(false)" class="flex-1 bg-black/55"></div>
+          </div>` : ''}
+
+        <main class="flex-1 p-4 sm:p-6 min-w-0">
+          <!-- Mobile Compact Header (Hamburger opens Side Drawer) -->
+          <div class="flex md:hidden items-center justify-between mb-3 pb-3 border-b" style="border-color: var(--a-border);">
+            <div class="flex items-center gap-2.5">
+              <button onclick="toggleMobileDrawer(true)" class="w-9 h-9 rounded-xl border text-sm font-bold cursor-pointer" style="background: var(--a-card); border-color: var(--a-border);">☰</button>
+              ${LOGO}
+              <span class="font-extrabold text-sm">Admin v1.0</span>
+            </div>
+            <button onclick="toggleTheme()" class="w-9 h-9 rounded-xl border text-xs cursor-pointer" style="background: var(--a-card); border-color: var(--a-border);">${state.dark ? '☀️' : '🌙'}</button>
+          </div>
+          ${state.dbHealth === 'paused' ? `
+            <div class="mb-4 p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3" style="background: var(--a-paused-bg); border-color: var(--a-paused-bd); color: var(--a-paused-fg);">
+              <div>
+                <div class="text-sm font-bold">⚠️ Database (Supabase) is paused or unreachable</div>
+                <div class="text-xs opacity-90">Inactive for 7 days — open Supabase Dashboard and click <strong>Restore</strong>.</div>
+              </div>
+              <button onclick="toggleHealth()" class="px-3 py-1.5 rounded-xl text-xs font-bold text-white aurora-grad cursor-pointer">Simulate Restore</button>
+            </div>` : `
+            <div class="mb-4 px-4 py-2.5 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs" style="background: var(--a-health-bg); border-color: var(--a-health-bd);">
+              <span class="font-semibold" style="color: var(--a-ok-fg);">● Supabase is awake & healthy (38ms)</span>
+              <button onclick="toggleHealth()" class="underline cursor-pointer" style="color: var(--a-muted);">Simulate DB Sleep Warning</button>
+            </div>`}
+
+          <header class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h1 class="text-xl font-extrabold">${NAV.find(n => n.id === state.tab).label}</h1>
+            <span class="text-xs px-3 py-1 rounded-full" style="background: var(--a-card); border: 1px solid var(--a-border); color: var(--a-muted);">All changes sync live with Android App & Web</span>
+          </header>
+
+          ${(views[state.tab] || viewOverview)()}
+        </main>`;
+    }
+    render();
+  </script>
+</body>
+</html>
