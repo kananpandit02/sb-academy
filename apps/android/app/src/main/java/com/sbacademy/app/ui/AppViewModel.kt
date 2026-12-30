@@ -367,6 +367,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun shareApp(context: Context) {
+        val version = _state.value.updateVersionName ?: com.sbacademy.app.BuildConfig.VERSION_NAME
+        val downloadUrl = _state.value.updateDownloadUrl
+            ?.takeIf { it.isNotBlank() }
+            ?: "https://github.com/kananpandit02/sb-academy/releases/latest"
+        val text = buildString {
+            appendLine("🚀 Download SΣB Academy v$version")
+            appendLine("Beyond the Blackboard. Beyond Boundaries.")
+            appendLine()
+            appendLine("Direct APK Download:")
+            append(downloadUrl)
+        }
+        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_SUBJECT, "SΣB Academy v$version — Direct APK Download")
+            putExtra(android.content.Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(android.content.Intent.createChooser(intent, "Share SΣB Academy App"))
+    }
+
     fun checkForUpdate(manualCheck: Boolean = false) {
         viewModelScope.launch {
             if (!supabase.isConfigured) {

@@ -576,6 +576,7 @@
         { label: 'Announcements', action: "drawerGo('announcements')", icon: '🔔' },
         { label: 'Help & Support / FAQ', action: "drawerGo('support')", icon: '❓' },
         { label: 'Contact Developer', action: "state.drawerOpen=false; state.devModalOpen=true; render();", icon: '👨‍💻' },
+        { label: 'Share App (Direct APK)', action: "state.drawerOpen=false; showToast('Sharing SΣB Academy v1.0.0 direct APK link...');", icon: '📤' },
         { label: 'Check for Update (v1.0.0)', action: "state.drawerOpen=false; state.updateModalOpen=true; render();", icon: '🔄' },
         { label: 'Profile & Language', action: "drawerGo('profile')", icon: '⚙️' }
       ];
@@ -1160,6 +1161,9 @@
           </button>
           <button onclick="jumpScreen('support')" class="w-full p-3.5 rounded-2xl border flex items-center justify-between text-xs font-semibold cursor-pointer" style="background: var(--p-surface); border-color: var(--p-border);">
             <span>❓ Help & Support / FAQ</span><span>→</span>
+          </button>
+          <button onclick="showToast('Sharing SΣB Academy v1.0.0 direct APK link to WhatsApp/Email!');" class="w-full p-3.5 rounded-2xl border flex items-center justify-between text-xs font-semibold cursor-pointer" style="background: var(--p-surface); border-color: var(--p-border);">
+            <span>📤 Share App (Direct APK Link)</span><span>→</span>
           </button>
           <button onclick="state.updateModalOpen=true; render();" class="w-full p-3.5 rounded-2xl border flex items-center justify-between text-xs font-semibold cursor-pointer" style="background: var(--p-surface); border-color: var(--p-border);">
             <span>🔄 Check for Update (v1.0.0)</span><span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold">New</span>

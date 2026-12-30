@@ -285,6 +285,7 @@ fun SbSideDrawerContent(
     user: StudentUser,
     onNavigate: (AppScreen) -> Unit,
     onFilterAccess: (AccessType) -> Unit,
+    onShareApp: () -> Unit,
     onContactDeveloper: () -> Unit,
     onCheckForUpdate: () -> Unit,
     onSignOut: () -> Unit
@@ -336,6 +337,7 @@ fun SbSideDrawerContent(
             DrawerRow(Icons.Outlined.Notifications, "Announcements") { onNavigate(AppScreen.ANNOUNCEMENTS) }
             DrawerRow(Icons.AutoMirrored.Outlined.HelpOutline, "Help & Support / FAQ") { onNavigate(AppScreen.SUPPORT) }
             DrawerRow(Icons.Outlined.Person, "Contact Developer") { onContactDeveloper() }
+            DrawerRow(Icons.Outlined.Settings, "Share App (Direct APK)") { onShareApp() }
             DrawerRow(Icons.Outlined.Settings, "Check for Update (v1.0.0)") { onCheckForUpdate() }
             DrawerRow(Icons.Outlined.Settings, "Profile & Theme") { onNavigate(AppScreen.PROFILE) }
         }

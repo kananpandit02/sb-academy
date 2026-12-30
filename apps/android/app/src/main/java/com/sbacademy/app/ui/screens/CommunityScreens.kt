@@ -383,6 +383,10 @@ fun ProfileScreen(state: SbUiState, vm: AppViewModel) {
         item { ProfileNavRow("🏆 Test Leaderboard") { vm.navigate(AppScreen.LEADERBOARD) } }
         item { ProfileNavRow("💳 Payment History") { vm.navigate(AppScreen.PAYMENTS) } }
         item { ProfileNavRow("❓ Help & Support / FAQ") { vm.navigate(AppScreen.SUPPORT) } }
+        item {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            ProfileNavRow("📤 Share App (Direct APK Link)") { vm.shareApp(ctx) }
+        }
         item { ProfileNavRow("🔄 Check for Update (v1.0.0)") { vm.checkForUpdate(manualCheck = true) } }
 
         item {

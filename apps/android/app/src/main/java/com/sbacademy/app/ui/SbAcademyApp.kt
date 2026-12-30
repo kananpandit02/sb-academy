@@ -134,6 +134,10 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
                         vm.setAccessFilter(access)
                         vm.navigate(AppScreen.HOME)
                     },
+                    onShareApp = {
+                        scope.launch { drawerState.close() }
+                        vm.shareApp(context)
+                    },
                     onContactDeveloper = {
                         scope.launch { drawerState.close() }
                         devDialogOpen = true
