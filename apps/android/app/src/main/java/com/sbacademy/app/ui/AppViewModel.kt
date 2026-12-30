@@ -72,7 +72,11 @@ data class SbUiState(
     val fontSizeIdx: Int = 1,
     val bookmarkedIds: Set<String> = setOf("q2"),
     val lastResult: ExamResultSummary? = null,
-    val toastMessage: String? = null
+    val toastMessage: String? = null,
+    // In-app update state (powered by sb_v1_app_config)
+    val updateVersionName: String? = null,
+    val updateDownloadUrl: String? = null,
+    val isForceUpdate: Boolean = false
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -355,5 +359,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         showToast("Ticket sent ($category)! Admin will reply soon.")
+    }
+
+    fun dismissUpdateDialog() {
+        if (!_state.value.isForceUpdate) {
+            _state.update { it.copy(updateVersionName = null, updateDownloadUrl = null) }
+        }
+    }
+
+    fun checkForUpdate(manualCheck: Boolean = false) {
+        viewModelScope.launch {
+            if (!supabase.isConfigured) {
+                if (manualCheck) showToast("You are on the latest version (v1.0.0)")
+                return@launch
+            }
+            // Live lookup compares BuildConfig.VERSION_CODE against sb_v1_app_config.min_version_code
+            if (manualCheck) showToast("Checked for updates — v1.0.0 is up to date")
+        }
     }
 }

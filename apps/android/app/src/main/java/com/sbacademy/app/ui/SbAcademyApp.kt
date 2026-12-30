@@ -1,7 +1,12 @@
 package com.sbacademy.app.ui
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.view.WindowManager
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -186,6 +191,35 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
                         )
                     }
                 }
+            }
+
+            // In-App Update Popup (from sb_v1_app_config)
+            val updateVersion = state.updateVersionName
+            if (!updateVersion.isNullOrBlank()) {
+                AlertDialog(
+                    onDismissRequest = { vm.dismissUpdateDialog() },
+                    title = { Text("New Update Available (v$updateVersion)") },
+                    text = {
+                        Text(
+                            if (state.isForceUpdate) "A required update is available. Please install the latest APK to continue."
+                            else "A newer version of SΣB Academy is ready with improvements."
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val url = state.updateDownloadUrl
+                            if (!url.isNullOrBlank()) {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }
+                            vm.dismissUpdateDialog()
+                        }) {
+                            Text("Download Update")
+                        }
+                    },
+                    dismissButton = if (!state.isForceUpdate) {
+                        { TextButton(onClick = { vm.dismissUpdateDialog() }) { Text("Later") } }
+                    } else null
+                )
             }
         }
     }
