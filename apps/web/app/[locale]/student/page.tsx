@@ -1,7 +1,7 @@
 import {isLocale} from '@sb/i18n';
-import {notFound} from 'next/navigation';
+import {notFound,redirect} from 'next/navigation';
 import {currentAccount} from '../../../lib/auth/server';
-import {catalog,dashboard} from '../../../lib/v1/student-server';
+import {dashboard} from '../../../lib/v1/student-server';
 import Student from './student';
 
 export const metadata={title:'Student • SΣB Academy'};
@@ -16,6 +16,5 @@ export default async function StudentPage({params}:{params:Promise<{locale:strin
     <a href={'/'+locale+'/account'}>Open account & workspace settings →</a></main>;
   return <Student {...data} locale={locale} online/>;
  }
- const data=await catalog();
- return <Student {...data} profile={null} locale={locale}/>;
+ redirect('/'+locale+'/login');
 }

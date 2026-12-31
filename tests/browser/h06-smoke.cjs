@@ -9,6 +9,14 @@ const assert = require('node:assert/strict');
    const home=await page.goto(base+'/'+locale);
    assert.equal(home.status(),200);
    assert.ok(await page.locator('h1').first().isVisible());
+   for(const [entry,target] of [['student','login'],['admin-v1','admin-v1/login']]){
+    await page.goto(base+'/'+locale+'/'+entry);
+    assert.equal(new URL(page.url()).pathname,'/'+locale+'/'+target);
+    assert.ok(await page.locator('main h1').isVisible());
+    assert.equal(await page.locator(entry==='student'?'input[type=password]':'.aurora-google').count(),0);
+    assert.equal(await page.locator('main nav a[lang=bn]').getAttribute('href'),'/bn/'+target);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   }
    await page.goto(base+'/'+locale+'/account');
    assert.equal(new URL(page.url()).pathname,'/'+locale+'/login');
    assert.ok(await page.locator('h1').first().isVisible());
