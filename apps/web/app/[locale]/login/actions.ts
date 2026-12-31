@@ -6,15 +6,15 @@ import {authClient,authConfigured,currentAccount} from '../../../lib/auth/server
 import {setWorkspaceSelection} from '../../../lib/auth/workspace-cookie';
 import {admitCurrentDevice} from '../../../lib/auth/device-session';
 export async function login(locale:string,form:FormData){
- if(!isLocale(locale))redirect('/en/login');
- if(!authConfigured())redirect('/'+locale+'/login?error=unavailable');
+ if(!isLocale(locale))redirect('/en/admin-v1/login');
+ if(!authConfigured())redirect('/'+locale+'/admin-v1/login?error=unavailable');
  const email=String(form.get('email')??'').trim(),password=String(form.get('password')??'');
- if(!email||email.length>254||!password||password.length>1024)redirect('/'+locale+'/login?error=invalid');
+ if(!email||email.length>254||!password||password.length>1024)redirect('/'+locale+'/admin-v1/login?error=invalid');
  const captchaToken=String(form.get('captchaToken')??'');
- if(captchaToken.length>2048||(process.env.AUTH_CAPTCHA_REQUIRED==='true'&&!captchaToken))redirect('/'+locale+'/login?error=invalid');
+ if(captchaToken.length>2048||(process.env.AUTH_CAPTCHA_REQUIRED==='true'&&!captchaToken))redirect('/'+locale+'/admin-v1/login?error=invalid');
  const client=await authClient();
  const {error}=await client.auth.signInWithPassword({email,password,options:captchaToken?{captchaToken}:undefined});
- if(error)redirect('/'+locale+'/login?error=invalid');
+ if(error)redirect('/'+locale+'/admin-v1/login?error=invalid');
  await setWorkspaceSelection(null);
  if(deviceManagementEnabled()){
   const account=await currentAccount();
@@ -29,9 +29,11 @@ export async function login(locale:string,form:FormData){
 }
 export async function logout(locale:string){
  if(!isLocale(locale))redirect('/en/login');
+ const account=authConfigured()?await currentAccount():null;
+ const staff=account && account.profile.role!=='student';
  if(authConfigured()){const client=await authClient();const {error}=await client.auth.signOut({scope:'local'});if(error)redirect('/'+locale+'/account?error=logout');}
  await setWorkspaceSelection(null);
- redirect('/'+locale+'/login');
+ redirect('/'+locale+(staff?'/admin-v1/login':'/login'));
 }
 
 

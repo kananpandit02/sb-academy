@@ -12,7 +12,7 @@ export default function TurnstileWidget({locale,onToken}:{locale:Locale;onToken:
  useEffect(()=>{callback.current=onToken;},[onToken]);
  useEffect(()=>{if(!ready||!siteKey||!el.current)return;const client=api();if(!client)return;
  let active=true;const clear=()=>{if(active){callback.current('');setStatus('error');}};
- try{id.current=client.render(el.current,{sitekey:siteKey,theme:'auto',size:'flexible',language:locale==='bn'?'auto':locale,'response-field':false,callback:(token:string)=>{if(active){callback.current(token);setStatus('ok');}},'expired-callback':clear,'error-callback':clear,'timeout-callback':clear});}catch{clear();}
+ try{id.current=client.render(el.current,{sitekey:siteKey,theme:'auto',size:el.current.clientWidth<305?'compact':'flexible',language:locale==='bn'?'auto':locale,'response-field':false,callback:(token:string)=>{if(active){callback.current(token);setStatus('ok');}},'expired-callback':clear,'error-callback':clear,'timeout-callback':clear});}catch{clear();}
  return ()=>{active=false;callback.current('');if(id.current!==null){client.remove(id.current);id.current=null;}};
  },[ready,retry,locale]);
  if(!siteKey)return null;
