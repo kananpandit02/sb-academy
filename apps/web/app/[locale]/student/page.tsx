@@ -2,12 +2,15 @@ import {isLocale} from '@sb/i18n';
 import {notFound,redirect} from 'next/navigation';
 import {currentAccount} from '../../../lib/auth/server';
 import {dashboard} from '../../../lib/v1/student-server';
+import {WEB_STUDENT_APP_ENABLED} from '../../../lib/feature-flags';
+import AndroidAppGate from '../../../components/android-app-gate';
 import Student from './student';
 
 export const metadata={title:'Student • SΣB Academy'};
 export default async function StudentPage({params}:{params:Promise<{locale:string}>}) {
  const {locale}=await params;
  if(!isLocale(locale)) notFound();
+ if(!WEB_STUDENT_APP_ENABLED) return <AndroidAppGate locale={locale}/>;
  const account=await currentAccount();
  if(account){
   const data=await dashboard();

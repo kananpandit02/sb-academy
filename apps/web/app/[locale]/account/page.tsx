@@ -16,20 +16,23 @@ import {isWorkspaceRole} from '../../../lib/auth/workspace-cookie';
 import {validateCurrentDevice} from '../../../lib/auth/device-session';
 import {acceptInvitation} from '../admin-v1/team/actions';
 import {logout} from '../login/actions';
+import {WEB_STUDENT_APP_ENABLED} from '../../../lib/feature-flags';
 export const dynamic='force-dynamic';
 const labels={en:{title:'Your account',pending:'Academic access is unavailable. Check your registration or account status.',active:'Your account is active. Learning portals are under development.',privileged:'Your staff workspace is being prepared.',logout:'Sign out'},bn:{title:'আপনার অ্যাকাউন্ট',pending:'শিক্ষার সুবিধা এখন পাওয়া যাচ্ছে না। আপনার নিবন্ধন বা অ্যাকাউন্টের অবস্থা যাচাই করুন।',active:'আপনার অ্যাকাউন্ট সক্রিয়। শিক্ষার পোর্টাল নির্মাণাধীন।',privileged:'আপনার স্টাফ ওয়ার্কস্পেস প্রস্তুত করা হচ্ছে।',logout:'লগ আউট'},hi:{title:'आपका खाता',pending:'शैक्षणिक पहुँच उपलब्ध नहीं है। अपना पंजीकरण या खाते की स्थिति जाँचें।',active:'आपका खाता सक्रिय है। शिक्षण पोर्टल विकासाधीन हैं।',privileged:'आपका स्टाफ कार्यक्षेत्र तैयार किया जा रहा है।',logout:'साइन आउट'}};
 export default async function Account({params,searchParams}:{params:Promise<{locale:string}>;searchParams:Promise<{deviceStatus?:string|string[],workspaceError?:string,invite?:string}>}){
  const {locale}=await params;if(!isLocale(locale))notFound();
- const primary=await primaryAccount();if(!primary)redirect('/'+locale+'/login');
+ const primary=await primaryAccount();if(!primary)redirect('/'+locale+(WEB_STUDENT_APP_ENABLED?'/login':'/student'));
  const t=labels[locale];
  const {deviceStatus,workspaceError,invite}=await searchParams;
  const [account,workspaces]=await Promise.all([currentAccount(),discoverWorkspaces()]);
  if(!account){
   const role=primary.profile.role;
+  if(!WEB_STUDENT_APP_ENABLED&&role==='student')redirect('/'+locale+'/student');
   if(!isWorkspaceRole(role))redirect('/'+locale+'/login');
   return <PublicPage label="SΣB Academy" title={t.title}><div className="info-panel account-workspace"><WorkspaceSwitcher locale={locale} current={role} available={[]} denied reset/></div></PublicPage>;
  }
  const p=account.profile;
+ if(!WEB_STUDENT_APP_ENABLED&&p.role==='student')redirect('/'+locale+'/student');
  const student=p.status==='active'&&p.role==='student';
  const staff=p.status==='active'&&['educator','admin','developer','super_admin'].includes(p.role);
  const {data:team}=p.status==='active'?await primary.client.rpc('sb_admin_team',{op:'mine'}):{data:null};

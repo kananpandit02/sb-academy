@@ -5,7 +5,7 @@ import AdminV1Panel from './admin-v1-panel';
 import {loadAdmin} from './actions';
 
 export const metadata = {
-  title: 'Admin v1.0 — SΣB Academy',
+  title: 'Admin Control Center — SΣB Academy',
   description: 'Verify manual UPI payments, toggle Free/Paid test series, and monitor Supabase health.',
 };
 

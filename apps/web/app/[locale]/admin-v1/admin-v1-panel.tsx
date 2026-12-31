@@ -1579,7 +1579,7 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
             </div>
             <div style={{ padding: 16, borderRadius: 14, background: 'linear-gradient(135deg, #2563EB, #8B5CF6, #EC4899)', color: '#fff', marginBottom: 12 }}>
               <div style={{ fontWeight: 800, fontSize: 16 }}>Kanan Pandit</div>
-              <div style={{ fontSize: 12, opacity: 0.9 }}>App & Web Developer • SΣB Academy v1.0</div>
+              <div style={{ fontSize: 12, opacity: 0.9 }}>App &amp; Web Developer • SΣB Academy v{latestVersion || '2.0.1'}</div>
             </div>
             <div style={{ display: 'grid', gap: 8, fontSize: 12 }}>
               <div style={{ ...inputStyle, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
