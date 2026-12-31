@@ -7,9 +7,9 @@ import MathSky from './math-globe';
 import styles from './cms-homepage.module.css';
 
 const labels={
- en:['Open student app','Download APK','Admin sign in','Language','My account','Courses'],
- bn:['স্টুডেন্ট অ্যাপ খুলুন','APK ডাউনলোড','অ্যাডমিন লগ ইন','ভাষা','আমার অ্যাকাউন্ট','কোর্স'],
- hi:['छात्र ऐप खोलें','APK डाउनलोड करें','एडमिन साइन इन','भाषा','मेरा खाता','कोर्स']
+ en:['Open student app','Download APK','Admin sign in','Language','My account'],
+ bn:['স্টুডেন্ট অ্যাপ খুলুন','APK ডাউনলোড','অ্যাডমিন লগ ইন','ভাষা','আমার অ্যাকাউন্ট'],
+ hi:['छात्र ऐप खोलें','APK डाउनलोड करें','एडमिन साइन इन','भाषा','मेरा खाता']
 };
 
 export default async function CmsHomepage({content,locale,now=new Date()}:{content:HomepageContent;locale:Locale;now?:Date}){
@@ -33,7 +33,6 @@ export default async function CmsHomepage({content,locale,now=new Date()}:{conte
    <div className={styles.globe}><MathSky/></div>
   </section>
   <footer>
-   <a href={root+'/courses'}>{t[5]} ↗</a>
    <a href={root+(account?'/account':'/admin-v1/login')}><ShieldCheck size={16}/>{account?t[4]:t[2]}</a>
   </footer>
  </main>;
