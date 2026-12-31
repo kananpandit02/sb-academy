@@ -649,6 +649,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 isForceUpdate = true
                             )
                         }
+                    } else if (isNewerVersion(latestName, currentVersionName) && apkUrl.isNotBlank()) {
+                        _state.update {
+                            it.copy(
+                                updateVersionName = latestName,
+                                updateDownloadUrl = apkUrl,
+                                isForceUpdate = false
+                            )
+                        }
                     } else if (manualCheck) {
                         showToast("You are on the latest version (v$currentVersionName)")
                     }
@@ -657,5 +665,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (manualCheck) showToast("Could not check updates right now. Please try again.")
                 }
         }
+    }
+
+    private fun isNewerVersion(latest: String, current: String): Boolean {
+        val latestParts = latest.trim().removePrefix("v").split('.').map { it.toIntOrNull() ?: 0 }
+        val currentParts = current.trim().removePrefix("v").split('.').map { it.toIntOrNull() ?: 0 }
+        val maxLen = maxOf(latestParts.size, currentParts.size)
+        for (i in 0 until maxLen) {
+            val l = latestParts.getOrElse(i) { 0 }
+            val c = currentParts.getOrElse(i) { 0 }
+            if (l > c) return true
+            if (l < c) return false
+        }
+        return false
     }
 }
