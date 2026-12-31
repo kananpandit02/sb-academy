@@ -54,6 +54,9 @@ data class SbUiState(
     val tickets: List<String> = emptyList(),
     val loading: Boolean = false,
     val submitting: Boolean = false,
+    val signingIn: Boolean = false,
+    val showSplash: Boolean = true,
+    val busyMessage: String? = null,
     val positive: Double = 4.0,
     val negative: Double = 1.0,
     val isLiveConnected: Boolean = false,
@@ -118,6 +121,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             prefs.fontSizeIdx.collect { idx ->
                 _state.update { it.copy(fontSizeIdx = idx) }
             }
+        }
+        viewModelScope.launch {
+            delay(850L)
+            _state.update { it.copy(showSplash = false) }
         }
 
     }
@@ -194,6 +201,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun request(key: String, action: suspend (StudentSession) -> Unit) {
         val active = session ?: return
         if (!running.add(key)) return
+        val label = when (key) {
+            "start" -> "Opening your exam…"
+            "submit" -> "Submitting & scoring…"
+            "proof" -> "Uploading payment proof…"
+            "ticket" -> "Sending support request…"
+            else -> null
+        }
+        if (label != null) _state.update { it.copy(busyMessage = label) }
         viewModelScope.launch {
             try {
                 action(active)
@@ -210,15 +225,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 })
             } finally {
                 running.remove(key)
+                if (label != null) _state.update { it.copy(busyMessage = null) }
             }
         }
     }
 
     fun signInWithGoogle(context: Context) {
         if (!googleEnabled || !running.add("login")) return
+        _state.update { it.copy(signingIn = true, busyMessage = "Signing in with Google…") }
         viewModelScope.launch {
             try {
                 val google = GoogleAuthHelper.signIn(context).getOrThrow()
+                _state.update { it.copy(busyMessage = "Connecting to SΣB Academy…") }
                 val auth = supabase.signInWithGoogleIdToken(google.idToken).getOrThrow()
                 val active = StudentSession(supabase, auth)
                 if (!allowed(active)) {
@@ -227,12 +245,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 session = active
-                _state.update { it.copy(user = google.user.copy(id = active.uid), screen = AppScreen.HOME) }
+                _state.update { it.copy(user = google.user.copy(id = active.uid), screen = AppScreen.HOME, loading = true) }
                 refresh()
             } catch (e: Exception) {
                 showToast("Google sign-in did not complete. Please retry.")
             } finally {
                 running.remove("login")
+                _state.update { it.copy(signingIn = false, busyMessage = null) }
             }
         }
     }

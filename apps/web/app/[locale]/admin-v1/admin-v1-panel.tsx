@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {QRCodeSVG} from 'qrcode.react';
 import Students from './students';
 import {changeAdmin,loadAdmin,proofUrl} from './actions';
+import {importDocument} from '../account/document-import';
 type HealthState =
   | { state: 'checking' }
   | { state: 'healthy'; latencyMs: number; checkedAt: string }
@@ -108,7 +109,7 @@ interface AuditEntry {
 type Snapshot = NonNullable<Awaited<ReturnType<typeof loadAdmin>>>;
 export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Snapshot;locale:string;canManageTeam:boolean}) {
   const [snapshot,setSnapshot] = useState(initial);
-  const {series,tests,questions,students,tickets,categories,notices,payments,auditLog,days} = snapshot;
+  const {series,tests,questions,students,tickets,categories,notices,payments,auditLog,days,sections,clickSummary} = snapshot;
   const [health, setHealth] = useState<HealthState>({ state: 'checking' });
   const [tab, setTab] = useState<AdminTab>('overview');
   const [dark, setDark] = useState(true);
@@ -378,8 +379,6 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
           </div>
         </div>
 
-        {canManageTeam&&<a className="admin-account" aria-label="Manage admins" href={'/'+locale+'/admin-v1/team'}>{collapsed?'+':locale==='bn'?'অ্যাডমিন ম্যানেজ করুন':locale==='hi'?'एडमिन प्रबंधन':'Manage admins'}</a>}
-        <a className="admin-account" href={'/'+locale+'/account'}>{collapsed?'↗':'↖ Account & operations'}</a>
         <nav style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {navItems.map((it) => {
             const active = tab === it.id;
@@ -416,6 +415,32 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
               </button>
             );
           })}
+          {canManageTeam && (
+            <a
+              href={'/' + locale + '/admin-v1/team'}
+              title={locale === 'bn' ? 'অ্যাডমিন ম্যানেজ' : locale === 'hi' ? 'एडमिन प्रबंधन' : 'Manage Admins'}
+              style={{
+                padding: '10px 12px',
+                borderRadius: 12,
+                border: `1px solid ${palette.border}`,
+                background: palette.card2,
+                color: palette.text,
+                fontSize: 12,
+                fontWeight: 700,
+                textDecoration: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: collapsed ? 'center' : 'flex-start',
+                gap: 10,
+                marginTop: 6,
+              }}
+            >
+              <span style={{ fontSize: 14 }}>👑</span>
+              {!collapsed && (
+                <span>{locale === 'bn' ? 'অ্যাডমিন ম্যানেজ' : locale === 'hi' ? 'एडमिन प्रबंधन' : 'Manage Admins'}</span>
+              )}
+            </a>
+          )}
         </nav>
 
         <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: `1px solid ${palette.border}` }}>
@@ -502,16 +527,42 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
             ))}
           </div>
 
-          <div style={card}>
-            <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 10 }}>Daily Test Attempts (UTC)</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8, alignItems: 'end', height: 110 }}>
-                {days.map(({day,count:val}) => (
-                <div key={day as string} style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: 11, color: '#9AA6C4', marginBottom: 4 }}>{val}</div>
-                    <div style={{height:Math.round(val / Math.max(1,...days.map(d=>d.count))*68),background:'#8B5CF6'}}/>
-                    <div>{day.slice(5)}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
+            <div style={card}>
+              <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 10 }}>Daily Test Attempts (Last 7 Days)</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8, alignItems: 'end', height: 110 }}>
+                  {days.map(({day,count:val}) => (
+                  <div key={day as string} style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: 11, color: '#9AA6C4', marginBottom: 4 }}>{val}</div>
+                      <div style={{height:Math.round(val / Math.max(1,...days.map(d=>d.count))*68),background:'#8B5CF6',borderRadius:6}}/>
+                      <div style={{fontSize:11,color:palette.muted}}>{day.slice(5)}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div style={card}>
+              <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 10 }}>Click Analytics — Where Users Clicked (7 Days)</div>
+              {clickSummary.length === 0 ? (
+                <p style={{ fontSize: 12, color: palette.muted, margin: 0 }}>No click events recorded yet. Web & Android clicks appear here automatically.</p>
+              ) : (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {clickSummary.map((item) => {
+                    const max = Math.max(1, ...clickSummary.map((c) => c.total));
+                    return (
+                      <div key={item.eventKey} style={{ display: 'grid', gap: 3 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                          <span style={{ fontWeight: 600 }}>{item.eventKey.replaceAll('_', ' ')}</span>
+                          <span style={{ color: palette.muted }}>{item.total} (Web {item.web} • App {item.android})</span>
+                        </div>
+                        <div style={{ height: 7, borderRadius: 999, background: palette.card2, overflow: 'hidden' }}>
+                          <div style={{ width: `${Math.round((item.total / max) * 100)}%`, height: '100%', background: 'linear-gradient(90deg, #2563EB, #8B5CF6, #EC4899)' }} />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              ))}
+              )}
             </div>
           </div>
         </section>
@@ -576,6 +627,7 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                     <input aria-label="Price in rupees" type="number" min={0} value={prices[s.id]??s.priceInr} onChange={e=>setPrices(p=>({...p,[s.id]:Number(e.target.value)}))} style={{...inputStyle,width:82}}/>
                     {s.accessType==='paid' && <button style={inputStyle} onClick={()=>updateSeries(s,true,s.isPublished)}>Save price</button>}
                     <button style={inputStyle} onClick={()=>updateSeries(s,s.accessType==='paid',!s.isPublished)}>{s.isPublished?'Unpublish':'Publish'}</button>
+                    <button style={{...inputStyle,color:'#F472B6'}} onClick={()=>{if(confirm(`Delete series "${s.title}" and all its tests?`)) void save({kind:'deleteSeries',id:s.id})}}>Delete</button>
                 </div>
               </div>
             );
@@ -609,6 +661,7 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                       <button style={inputStyle} onClick={()=>save({kind:'publish',id:t.id,published:t.isPublished,demo:!t.isFreeDemo,leaderboard:t.leaderboardReleased})}>{t.isFreeDemo?'Remove demo':'Make free demo'}</button>
                       <button style={inputStyle} onClick={()=>save({kind:'publish',id:t.id,published:t.isPublished,demo:t.isFreeDemo,leaderboard:!t.leaderboardReleased})}>Toggle leaderboard</button>
                       <button style={inputStyle} onClick={()=>{if(t.solutions||confirm('Release correct answers and explanations to students who have submitted this paper?'))void save({kind:'solutions',id:t.id,enabled:!t.solutions});}}>{t.solutions?'Hide solutions':'Release solutions'}</button>
+                      <button style={{...inputStyle,color:'#F472B6'}} onClick={()=>{if(confirm(`Delete test "${t.title}"?`)) void save({kind:'deleteTest',id:t.id})}}>Delete</button>
                     </div>
               </div>
             ))}
@@ -616,6 +669,33 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
 
           <div style={{ ...card, display: 'grid', gap: 10, alignContent: 'start' }}>
             <div style={{ fontWeight: 700, fontSize: 14 }}>Questions in Selected Test ({selectedTestQuestions.length}) • Edit unused drafts only</div>
+            <label style={{ ...inputStyle, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, cursor: 'pointer' }}>
+              <span style={{ fontWeight: 600 }}>📄 Import from PDF / DOCX / Excel (.xlsx)</span>
+              <input
+                type="file"
+                accept=".pdf,.docx,.xlsx"
+                disabled={busy || !selectedTestId}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file || !selectedTestId) return;
+                  try {
+                    const parsed = await importDocument(file);
+                    const items = parsed.map((q) => ({
+                      topic: newQTopic.trim() || 'General',
+                      prompt: q.prompt,
+                      options: q.options.length === 4 ? q.options : ['Option A', 'Option B', 'Option C', 'Option D'],
+                      correct: typeof q.correct === 'number' && q.correct >= 0 && q.correct <= 3 ? q.correct : 0,
+                      explanation: '',
+                    }));
+                    await save({ kind: 'bulkQuestions', test: selectedTestId, items });
+                    flash(`Imported ${items.length} question(s) from ${file.name}`);
+                  } catch (err) {
+                    flash(err instanceof Error ? err.message : 'Could not import document.');
+                  }
+                }}
+              />
+            </label>
             <input value={newQTopic} onChange={(e) => setNewQTopic(e.target.value)} placeholder="Topic (e.g. Calculus)" style={inputStyle} />
             <textarea rows={2} value={newQPrompt} onChange={(e) => setNewQPrompt(e.target.value)} placeholder="Question prompt..." style={inputStyle} />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -714,9 +794,35 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
             <textarea rows={2} value={noticeBody} onChange={(e) => setNoticeBody(e.target.value)} placeholder="Message for students..." style={inputStyle} />
               <button style={gradBtn} onClick={()=>save({kind:'notice',title:noticeTitle,body:noticeBody},()=>{setNoticeTitle('');setNoticeBody('')})}>Publish notice</button>
             {notices.map((n) => (
-              <div key={n.id} style={{ padding: 10, borderRadius: 12, background: '#081120', fontSize: 12 }}>
-                <strong>{n.title}</strong> <span style={{ color: '#9AA6C4' }}>• {n.createdAt}</span>
-                <div style={{ color: '#9AA6C4', marginTop: 2 }}>{n.body}</div>
+              <div key={n.id} style={{ padding: 10, borderRadius: 12, background: dark ? '#081120' : '#F3F5FB', fontSize: 12, display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
+                <div>
+                  <strong>{n.title}</strong> <span style={{ color: palette.muted }}>• {n.createdAt}</span>
+                  <div style={{ color: palette.muted, marginTop: 2 }}>{n.body}</div>
+                </div>
+                <button style={{...inputStyle,color:'#F472B6'}} onClick={()=>{if(confirm(`Delete notice "${n.title}"?`)) void save({kind:'deleteNotice',id:n.id})}}>Delete</button>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ ...card, display: 'grid', gap: 10, alignContent: 'start' }}>
+            <div style={{ fontWeight: 700, fontSize: 14 }}>App & Web Sections (ON / OFF)</div>
+            <p style={{ fontSize: 12, color: palette.muted, margin: 0 }}>Hide or show sections across both the Web App and Android App.</p>
+            {sections.map((sec) => (
+              <div key={sec.key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: 12, background: dark ? '#081120' : '#F3F5FB', fontSize: 12 }}>
+                <span style={{ fontWeight: 600 }}>{sec.label}</span>
+                <button
+                  style={{
+                    ...inputStyle,
+                    cursor: 'pointer',
+                    fontWeight: 700,
+                    background: sec.enabled ? 'rgba(52,211,153,0.18)' : 'rgba(244,114,182,0.18)',
+                    color: sec.enabled ? '#34D399' : '#F472B6',
+                    borderColor: 'transparent',
+                  }}
+                  onClick={() => void save({kind: 'toggleSection', key: sec.key, enabled: !sec.enabled})}
+                >
+                  {sec.enabled ? 'ON' : 'OFF'}
+                </button>
               </div>
             ))}
           </div>
