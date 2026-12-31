@@ -210,6 +210,30 @@ fun AnnouncementsScreen(state: SbUiState) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item { Spacer(Modifier.height(2.dp)) }
+        if (state.announcements.isEmpty()) {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 36.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(p.surface)
+                        .border(1.dp, p.border, RoundedCornerShape(20.dp))
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("🔔", fontSize = 28.sp)
+                    Text("No announcements yet", color = p.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(
+                        "Check back later for new test series, exam dates, and updates from SΣB Academy.",
+                        color = p.muted,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
         items(state.announcements, key = { it.id }) { a ->
             Column(
                 modifier = Modifier
