@@ -19,6 +19,8 @@ export const SB_V1_TABLES = {
   announcements: 'sb_v1_announcements',
   appConfig: 'sb_v1_app_config',
   auditLog: 'sb_v1_audit_log',
+  clickEvents: 'sb_v1_click_events',
+  sectionControls: 'sb_v1_section_controls',
 } as const;
 
 export const SB_V1_RPCS = {
@@ -26,6 +28,8 @@ export const SB_V1_RPCS = {
   startAttempt: 'sb_v1_start_attempt',
   submitAttempt: 'sb_v1_submit_attempt',
   testLeaderboard: 'sb_v1_get_test_leaderboard',
+  trackClick: 'sb_v1_track_click',
+  clickSummary: 'sb_v1_click_summary',
 } as const;
 
 export const SB_V1_STORAGE = {

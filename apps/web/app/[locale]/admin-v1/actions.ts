@@ -29,6 +29,21 @@ export async function loadAdmin() {
     await Promise.all([tables.testSeries,tables.tests,tables.questions,tables.paymentSubmissions,
       'roster',tables.entitlements,tables.attempts,tables.supportTickets,tables.categories,
       tables.announcements,tables.paymentSettings,tables.appConfig,tables.auditLog].map(rows));
+  const [sectionRes, clickRes] = await Promise.all([
+    db.from(tables.sectionControls).select('section_key,label,enabled,sort_order').order('sort_order'),
+    db.rpc('sb_v1_click_summary', {p_days: 7}),
+  ]);
+  const sections = (sectionRes.data ?? []).map((s: {section_key:string;label:string;enabled:boolean}) => ({
+    key: s.section_key, label: s.label, enabled: Boolean(s.enabled),
+  }));
+  const clickSummary = (Array.isArray(clickRes.data) ? clickRes.data : []).map(
+    (c: {event_key:string;total_clicks:number;web_clicks:number;android_clicks:number}) => ({
+      eventKey: c.event_key,
+      total: Number(c.total_clicks) || 0,
+      web: Number(c.web_clicks) || 0,
+      android: Number(c.android_clicks) || 0,
+    })
+  );
   const people = new Map(users.map(u => [u.id,u]));
   const titles = new Map(series.map(s => [s.id,s.title]));
   const recent = (a: {created_at:string}, b: {created_at:string}) => b.created_at.localeCompare(a.created_at);
@@ -71,7 +86,9 @@ export async function loadAdmin() {
       createdAt:t.created_at,status:t.status,adminReply:t.admin_reply})),
     categories: categories.filter(c=>c.is_active).map(c=>String(c.name)),
     notices: notices.sort(recent).map(n=>({id:n.id,title:n.title,body:n.body,createdAt:n.created_at})),
-    auditLog: log.sort(recent).map(a=>({id:a.id,action:a.action,detail:a.detail,actor:a.actor_id,at:a.created_at}))
+    auditLog: log.sort(recent).map(a=>({id:a.id,action:a.action,detail:a.detail,actor:a.actor_id,at:a.created_at})),
+    sections,
+    clickSummary,
   };
 }
 
@@ -110,8 +127,10 @@ type Change =
  | {kind:'block',id:string,blocked:boolean}
  | {kind:'payment',id:string,approve:boolean,note:string}
  | {kind:'series',title:string,category:string}
+ | {kind:'deleteSeries',id:string}
  | {kind:'access',id:string,price:number,paid:boolean,published:boolean}
  | {kind:'test',series:string,title:string,minutes:number}
+ | {kind:'deleteTest',id:string}
  | {kind:'solutions',id:string,enabled:boolean}
  | {kind:'publish',id:string,published:boolean,demo:boolean,leaderboard:boolean}
  | {kind:'question',test:string,prompt:string,topic:string,options:string[],correct:number,explanation:string}
@@ -119,6 +138,8 @@ type Change =
  | {kind:'ticket',id:string,reply:string}
  | {kind:'category',name:string}
  | {kind:'notice',title:string,body:string}
+ | {kind:'deleteNotice',id:string}
+ | {kind:'toggleSection',key:string,enabled:boolean}
  | {kind:'grant',student:string,series:string,active:boolean}
  | {kind:'upi',upi:string,name:string,window:string}
  | {kind:'version',version:string,minimum:number,url:string};
@@ -139,6 +160,8 @@ export async function changeAdmin(c:Change) {
     case 'series':
       if (!c.title.trim() || !c.category.trim()) return invalid;
       return saved(await db.from(tables.testSeries).insert({title:c.title.trim(),category_name:c.category}).select('id').single());
+    case 'deleteSeries':
+      return saved(await db.from(tables.testSeries).delete().eq('id',c.id).select('id').single());
     case 'access':
       if (c.paid && (!Number.isSafeInteger(c.price) || c.price<1)) return 'Enter a positive price for a paid series.';
       return saved(await db.from(tables.testSeries).update({price_inr:c.paid?c.price:0,
@@ -146,6 +169,8 @@ export async function changeAdmin(c:Change) {
     case 'test':
       if (!c.title.trim() || !c.series || !Number.isInteger(c.minutes) || c.minutes<1 || c.minutes>1440) return invalid;
       return saved(await db.from(tables.tests).insert({series_id:c.series,title:c.title.trim(),duration_minutes:c.minutes}).select('id').single());
+    case 'deleteTest':
+      return saved(await db.from(tables.tests).delete().eq('id',c.id).select('id').single());
     case 'solutions':
       if(typeof c.enabled!=='boolean')return invalid;
       return saved(await db.from(tables.tests).update({solutions_released:c.enabled}).eq('id',c.id).select('id').single());
@@ -172,6 +197,11 @@ export async function changeAdmin(c:Change) {
     case 'notice':
       if (!c.title.trim() || !c.body.trim()) return invalid;
       return saved(await db.from(tables.announcements).insert({title:c.title,body:c.body}).select('id').single());
+    case 'deleteNotice':
+      return saved(await db.from(tables.announcements).delete().eq('id',c.id).select('id').single());
+    case 'toggleSection':
+      if (!c.key.trim() || typeof c.enabled !== 'boolean') return invalid;
+      return saved(await db.from(tables.sectionControls).update({enabled:c.enabled,updated_at:new Date().toISOString()}).eq('section_key',c.key).select('section_key').single());
     case 'grant': {
       const existing = await db.from(tables.entitlements).select('id').eq('student_id',c.student).eq('series_id',c.series).maybeSingle();
       if (existing.error) return failed;
