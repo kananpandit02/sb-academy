@@ -340,7 +340,7 @@ fun SbSideDrawerContent(
             if ("support_faq" !in hiddenSections) DrawerRow(Icons.AutoMirrored.Outlined.HelpOutline, "Help & Support / FAQ") { onNavigate(AppScreen.SUPPORT) }
             DrawerRow(Icons.Outlined.Person, "Contact Developer") { onContactDeveloper() }
             DrawerRow(Icons.Outlined.Settings, "Share App (Direct APK)") { onShareApp() }
-            DrawerRow(Icons.Outlined.Settings, "Check for Update (v1.0.0)") { onCheckForUpdate() }
+            DrawerRow(Icons.Outlined.Settings, "Check for Update") { onCheckForUpdate() }
             DrawerRow(Icons.Outlined.Settings, "Profile & Theme") { onNavigate(AppScreen.PROFILE) }
         }
 
@@ -359,7 +359,7 @@ fun SbSideDrawerContent(
                 fontSize = 13.sp,
                 modifier = Modifier.clickable { onSignOut() }
             )
-            Text("v1.0 • Kanan Pandit", color = p.muted, fontSize = 11.sp)
+            Text("SΣB Academy v${com.sbacademy.app.BuildConfig.VERSION_NAME}", color = p.muted, fontSize = 11.sp)
         }
     }
 }

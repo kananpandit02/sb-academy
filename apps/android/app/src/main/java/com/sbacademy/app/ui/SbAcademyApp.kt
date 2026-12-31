@@ -271,7 +271,7 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
                     title = { Text("Contact Developer") },
                     text = {
                         Text(
-                            "Kanan Pandit\nApp & Web Developer • SΣB Academy v1.0.0\n\nEmail: kananpandit02@gmail.com\n\nFor bugs, technical issues, or app updates, reach out directly."
+                            "Kanan Pandit\nApp & Web Developer • SΣB Academy v${com.sbacademy.app.BuildConfig.VERSION_NAME}\n\nEmail: kananpandit02@gmail.com\n\nFor bugs, technical issues, or app updates, reach out directly."
                         )
                     },
                     confirmButton = {

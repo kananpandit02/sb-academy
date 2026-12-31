@@ -11,8 +11,12 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.util.UUID
 
-// Tokens stay in this sign-in session. An old request cannot acquire a new user's token.
-class StudentSession(private val api: SupabaseClient, auth: JSONObject) {
+// Tokens stay bound to this sign-in session; refresh updates are persisted by the caller.
+class StudentSession(
+    private val api: SupabaseClient,
+    auth: JSONObject,
+    private val onRefreshed: ((JSONObject) -> Unit)? = null
+) {
     val uid = auth.getJSONObject("user").getString("id")
     private var token = auth.getString("access_token")
     private var refresh = auth.getString("refresh_token")
@@ -29,6 +33,7 @@ class StudentSession(private val api: SupabaseClient, auth: JSONObject) {
             token = next.getString("access_token")
             refresh = next.getString("refresh_token")
             expires = next.getLong("expires_at")
+            onRefreshed?.invoke(next)
         }
         return token
     }
