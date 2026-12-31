@@ -53,7 +53,7 @@ export async function loadAdmin() {
       accessType:s.access_type,priceInr:s.price_inr,hasFreeDemo:s.has_free_demo,isPublished:s.is_published})),
     tests: tests.sort(recent).map(t => ({id:t.id,title:t.title,seriesId:t.series_id,durationMinutes:t.duration_minutes,
       positiveMarks:t.positive_marks,negativeMarks:t.negative_marks,isPublished:t.is_published,
-      isFreeDemo:t.is_free_demo,leaderboardReleased:t.leaderboard_released,scheduledStart:t.scheduled_start_at})),
+      solutions:t.solutions_released,isFreeDemo:t.is_free_demo,leaderboardReleased:t.leaderboard_released,scheduledStart:t.scheduled_start_at})),
     questions: questions.map(q => ({id:q.id,testId:q.test_id,topic:q.topic,prompt:q.prompt,options:q.options,
       correctIndex:q.correct_index,explanation:q.explanation})),
     payments: payments.sort(recent).map(p => ({id:p.id,studentId:p.student_id,studentName:people.get(p.student_id)?.name,
@@ -112,6 +112,7 @@ type Change =
  | {kind:'series',title:string,category:string}
  | {kind:'access',id:string,price:number,paid:boolean,published:boolean}
  | {kind:'test',series:string,title:string,minutes:number}
+ | {kind:'solutions',id:string,enabled:boolean}
  | {kind:'publish',id:string,published:boolean,demo:boolean,leaderboard:boolean}
  | {kind:'question',test:string,prompt:string,topic:string,options:string[],correct:number,explanation:string}
  | {kind:'deleteQuestion',id:string}
@@ -145,6 +146,9 @@ export async function changeAdmin(c:Change) {
     case 'test':
       if (!c.title.trim() || !c.series || !Number.isInteger(c.minutes) || c.minutes<1 || c.minutes>1440) return invalid;
       return saved(await db.from(tables.tests).insert({series_id:c.series,title:c.title.trim(),duration_minutes:c.minutes}).select('id').single());
+    case 'solutions':
+      if(typeof c.enabled!=='boolean')return invalid;
+      return saved(await db.from(tables.tests).update({solutions_released:c.enabled}).eq('id',c.id).select('id').single());
     case 'publish':
       if (c.published) {
         const q = await db.from(tables.questions).select('id').eq('test_id',c.id).limit(1);

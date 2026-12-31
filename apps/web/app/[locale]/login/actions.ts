@@ -20,6 +20,11 @@ export async function login(locale:string,form:FormData){
   const account=await currentAccount();
   if(account?.profile.status==='active'&&account.profile.role==='student')await admitCurrentDevice();
  }
+ const {data:{user}}=await client.auth.getUser();
+ if(user&&!deviceManagementEnabled()){
+   const {data}=await client.from('profiles').select('role').eq('id',user.id).single();
+   if(data?.role==='student') redirect('/'+locale+'/student');
+ }
  redirect('/'+locale+'/account');
 }
 export async function logout(locale:string){
@@ -27,5 +32,18 @@ export async function logout(locale:string){
  if(authConfigured()){const client=await authClient();const {error}=await client.auth.signOut({scope:'local'});if(error)redirect('/'+locale+'/account?error=logout');}
  await setWorkspaceSelection(null);
  redirect('/'+locale+'/login');
+}
+
+
+export async function googleLogin(locale:string){
+ if(!isLocale(locale))redirect('/en/login');
+ if(!authConfigured()||process.env.AUTH_GOOGLE_ENABLED==='false')redirect('/'+locale+'/login?error=unavailable');
+ const origin=new URL(process.env.AUTH_SITE_URL||'https://sb-academy-official.netlify.app').origin;
+ const client=await authClient();
+ const {data,error}=await client.auth.signInWithOAuth({provider:'google',options:{
+   redirectTo:origin+'/'+locale+'/login/callback',skipBrowserRedirect:true
+ }});
+ if(error||!data.url)redirect('/'+locale+'/login?error=invalid');
+ redirect(data.url);
 }
 

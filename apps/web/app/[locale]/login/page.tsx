@@ -2,7 +2,7 @@ import {notFound} from 'next/navigation';
 import {isLocale} from '@sb/i18n';
 import SubmitButton from './submit-button';
 import {authConfigured} from '../../../lib/auth/server';
-import {login} from './actions';
+import {googleLogin,login} from './actions';
 import PasswordField from './password-field';
 export const dynamic='force-dynamic';
 const copy={
@@ -22,11 +22,13 @@ export default async function Login({params,searchParams}:{params:Promise<{local
  <section className="login-card"><p className="auth-kicker">SΣB ACADEMY</p><h1>{e.welcome}</h1><p className="note">{e.intro}</p>
  {!ready?<p role="status" className="login-status">{t.unavailable}</p>:<>
  {q.error&&<p className="login-alert" role="alert">{t.error}</p>}
+ {process.env.AUTH_GOOGLE_ENABLED!=='false'&&<form action={googleLogin.bind(null,locale)}><button type="submit" className="aurora-google"><b aria-hidden="true">G</b>{{en:'Continue with Google',bn:'Google দিয়ে লগ ইন',hi:'Google से साइन इन करें'}[locale]}</button></form>}
+ <div className="aurora-divider">{{en:'Staff & invited email accounts',bn:'স্টাফ ও আমন্ত্রিত ইমেল অ্যাকাউন্ট',hi:'स्टाफ और आमंत्रित ईमेल खाते'}[locale]}</div>
  <form className="auth-form" action={login.bind(null,locale)}>
  <label>{t.email}<input name="email" type="email" autoComplete="username" required maxLength={254}/></label>
  <PasswordField label={t.password} show={e.show} hide={e.hide}/>
  <SubmitButton locale={locale} pending={e.pending}>{t.submit}</SubmitButton>
- </form><a className="card-link" href={'/'+locale+'/forgot-password'}>{{en:'Forgot password? (preview)',bn:'পাসওয়ার্ড ভুলে গেছেন? (প্রিভিউ)',hi:'पासवर्ड भूल गए? (पूर्वावलोकन)'}[locale]}</a></>}
- <p className="login-status" role="status">{t.closed}</p><p className="auth-security">{e.security}</p>
+ </form></>}
+ <a className="card-link" href={'/'+locale+'/student'}>{{en:'Browse tests',bn:'পরীক্ষা দেখুন',hi:'टेस्ट देखें'}[locale]} →</a><p className="auth-security">{e.security}</p>
  </section></main>;
 }

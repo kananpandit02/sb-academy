@@ -1,5 +1,14 @@
 -- Run inside a transaction. Uses temporary identities and always rolls back.
 begin;
+set local role anon;
+do $$
+begin
+  if public.sb_v1_is_admin() is distinct from false then raise exception 'guest admin'; end if;
+  perform id from public.sb_v1_tests where is_published;
+  perform id from public.sb_v1_announcements where is_published;
+end;
+$$;
+reset role;
 insert into auth.users(id,email,email_confirmed_at) values
 ('10000000-1111-4111-8111-100000000001','v1-student@example.invalid',now()),
 ('10000000-1111-4111-8111-100000000002','v1-reviewer@example.invalid',now());
@@ -96,6 +105,18 @@ select public.sb_v1_set_block('10000000-1111-4111-8111-100000000001',false);
 set local request.jwt.claims='{"sub":"10000000-1111-4111-8111-100000000001","aal":"aal1"}';
 do $$ begin
  if not public.sb_v1_presence() or not exists(select from public.sb_v1_attempts) then raise exception 'unblock failed'; end if;
+end $$;
+do $$ begin
+ if public.sb_v1_review((select id from public.sb_v1_attempts limit 1)) <> '[]'::jsonb then raise exception 'unreleased solutions'; end if;
+end $$;
+set local request.jwt.claims='{"sub":"10000000-1111-4111-8111-100000000002","session_id":"10000000-1111-4111-8111-100000000003","aal":"aal2"}';
+update public.sb_v1_tests set solutions_released=true where id='10000000-1111-4111-8111-100000000005';
+do $$ begin
+ if public.sb_v1_review((select id from public.sb_v1_attempts where test_id='10000000-1111-4111-8111-100000000005')) <> '[]'::jsonb then raise exception 'other user solutions'; end if;
+end $$;
+set local request.jwt.claims='{"sub":"10000000-1111-4111-8111-100000000001","aal":"aal1"}';
+do $$ begin
+ if public.sb_v1_review((select id from public.sb_v1_attempts limit 1)) #>> '{0,correct}' is distinct from '0' then raise exception 'missing solution'; end if;
 end $$;
 select 'passed' as v1_lifecycle;
 rollback;
