@@ -127,13 +127,16 @@ type Change =
  | {kind:'block',id:string,blocked:boolean}
  | {kind:'payment',id:string,approve:boolean,note:string}
  | {kind:'series',title:string,category:string}
+ | {kind:'editSeries',id:string,title:string,category:string}
  | {kind:'deleteSeries',id:string}
  | {kind:'access',id:string,price:number,paid:boolean,published:boolean}
- | {kind:'test',series:string,title:string,minutes:number}
+ | {kind:'test',series:string,title:string,minutes:number,positive?:number,negative?:number}
+ | {kind:'editTest',id:string,title:string,minutes:number,positive:number,negative:number}
  | {kind:'deleteTest',id:string}
  | {kind:'solutions',id:string,enabled:boolean}
  | {kind:'publish',id:string,published:boolean,demo:boolean,leaderboard:boolean}
  | {kind:'question',test:string,prompt:string,topic:string,options:string[],correct:number,explanation:string}
+ | {kind:'editQuestion',id:string,prompt:string,topic:string,options:string[],correct:number,explanation:string}
  | {kind:'bulkQuestions',test:string,items:Array<{topic:string,prompt:string,options:string[],correct:number,explanation:string}>}
  | {kind:'deleteQuestion',id:string}
  | {kind:'ticket',id:string,reply:string}
@@ -161,15 +164,24 @@ export async function changeAdmin(c:Change) {
     case 'series':
       if (!c.title.trim() || !c.category.trim()) return invalid;
       return saved(await db.from(tables.testSeries).insert({title:c.title.trim(),category_name:c.category}).select('id').single());
+    case 'editSeries':
+      if (!c.title.trim() || !c.category.trim()) return invalid;
+      return saved(await db.from(tables.testSeries).update({title:c.title.trim(),category_name:c.category}).eq('id',c.id).select('id').single());
     case 'deleteSeries':
       return saved(await db.from(tables.testSeries).delete().eq('id',c.id).select('id').single());
     case 'access':
       if (c.paid && (!Number.isSafeInteger(c.price) || c.price<1)) return 'Enter a positive price for a paid series.';
       return saved(await db.from(tables.testSeries).update({price_inr:c.paid?c.price:0,
         access_type:c.paid?'paid':'free',is_published:c.published}).eq('id',c.id).select('id').single());
-    case 'test':
+    case 'test': {
       if (!c.title.trim() || !c.series || !Number.isInteger(c.minutes) || c.minutes<1 || c.minutes>1440) return invalid;
-      return saved(await db.from(tables.tests).insert({series_id:c.series,title:c.title.trim(),duration_minutes:c.minutes}).select('id').single());
+      const pos = typeof c.positive==='number' && c.positive>=0 ? c.positive : 4;
+      const neg = typeof c.negative==='number' && c.negative>=0 ? c.negative : 1;
+      return saved(await db.from(tables.tests).insert({series_id:c.series,title:c.title.trim(),duration_minutes:c.minutes,positive_marks:pos,negative_marks:neg}).select('id').single());
+    }
+    case 'editTest':
+      if (!c.title.trim() || !Number.isInteger(c.minutes) || c.minutes<1 || c.minutes>1440 || c.positive<0 || c.negative<0) return invalid;
+      return saved(await db.from(tables.tests).update({title:c.title.trim(),duration_minutes:c.minutes,positive_marks:c.positive,negative_marks:c.negative}).eq('id',c.id).select('id').single());
     case 'deleteTest':
       return saved(await db.from(tables.tests).delete().eq('id',c.id).select('id').single());
     case 'solutions':
@@ -186,6 +198,10 @@ export async function changeAdmin(c:Change) {
       if (!c.test || !c.prompt.trim() || c.options.length!==4 || c.options.some(o=>!o.trim())) return invalid;
       return saved(await db.from(tables.questions).insert({test_id:c.test,topic:c.topic,prompt:c.prompt,
         options:c.options,correct_index:c.correct,explanation:c.explanation}).select('id').single());
+    case 'editQuestion':
+      if (!c.prompt.trim() || c.options.length!==4 || c.options.some(o=>!o.trim())) return invalid;
+      return saved(await db.from(tables.questions).update({topic:c.topic.trim()||'General',prompt:c.prompt.trim(),
+        options:c.options,correct_index:c.correct,explanation:c.explanation.trim()}).eq('id',c.id).select('id').single());
     case 'bulkQuestions': {
       if (!c.test || !Array.isArray(c.items) || !c.items.length || c.items.length > 100) return invalid;
       const rows = c.items
