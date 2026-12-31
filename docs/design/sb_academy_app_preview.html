@@ -617,6 +617,45 @@
         </div>`;
     }
 
+    const MATH_GLOBE_SVG = (size = 'w-44 h-44') => `
+      <div class="relative ${size} flex items-center justify-center select-none">
+        <div class="absolute inset-4 rounded-full blur-2xl opacity-55" style="background: radial-gradient(circle, #9333ea 0%, #2563eb 55%, transparent 80%);"></div>
+        <svg viewBox="0 0 220 220" class="w-full h-full relative z-10 overflow-visible">
+          <defs>
+            <radialGradient id="sbSphere" cx="34%" cy="30%" r="72%">
+              <stop offset="0%" stop-color="#93c5fd"/>
+              <stop offset="35%" stop-color="#6366f1"/>
+              <stop offset="72%" stop-color="#7e22ce"/>
+              <stop offset="100%" stop-color="#2e1065"/>
+            </radialGradient>
+            <linearGradient id="sbRing" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#38bdf8"/>
+              <stop offset="50%" stop-color="#a855f7"/>
+              <stop offset="100%" stop-color="#ec4899"/>
+            </linearGradient>
+          </defs>
+          <g transform="rotate(-22 110 110)">
+            <ellipse cx="110" cy="110" rx="88" ry="30" fill="none" stroke="url(#sbRing)" stroke-width="2" opacity="0.82"/>
+            <circle cx="198" cy="110" r="5" fill="#67e8f9">
+              <animateTransform attributeName="transform" type="rotate" from="0 110 110" to="360 110 110" dur="8s" repeatCount="indefinite"/>
+            </circle>
+          </g>
+          <g transform="rotate(28 110 110)">
+            <ellipse cx="110" cy="110" rx="79" ry="26" fill="none" stroke="#c084fc" stroke-width="1.3" opacity="0.45"/>
+          </g>
+          <circle cx="110" cy="110" r="56" fill="url(#sbSphere)" stroke="url(#sbRing)" stroke-width="1.5"/>
+          <ellipse cx="110" cy="84" rx="49" ry="12" fill="none" stroke="white" stroke-opacity="0.22"/>
+          <ellipse cx="110" cy="110" rx="56" ry="14" fill="none" stroke="white" stroke-opacity="0.24"/>
+          <ellipse cx="110" cy="136" rx="49" ry="12" fill="none" stroke="white" stroke-opacity="0.22"/>
+          <ellipse cx="110" cy="110" rx="22" ry="56" fill="none" stroke="white" stroke-opacity="0.22"/>
+          <ellipse cx="110" cy="110" rx="42" ry="56" fill="none" stroke="white" stroke-opacity="0.18"/>
+          <text x="26" y="64" fill="#e2e8f0" font-size="16" font-style="italic" opacity="0.9">π</text>
+          <text x="172" y="56" fill="#c4b5fd" font-size="13" font-style="italic" opacity="0.9">f(x)</text>
+          <text x="174" y="168" fill="#67e8f9" font-size="14" font-style="italic" opacity="0.9">√x</text>
+          <text x="28" y="176" fill="#f472b6" font-size="17" opacity="0.9">∞</text>
+        </svg>
+      </div>`;
+
     // ---------- Screen Renderers ----------
     function screenLogin() {
       return `
@@ -624,10 +663,8 @@
           <div class="absolute -top-20 -right-20 w-56 h-56 rounded-full opacity-25 blur-3xl aurora-grad"></div>
           <div class="absolute -bottom-24 -left-20 w-64 h-64 rounded-full opacity-20 blur-3xl aurora-grad"></div>
 
-          <div class="pt-12 flex flex-col items-center relative z-10">
-            <div class="p-1 rounded-[28px] aurora-grad shadow-xl mb-5">
-              ${LOGO_SVG('w-20 h-20')}
-            </div>
+          <div class="pt-6 flex flex-col items-center relative z-10">
+            <div class="mb-2">${MATH_GLOBE_SVG('w-48 h-48')}</div>
             <h2 class="text-2xl font-extrabold tracking-tight">SΣB Academy</h2>
             <p class="text-xs mt-1.5" style="color: var(--p-muted);">Beyond the Blackboard. Beyond Boundaries.</p>
             <div class="mt-6 flex flex-wrap justify-center gap-2 text-xs">
@@ -1387,7 +1424,33 @@
     window.toggleDrawer = (open) => { state.drawerOpen = open; render(); };
     window.drawerGo = (screen) => { state.drawerOpen = false; jumpScreen(screen); };
     window.drawerFilter = (access) => { state.drawerOpen = false; state.accessTab = access; state.tab = 'home'; state.screen = 'home'; render(); };
-    window.googleLogin = () => { state.screen = 'home'; state.tab = 'home'; showToast('Signed in with Google as aarav.das@gmail.com'); render(); };
+    window.googleLogin = () => {
+      const frame = document.getElementById('phone-screen') || document.querySelector('.phone-screen') || document.body;
+      let ov = document.getElementById('sb-login-overlay');
+      if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'sb-login-overlay';
+        ov.style.cssText = 'position:absolute;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.62);backdrop-filter:blur(6px);';
+        ov.innerHTML = `<div style="padding:22px 26px;border-radius:22px;background:var(--p-surface);border:1px solid var(--p-border);display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.45);">
+          <div style="width:52px;height:52px;border-radius:9999px;border:3px solid rgba(139,92,246,0.22);border-top-color:#38bdf8;border-right-color:#ec4899;animation:sbOvSpin 0.9s linear infinite;"></div>
+          <div id="sb-login-ov-msg" style="font-size:13px;font-weight:700;color:var(--p-text);">Signing in with Google…</div>
+          <style>@keyframes sbOvSpin{to{transform:rotate(360deg)}}</style>
+        </div>`;
+        frame.style.position = frame.style.position || 'relative';
+        frame.appendChild(ov);
+      }
+      setTimeout(() => {
+        const m = document.getElementById('sb-login-ov-msg');
+        if (m) m.textContent = 'Connecting to SΣB Academy…';
+      }, 750);
+      setTimeout(() => {
+        ov.remove();
+        state.screen = 'home';
+        state.tab = 'home';
+        showToast('Signed in with Google as aarav.das@gmail.com');
+        render();
+      }, 1550);
+    };
     window.setCategory = (c) => { state.category = c; render(); };
     window.setAccessTab = (t) => { state.accessTab = t; render(); };
     window.setSearch = (v) => { state.search = v; render(); };
@@ -1484,9 +1547,9 @@
       return `
         <div class="flex-1 flex flex-col items-center justify-center p-6 text-center relative overflow-hidden">
           <div class="absolute inset-0 opacity-20 blur-3xl aurora-grad"></div>
-          <div class="relative z-10 flex flex-col items-center gap-4">
-            <div class="p-1.5 rounded-[30px] aurora-grad shadow-2xl splash-pulse">
-              ${LOGO_SVG('w-20 h-20')}
+          <div class="relative z-10 flex flex-col items-center gap-3">
+            <div class="splash-pulse">
+              ${MATH_GLOBE_SVG('w-44 h-44')}
             </div>
             <div>
               <div class="text-2xl font-extrabold tracking-tight">SΣB Academy</div>

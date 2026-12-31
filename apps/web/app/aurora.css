@@ -1,9 +1,12 @@
-body:has(.sb-home)>:is(.nav,.academy-footer){display:none}
+body:has(:is(.sb-home,.sb-app,.sb-portal,.aurora-admin,.sb-team,.sb-loading))>:is(.nav,.academy-footer,.cms-announcement){display:none}
 .aurora-cta,.aurora-google,.sb-workspace-link,.sb-access a{
  display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:14px;
  padding:14px 18px;background:linear-gradient(110deg,#225add,#7730d9 72%,#b31e85);
- color:white;font:inherit;font-weight:700;text-decoration:none;border:1px solid #ffffff38;cursor:pointer
+ color:white;font:inherit;font-weight:700;text-decoration:none;border:1px solid #ffffff38;cursor:pointer;
+ transition:transform .16s ease,box-shadow .2s ease,filter .18s ease
 }
+.aurora-cta:hover,.aurora-google:hover{transform:translateY(-1px);box-shadow:0 10px 26px rgba(119,48,217,0.32)}
+.aurora-cta:active,.aurora-google:active{transform:scale(0.98)}
 .aurora-cta.outline{background:#ffffff0a}
 .aurora-google{width:100%;background:var(--bg);color:var(--text);border-color:var(--line)}
 .aurora-google b{font:bold 22px Arial;color:#4285f4}
@@ -14,7 +17,7 @@ body:has(.sb-home)>:is(.nav,.academy-footer){display:none}
 .auth-orbits span:nth-child(3){transform:none;border-color:#ff80bd}
 .sb-access{max-width:540px;padding:32px;margin:8vh auto;text-align:center}
 .sb-workspace-link{margin:6px;font-size:14px}
-body:has(.aurora-admin) :is(.nav,.developer-footer){display:none}
+body:has(.aurora-admin)>:is(.nav,.academy-footer){display:none}
 .aurora-admin>aside{position:sticky;top:0;max-height:100vh;overflow:auto}
 .admin-account{color:inherit;text-decoration:none;padding:12px;font-size:14px}
 .aurora-admin main{max-width:100%;overflow-wrap:anywhere}

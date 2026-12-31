@@ -40,6 +40,9 @@ export default async function Account({params,searchParams}:{params:Promise<{loc
  }[locale];
  const assured=account.claims.aal==='aal2';
  const factors=account.user.factors??[];
+ if(staff&&assured&&(p.role==='admin'||p.role==='super_admin')&&team!=='invited'){
+  redirect('/'+locale+'/admin-v1');
+ }
  const readyForWorkspace=student||(staff&&assured);
  const pilot=deviceManagementEnabled();
  const admitted=!pilot||!readyForWorkspace||await validateCurrentDevice();

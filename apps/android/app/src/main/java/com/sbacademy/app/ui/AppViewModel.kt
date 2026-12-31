@@ -126,7 +126,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             delay(850L)
             _state.update { it.copy(showSplash = false) }
         }
+        // Silently check sb_v1_app_config on launch so old APKs get notified automatically.
+        checkForUpdate(manualCheck = false)
 
+    }
+
+    fun trackClick(eventKey: String) {
+        val active = session ?: return
+        val clean = eventKey.trim().lowercase().take(80)
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            runCatching {
+                active.post(
+                    "rpc/sb_v1_track_click",
+                    JSONObject().put("p_event_key", clean).put("p_platform", "android")
+                )
+            }
+        }
     }
 
     fun navigate(screen: AppScreen) {
@@ -174,15 +190,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
 
     fun openSeriesDetail(seriesId: String) {
+        trackClick("open_series")
         _state.update { it.copy(selectedSeriesId = seriesId, screen = AppScreen.DETAIL) }
     }
 
     fun openPaymentScreen(seriesId: String) {
         if (state.value.paymentSettings.upiId.isBlank() || !state.value.isLiveConnected || state.value.seriesList.none { it.id == seriesId && it.priceInr > 0 && it.unlockStatus == SeriesUnlockStatus.LOCKED }) return showToast("Payments are not configured. Contact support.")
+        trackClick("open_payment")
         _state.update { it.copy(selectedSeriesId = seriesId, screen = AppScreen.PAYMENT_QR) }
     }
 
     fun openAnnouncements() {
+        trackClick("open_announcements")
         _state.update { cur ->
             cur.copy(
                 announcements = cur.announcements.map { it.copy(unread = false) },
@@ -333,6 +352,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun startExam(test: TestPaperItem) {
+        trackClick("start_exam")
         request("start") { active ->
             val before = android.os.SystemClock.elapsedRealtime()
             val body = active.post("rpc/sb_v1_start_attempt", JSONObject().put("p_test_id", test.id))
@@ -478,6 +498,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun shareApp(context: Context) {
+        trackClick("share_app")
         val version = _state.value.updateVersionName ?: com.sbacademy.app.BuildConfig.VERSION_NAME
         val downloadUrl = _state.value.updateDownloadUrl
             ?.takeIf { it.isNotBlank() }
