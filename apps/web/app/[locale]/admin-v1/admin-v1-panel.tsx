@@ -138,6 +138,9 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
   const [newTestMins, setNewTestMins] = useState('60');
   const [newTestPos, setNewTestPos] = useState('4');
   const [newTestNeg, setNewTestNeg] = useState('1');
+  const [studioCategory, setStudioCategory] = useState('All');
+  const [questionMode, setQuestionMode] = useState<'manual' | 'upload'>('manual');
+  const [quickSeriesOpen, setQuickSeriesOpen] = useState(false);
   const [editingSeries, setEditingSeries] = useState<{id:string;title:string;category:string}|null>(null);
   const [editingTest, setEditingTest] = useState<{id:string;title:string;minutes:string;positive:string;negative:string}|null>(null);
   const [editingQ, setEditingQ] = useState<{id:string;topic:string;prompt:string;options:[string,string,string,string];correct:number;explanation:string}|null>(null);
@@ -321,21 +324,38 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
   };
 
   const navItems: Array<{ id: AdminTab; icon: string; label: string; badge?: number }> = [
-    { id: 'overview', icon: '📊', label: 'Overview & Revenue' },
+    { id: 'overview', icon: '📊', label: 'Overview & Analytics' },
+    { id: 'tests', icon: '📝', label: 'Test Studio (Create & Publish)' },
+    { id: 'series', icon: '📚', label: 'Series & Pricing' },
     { id: 'payments', icon: '💳', label: 'Payment Queue', badge: pendingCount },
-    { id: 'series', icon: '📚', label: 'Test Series' },
-    { id: 'tests', icon: '📝', label: 'Tests & Questions' },
     { id: 'students', icon: '👥', label: 'Students & Access' },
     { id: 'support', icon: '🎧', label: 'Support Tickets', badge: openTicketsCount },
-    { id: 'categories', icon: '🏷️', label: 'Categories & Notices' },
+    { id: 'categories', icon: '🏷️', label: 'Categories, Notices & App' },
     { id: 'settings', icon: '⚙️', label: 'UPI / QR & APK' },
     { id: 'audit', icon: '🛡️', label: 'Audit Log' },
   ];
 
+  const filteredStudioSeries = studioCategory === 'All' ? series : series.filter((s) => s.category === studioCategory);
+  const filteredStudioSeriesIds = new Set(filteredStudioSeries.map((s) => s.id));
+  const filteredStudioTests = studioCategory === 'All' ? tests : tests.filter((t) => filteredStudioSeriesIds.has(t.seriesId));
+  const activeTest = tests.find((t) => t.id === selectedTestId) ?? null;
+  const activeTestSeries = activeTest ? series.find((s) => s.id === activeTest.seriesId) : null;
   const selectedTestQuestions = questions.filter((q) => q.testId === selectedTestId);
 
+  const tabDescriptions: Record<AdminTab, string> = {
+    overview: 'Your live academy snapshot, quick actions, and 7-day click analytics.',
+    payments: 'Review student UPI receipts, match UTR against bank credit, then approve to unlock.',
+    series: 'Create Free or Paid test series, set ₹ price, publish, or jump straight to Test Studio.',
+    tests: 'Pick a Category (e.g. Class 11) → Create Test → Add/Upload Questions → Publish Test, Result & Solutions.',
+    students: 'View student progress, grant/revoke paid access, or manage account blocks.',
+    support: 'Reply to student help requests and resolve open tickets.',
+    categories: 'Manage categories, student announcements, and live app section toggles.',
+    settings: 'Configure UPI QR payment details and Android APK update notifications.',
+    audit: 'Review every recent admin action recorded in Mumbai Supabase.',
+  };
+
   return (
-    <div className="aurora-admin" data-dark={dark} data-small={collapsed} style={{ minHeight: '100vh', display: 'flex', flexWrap: 'wrap', background: palette.bg, color: palette.text }}>
+    <div className="aurora-admin" data-dark={dark} data-small={collapsed} style={{ minHeight: '100vh', display: 'flex', flexWrap: 'wrap', background: dark ? `radial-gradient(circle at 92% 4%, rgba(124,58,237,0.16), transparent 34%), radial-gradient(circle at 18% 92%, rgba(236,72,153,0.10), transparent 38%), ${palette.bg}` : palette.bg, color: palette.text }}>
       {/* Collapsible Left Side Navigation Bar */}
       <aside
         style={{
@@ -475,18 +495,29 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
       </aside>
 
       {/* Main Content Area */}
-      <main id="main" style={{ flex: 1, minWidth: 280, padding: '20px 20px 48px' }}>
-      {/* Header */}
-      <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
+      <main id="main" style={{ flex: 1, minWidth: 280, padding: '22px 24px 52px', maxWidth: 1320, margin: '0 auto', width: '100%' }}>
+      {/* Clean Context-Aware Header with Compact Live Pill */}
+      <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 18, paddingBottom: 14, borderBottom: `1px solid ${palette.border}` }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>{navItems.find((n) => n.id === tab)?.label}</h1>
-          <p style={{ margin: '4px 0 0', fontSize: 12, color: palette.muted }}>
-            Approving a payment unlocks the series. Match the UTR and amount against the bank credit first.
+          <h1 style={{ margin: 0, fontSize: 23, fontWeight: 800, letterSpacing: '-0.02em' }}>{navItems.find((n) => n.id === tab)?.label}</h1>
+          <p style={{ margin: '4px 0 0', fontSize: 12.5, color: palette.muted }}>
+            {tabDescriptions[tab]}
           </p>
         </div>
-        <button onClick={() => void checkHealth()} style={{ ...inputStyle, cursor: 'pointer', fontWeight: 600 }}>
-          Retry DB Check
-        </button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          {health.state === 'healthy' && (
+            <span style={{ padding: '6px 12px', borderRadius: 999, background: palette.okBg, border: `1px solid ${palette.okBorder}`, color: palette.okFg, fontSize: 11.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ width: 7, height: 7, borderRadius: 999, background: '#10B981' }} />
+              Live • {health.latencyMs}ms
+            </span>
+          )}
+          <button style={{ ...inputStyle, cursor: 'pointer', fontWeight: 600 }} disabled={busy} onClick={()=>refresh().catch(()=>flash('Refresh failed'))}>
+            {busy ? 'Saving…' : '↻ Refresh'}
+          </button>
+          <button onClick={() => void checkHealth()} style={{ ...inputStyle, cursor: 'pointer', fontWeight: 600 }}>
+            DB Check
+          </button>
+        </div>
       </header>
 
       {/* Supabase Health / Sleep Warning Banner */}
@@ -506,17 +537,26 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
           <p style={{ margin: '4px 0 0', fontSize: 12 }}>{health.message}</p>
         </div>
       )}
-      {health.state === 'healthy' && (
-        <div style={{ ...card, borderColor: palette.okBorder, background: palette.okBg, marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{color:palette.okFg}}>Connected • {health.latencyMs}ms</span>
-          <button style={inputStyle} disabled={busy} onClick={()=>refresh().catch(()=>flash('Refresh failed'))}>{busy?'Saving…':'Refresh data'}</button>
-          <span style={{ fontSize: 11, color: palette.muted }}>MFA verified</span>
-        </div>
-      )}
 
-      {/* Tab 1: Overview & Revenue */}
+      {/* Tab 1: Overview & Quick Actions */}
       {tab === 'overview' && (
-        <section style={{ display: 'grid', gap: 14 }}>
+        <section style={{ display: 'grid', gap: 16 }}>
+          {/* Quick Action Cards */}
+          <div style={{ ...card, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, background: dark ? 'linear-gradient(125deg, rgba(37,99,235,0.22), rgba(139,92,246,0.22), rgba(236,72,153,0.16))' : 'linear-gradient(125deg, #EEF2FF, #F5F3FF, #FDF2F8)' }}>
+            <div>
+              <div style={{ fontWeight: 800, fontSize: 15 }}>Quick Actions</div>
+              <div style={{ fontSize: 12, color: palette.muted, marginTop: 2 }}>Jump straight to creating tests, adding questions, or reviewing payments.</div>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button style={gradBtn} onClick={() => setTab('series')}>+ New Test Series</button>
+              <button style={{ ...inputStyle, fontWeight: 700, cursor: 'pointer' }} onClick={() => setTab('tests')}>+ Add Test / Questions</button>
+              <button style={{ ...inputStyle, fontWeight: 700, cursor: 'pointer' }} onClick={() => setTab('payments')}>
+                Payments {pendingCount > 0 ? `(${pendingCount})` : ''}
+              </button>
+              <button style={{ ...inputStyle, fontWeight: 700, cursor: 'pointer' }} onClick={() => setTab('categories')}>Post Notice</button>
+            </div>
+          </div>
+
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 12 }}>
             {[
               { label: 'Verified Revenue', value: `₹${totalRevenue}`, color: '#34D399' },
@@ -631,6 +671,7 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                   </button>
                     <input aria-label="Price in rupees" type="number" min={0} value={prices[s.id]??s.priceInr} onChange={e=>setPrices(p=>({...p,[s.id]:Number(e.target.value)}))} style={{...inputStyle,width:82}}/>
                     {s.accessType==='paid' && <button style={inputStyle} onClick={()=>updateSeries(s,true,s.isPublished)}>Save price</button>}
+                    <button style={gradBtn} onClick={()=>{setNewTestSeriesId(s.id);const first=tests.find(t=>t.seriesId===s.id);if(first)setSelectedTestId(first.id);setTab('tests');}}>Tests & Questions →</button>
                     <button style={inputStyle} onClick={()=>updateSeries(s,s.accessType==='paid',!s.isPublished)}>{s.isPublished?'Unpublish':'Publish'}</button>
                     <button style={inputStyle} onClick={()=>setEditingSeries({id:s.id,title:s.title,category:s.category})}>Edit</button>
                     <button style={{...inputStyle,color:'#F472B6'}} onClick={()=>{if(confirm(`Delete series "${s.title}" and all its tests?`)) void save({kind:'deleteSeries',id:s.id})}}>Delete</button>
@@ -651,115 +692,376 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
         </section>
       )}
 
-      {/* Tab 4: Tests & Questions Manager */}
+      {/* Tab 4: Pro Test Studio (Category -> Series -> Test -> Questions -> Publish & Results) */}
       {tab === 'tests' && (
-        <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
-          <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-            <div style={{ ...card, display: 'grid', gap: 8 }}>
-              <div style={{ fontWeight: 700, fontSize: 14 }}>Add Test Paper to Series</div>
-              <select value={newTestSeriesId||series[0]?.id||''} onChange={(e) => setNewTestSeriesId(e.target.value)} style={inputStyle}>
-                {series.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
-              </select>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <input value={newTestTitle} onChange={(e) => setNewTestTitle(e.target.value)} placeholder="Test title (e.g. Mock #2)" style={{ ...inputStyle, flex: 1, minWidth: 160 }} />
-                <input type="number" min={1} title="Duration (min)" placeholder="Min" value={newTestMins} onChange={(e) => setNewTestMins(e.target.value)} style={{ ...inputStyle, width: 64 }} />
-                <input type="number" step="0.5" min={0} title="+Marks" placeholder="+" value={newTestPos} onChange={(e) => setNewTestPos(e.target.value)} style={{ ...inputStyle, width: 54 }} />
-                <input type="number" step="0.25" min={0} title="−Negative" placeholder="−" value={newTestNeg} onChange={(e) => setNewTestNeg(e.target.value)} style={{ ...inputStyle, width: 54 }} />
+        <section style={{ display: 'grid', gap: 14 }}>
+          {/* Category Filter + Quick New Series Strip */}
+          <div style={{ ...card, display: 'grid', gap: 10 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: palette.muted, marginRight: 4 }}>Category:</span>
+                {['All', ...categories].map((cat) => {
+                  const activeCat = studioCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      onClick={() => {
+                        setStudioCategory(cat);
+                        if (cat !== 'All') {
+                          setNewSeriesCat(cat);
+                          const match = series.find((s) => s.category === cat);
+                          if (match) setNewTestSeriesId(match.id);
+                        }
+                      }}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: 999,
+                        border: `1px solid ${activeCat ? 'transparent' : palette.border}`,
+                        background: activeCat ? 'linear-gradient(135deg, #2563EB, #8B5CF6, #EC4899)' : palette.card2,
+                        color: activeCat ? '#fff' : palette.text,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
               </div>
-              <button onClick={createTestPaper} style={gradBtn}>+ Add Test</button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button style={inputStyle} onClick={() => setQuickSeriesOpen((o) => !o)}>
+                  {quickSeriesOpen ? '✕ Close' : '+ Quick New Series'}
+                </button>
+                <button style={inputStyle} onClick={() => setTab('series')}>Series & Pricing →</button>
+              </div>
             </div>
-            {tests.map((t) => (
-              <div key={t.id} onClick={() => setSelectedTestId(t.id)} style={{ ...card, cursor: 'pointer', borderColor: selectedTestId === t.id ? '#8B5CF6' : palette.border }}>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>{t.title}</div>
-                <div style={{ fontSize: 11, color: palette.muted, marginTop: 3 }}>
-                  {t.durationMinutes} min • +{t.positiveMarks}/−{t.negativeMarks} • {questions.filter((q) => q.testId === t.id).length} Qs • Leaderboard: {t.leaderboardReleased ? 'ON' : 'OFF'}
+
+            {quickSeriesOpen && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingTop: 10, borderTop: `1px solid ${palette.border}`, alignItems: 'center' }}>
+                <select value={newSeriesCat} onChange={(e) => setNewSeriesCat(e.target.value)} style={inputStyle}>
+                  {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <input value={newSeriesTitle} onChange={(e) => setNewSeriesTitle(e.target.value)} placeholder="New Series name (e.g. Class 11 Mock Series)..." style={{ ...inputStyle, flex: 1, minWidth: 200 }} />
+                <button onClick={() => { createSeries(); setQuickSeriesOpen(false); }} style={gradBtn}>+ Save Series</button>
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))', gap: 14, alignItems: 'start' }}>
+            {/* Left Column: Create Test + Test List */}
+            <div style={{ display: 'grid', gap: 12 }}>
+              <div style={{ ...card, display: 'grid', gap: 10 }}>
+                <div style={{ fontWeight: 800, fontSize: 14 }}>1. Create Test Paper</div>
+                <label style={{ display: 'grid', gap: 4, fontSize: 11, color: palette.muted }}>
+                  Category & Series
+                  <select
+                    value={(filteredStudioSeries.some((s) => s.id === newTestSeriesId) ? newTestSeriesId : filteredStudioSeries[0]?.id) || ''}
+                    onChange={(e) => setNewTestSeriesId(e.target.value)}
+                    style={inputStyle}
+                  >
+                    {filteredStudioSeries.length === 0 ? (
+                      <option value="">No series in {studioCategory} — click "+ Quick New Series" above</option>
+                    ) : (
+                      filteredStudioSeries.map((s) => <option key={s.id} value={s.id}>[{s.category}] {s.title} ({s.accessType.toUpperCase()})</option>)
+                    )}
+                  </select>
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 64px 58px 58px', gap: 8, alignItems: 'end' }}>
+                  <label style={{ display: 'grid', gap: 4, fontSize: 11, color: palette.muted }}>
+                    Test Name
+                    <input value={newTestTitle} onChange={(e) => setNewTestTitle(e.target.value)} placeholder="e.g. Test #1" style={inputStyle} />
+                  </label>
+                  <label style={{ display: 'grid', gap: 4, fontSize: 11, color: palette.muted }}>
+                    Min
+                    <input type="number" min={1} value={newTestMins} onChange={(e) => setNewTestMins(e.target.value)} style={inputStyle} />
+                  </label>
+                  <label style={{ display: 'grid', gap: 4, fontSize: 11, color: palette.muted }}>
+                    +Marks
+                    <input type="number" step="0.5" min={0} value={newTestPos} onChange={(e) => setNewTestPos(e.target.value)} style={inputStyle} />
+                  </label>
+                  <label style={{ display: 'grid', gap: 4, fontSize: 11, color: palette.muted }}>
+                    −Neg
+                    <input type="number" step="0.25" min={0} value={newTestNeg} onChange={(e) => setNewTestNeg(e.target.value)} style={inputStyle} />
+                  </label>
                 </div>
-                    <div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}} onClick={e=>e.stopPropagation()}>
-                      <button style={inputStyle} onClick={()=>save({kind:'publish',id:t.id,published:!t.isPublished,demo:t.isFreeDemo,leaderboard:t.leaderboardReleased})}>{t.isPublished?'Unpublish':'Publish'}</button>
-                      <button style={inputStyle} onClick={()=>save({kind:'publish',id:t.id,published:t.isPublished,demo:!t.isFreeDemo,leaderboard:t.leaderboardReleased})}>{t.isFreeDemo?'Remove demo':'Make free demo'}</button>
-                      <button style={inputStyle} onClick={()=>save({kind:'publish',id:t.id,published:t.isPublished,demo:t.isFreeDemo,leaderboard:!t.leaderboardReleased})}>Toggle leaderboard</button>
-                      <button style={inputStyle} onClick={()=>{if(t.solutions||confirm('Release correct answers and explanations to students who have submitted this paper?'))void save({kind:'solutions',id:t.id,enabled:!t.solutions});}}>{t.solutions?'Hide solutions':'Release solutions'}</button>
-                      <button style={inputStyle} onClick={()=>setEditingTest({id:t.id,title:t.title,minutes:String(t.durationMinutes),positive:String(t.positiveMarks),negative:String(t.negativeMarks)})}>Edit</button>
-                      <button style={{...inputStyle,color:'#F472B6'}} onClick={()=>{if(confirm(`Delete test "${t.title}"?`)) void save({kind:'deleteTest',id:t.id})}}>Delete</button>
+                <button
+                  disabled={filteredStudioSeries.length === 0}
+                  onClick={() => {
+                    const targetSeries = (filteredStudioSeries.some((s) => s.id === newTestSeriesId) ? newTestSeriesId : filteredStudioSeries[0]?.id) || '';
+                    if (!targetSeries) return;
+                    void save({ kind: 'test', series: targetSeries, title: newTestTitle, minutes: Number(newTestMins), positive: Number(newTestPos), negative: Number(newTestNeg) }, () => setNewTestTitle(''));
+                  }}
+                  style={gradBtn}
+                >
+                  + Create Test Paper
+                </button>
+              </div>
+
+              <div style={{ fontSize: 12, fontWeight: 700, color: palette.muted, paddingLeft: 2 }}>
+                Select a Test ({filteredStudioTests.length})
+              </div>
+
+              {filteredStudioTests.length === 0 && (
+                <div style={{ ...card, fontSize: 12, color: palette.muted }}>
+                  No tests in <strong>{studioCategory}</strong> yet. Create one above to start adding questions.
+                </div>
+              )}
+
+              {filteredStudioTests.map((t) => {
+                const parent = series.find((s) => s.id === t.seriesId);
+                const active = selectedTestId === t.id;
+                const qCount = questions.filter((q) => q.testId === t.id).length;
+                return (
+                  <div
+                    key={t.id}
+                    onClick={() => setSelectedTestId(t.id)}
+                    style={{
+                      ...card,
+                      cursor: 'pointer',
+                      borderColor: active ? '#8B5CF6' : palette.border,
+                      boxShadow: active ? '0 0 0 1px rgba(139,92,246,0.5)' : undefined,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <div>
+                        <div style={{ fontSize: 11, color: palette.muted }}>{parent?.category ?? 'Category'} • {parent?.title ?? 'Series'}</div>
+                        <div style={{ fontWeight: 800, fontSize: 14, marginTop: 2 }}>{t.title}</div>
+                      </div>
+                      <span style={{ padding: '3px 9px', borderRadius: 999, fontSize: 10.5, fontWeight: 800, background: t.isPublished ? palette.okBg : palette.warnBg, color: t.isPublished ? palette.okFg : palette.warnFg }}>
+                        {t.isPublished ? '● LIVE' : 'DRAFT'}
+                      </span>
                     </div>
-                    {editingTest && editingTest.id===t.id && (
-                      <div onClick={e=>e.stopPropagation()} style={{display:'grid',gap:8,marginTop:10,paddingTop:10,borderTop:`1px solid ${palette.border}`}}>
-                        <input value={editingTest.title} onChange={e=>setEditingTest(p=>p?{...p,title:e.target.value}:null)} placeholder="Test title" style={inputStyle} />
-                        <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
-                          <label style={{fontSize:11,color:palette.muted}}>Min <input type="number" min={1} value={editingTest.minutes} onChange={e=>setEditingTest(p=>p?{...p,minutes:e.target.value}:null)} style={{...inputStyle,width:68}} /></label>
-                          <label style={{fontSize:11,color:palette.muted}}>+Marks <input type="number" step="0.5" min={0} value={editingTest.positive} onChange={e=>setEditingTest(p=>p?{...p,positive:e.target.value}:null)} style={{...inputStyle,width:62}} /></label>
-                          <label style={{fontSize:11,color:palette.muted}}>−Neg <input type="number" step="0.25" min={0} value={editingTest.negative} onChange={e=>setEditingTest(p=>p?{...p,negative:e.target.value}:null)} style={{...inputStyle,width:62}} /></label>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 11, color: palette.muted, marginTop: 8 }}>
+                      <span>⏱ {t.durationMinutes} min</span>
+                      <span>+{t.positiveMarks}/−{t.negativeMarks}</span>
+                      <span>❓ {qCount} Qs</span>
+                      <span>🏆 Result: {t.leaderboardReleased ? 'Published' : 'Hidden'}</span>
+                      <span>💡 Solutions: {t.solutions ? 'Published' : 'Hidden'}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Right Column: Selected Test Controls + Question Builder + Question List */}
+            <div style={{ display: 'grid', gap: 12 }}>
+              {!activeTest ? (
+                <div style={{ ...card, padding: 28, textAlign: 'center', color: palette.muted }}>
+                  <div style={{ fontSize: 24, marginBottom: 6 }}>📝</div>
+                  <strong style={{ color: palette.text, fontSize: 15 }}>Select or Create a Test Paper</strong>
+                  <p style={{ fontSize: 12, marginTop: 6 }}>Pick any test on the left to add questions, edit marks, publish the test, or release results & solutions.</p>
+                </div>
+              ) : (
+                <>
+                  {/* Transparent 3-Step Publish & Release Control Panel */}
+                  <div style={{ ...card, display: 'grid', gap: 12 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <div>
+                        <div style={{ fontSize: 11, color: palette.muted }}>{activeTestSeries?.category} • {activeTestSeries?.title}</div>
+                        <h2 style={{ margin: '2px 0 0', fontSize: 18, fontWeight: 800 }}>{activeTest.title}</h2>
+                      </div>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button style={inputStyle} onClick={() => setEditingTest({ id: activeTest.id, title: activeTest.title, minutes: String(activeTest.durationMinutes), positive: String(activeTest.positiveMarks), negative: String(activeTest.negativeMarks) })}>✏️ Edit Test</button>
+                        <button style={{ ...inputStyle, color: '#F472B6' }} onClick={() => { if (confirm(`Delete test "${activeTest.title}"?`)) void save({ kind: 'deleteTest', id: activeTest.id }); }}>🗑 Delete</button>
+                      </div>
+                    </div>
+
+                    {editingTest && editingTest.id === activeTest.id && (
+                      <div style={{ display: 'grid', gap: 8, padding: 12, borderRadius: 12, background: palette.card2, border: `1px solid ${palette.border}` }}>
+                        <input value={editingTest.title} onChange={(e) => setEditingTest((p) => (p ? { ...p, title: e.target.value } : null))} placeholder="Test title" style={inputStyle} />
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                          <label style={{ fontSize: 11, color: palette.muted }}>Min <input type="number" min={1} value={editingTest.minutes} onChange={(e) => setEditingTest((p) => (p ? { ...p, minutes: e.target.value } : null))} style={{ ...inputStyle, width: 68 }} /></label>
+                          <label style={{ fontSize: 11, color: palette.muted }}>+Marks <input type="number" step="0.5" min={0} value={editingTest.positive} onChange={(e) => setEditingTest((p) => (p ? { ...p, positive: e.target.value } : null))} style={{ ...inputStyle, width: 62 }} /></label>
+                          <label style={{ fontSize: 11, color: palette.muted }}>−Neg <input type="number" step="0.25" min={0} value={editingTest.negative} onChange={(e) => setEditingTest((p) => (p ? { ...p, negative: e.target.value } : null))} style={{ ...inputStyle, width: 62 }} /></label>
                         </div>
-                        <div style={{display:'flex',gap:6}}>
-                          <button style={gradBtn} onClick={()=>save({kind:'editTest',id:editingTest.id,title:editingTest.title,minutes:Number(editingTest.minutes),positive:Number(editingTest.positive),negative:Number(editingTest.negative)},()=>setEditingTest(null))}>Save Test</button>
-                          <button style={inputStyle} onClick={()=>setEditingTest(null)}>Cancel</button>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button style={gradBtn} onClick={() => save({ kind: 'editTest', id: editingTest.id, title: editingTest.title, minutes: Number(editingTest.minutes), positive: Number(editingTest.positive), negative: Number(editingTest.negative) }, () => setEditingTest(null))}>Save Changes</button>
+                          <button style={inputStyle} onClick={() => setEditingTest(null)}>Cancel</button>
                         </div>
                       </div>
                     )}
-              </div>
-            ))}
-          </div>
 
-          <div style={{ ...card, display: 'grid', gap: 10, alignContent: 'start' }}>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>Questions in Selected Test ({selectedTestQuestions.length}) • Edit unused drafts only</div>
-            <label style={{ ...inputStyle, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, cursor: 'pointer' }}>
-              <span style={{ fontWeight: 600 }}>📄 Import from PDF / DOCX / Excel (.xlsx)</span>
-              <input
-                type="file"
-                accept=".pdf,.docx,.xlsx"
-                disabled={busy || !selectedTestId}
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = '';
-                  if (!file || !selectedTestId) return;
-                  try {
-                    const parsed = await importDocument(file);
-                    const items = parsed.map((q) => ({
-                      topic: newQTopic.trim() || 'General',
-                      prompt: q.prompt,
-                      options: q.options.length === 4 ? q.options : ['Option A', 'Option B', 'Option C', 'Option D'],
-                      correct: typeof q.correct === 'number' && q.correct >= 0 && q.correct <= 3 ? q.correct : 0,
-                      explanation: '',
-                    }));
-                    await save({ kind: 'bulkQuestions', test: selectedTestId, items });
-                    flash(`Imported ${items.length} question(s) from ${file.name}`);
-                  } catch (err) {
-                    flash(err instanceof Error ? err.message : 'Could not import document.');
-                  }
-                }}
-              />
-            </label>
-            <input value={newQTopic} onChange={(e) => setNewQTopic(e.target.value)} placeholder="Topic (e.g. Calculus)" style={inputStyle} />
-            <textarea rows={2} value={newQPrompt} onChange={(e) => setNewQPrompt(e.target.value)} placeholder="Question prompt..." style={inputStyle} />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              {[0, 1, 2, 3].map((i) => (
-                <input
-                  key={i}
-                  value={newQOpts[i]}
-                  onChange={(e) => {
-                    const next = [...newQOpts] as [string, string, string, string];
-                    next[i] = e.target.value;
-                    setNewQOpts(next);
-                  }}
-                  placeholder={`Option ${['A', 'B', 'C', 'D'][i]}`}
-                  style={inputStyle}
-                />
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <span style={{ fontSize: 12, color: '#9AA6C4' }}>Correct:</span>
-              <select value={newQCorrect} onChange={(e) => setNewQCorrect(Number(e.target.value))} style={inputStyle}>
-                <option value={0}>Option A</option>
-                <option value={1}>Option B</option>
-                <option value={2}>Option C</option>
-                <option value={3}>Option D</option>
-              </select>
-              <input value={newQExp} onChange={(e) => setNewQExp(e.target.value)} placeholder="Short explanation..." style={{ ...inputStyle, flex: 1 }} />
-            </div>
-            <button onClick={addQuestion} style={gradBtn}>+ Add MCQ</button>
-            <div style={{ display: 'grid', gap: 8, marginTop: 6 }}>
-              {selectedTestQuestions.map((q, idx) => (
-                <div key={q.id} style={{ padding: 10, borderRadius: 12, background: dark ? '#081120' : '#F8FAFF', border: `1px solid ${palette.border}`, fontSize: 12 }}>
+                    {/* Clear 4-Switch Release Strip */}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 8 }}>
+                      <button
+                        onClick={() => save({ kind: 'publish', id: activeTest.id, published: !activeTest.isPublished, demo: activeTest.isFreeDemo, leaderboard: activeTest.leaderboardReleased })}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 12,
+                          border: `1px solid ${activeTest.isPublished ? palette.okBorder : 'transparent'}`,
+                          background: activeTest.isPublished ? palette.okBg : '#10B981',
+                          color: activeTest.isPublished ? palette.okFg : '#06281E',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <div style={{ fontSize: 10, opacity: 0.8 }}>1. TEST STATUS</div>
+                        <div>{activeTest.isPublished ? '● Live (Unpublish)' : 'Publish Test →'}</div>
+                      </button>
+
+                      <button
+                        onClick={() => save({ kind: 'publish', id: activeTest.id, published: activeTest.isPublished, demo: activeTest.isFreeDemo, leaderboard: !activeTest.leaderboardReleased })}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 12,
+                          border: `1px solid ${activeTest.leaderboardReleased ? palette.okBorder : palette.border}`,
+                          background: activeTest.leaderboardReleased ? palette.okBg : palette.card2,
+                          color: activeTest.leaderboardReleased ? palette.okFg : palette.text,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <div style={{ fontSize: 10, opacity: 0.75 }}>2. RESULT / RANK</div>
+                        <div>{activeTest.leaderboardReleased ? '🏆 Published' : 'Publish Result'}</div>
+                      </button>
+
+                      <button
+                        onClick={() => { if (activeTest.solutions || confirm('Release correct answers and explanations to students who have submitted this paper?')) void save({ kind: 'solutions', id: activeTest.id, enabled: !activeTest.solutions }); }}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 12,
+                          border: `1px solid ${activeTest.solutions ? palette.okBorder : palette.border}`,
+                          background: activeTest.solutions ? palette.okBg : palette.card2,
+                          color: activeTest.solutions ? palette.okFg : palette.text,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <div style={{ fontSize: 10, opacity: 0.75 }}>3. SOLUTIONS</div>
+                        <div>{activeTest.solutions ? '💡 Released' : 'Release Solutions'}</div>
+                      </button>
+
+                      <button
+                        onClick={() => save({ kind: 'publish', id: activeTest.id, published: activeTest.isPublished, demo: !activeTest.isFreeDemo, leaderboard: activeTest.leaderboardReleased })}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 12,
+                          border: `1px solid ${activeTest.isFreeDemo ? 'rgba(56,189,248,0.45)' : palette.border}`,
+                          background: activeTest.isFreeDemo ? 'rgba(56,189,248,0.14)' : palette.card2,
+                          color: activeTest.isFreeDemo ? '#38BDF8' : palette.text,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <div style={{ fontSize: 10, opacity: 0.75 }}>4. ACCESS</div>
+                        <div>{activeTest.isFreeDemo ? '★ Free Demo ON' : 'Paid / Normal'}</div>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Clean Question Builder (Write Manually OR Upload PDF/DOCX/Excel) */}
+                  <div style={{ ...card, display: 'grid', gap: 12 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <div style={{ fontWeight: 800, fontSize: 14 }}>2. Add Questions ({selectedTestQuestions.length})</div>
+                      <div style={{ display: 'flex', gap: 4, padding: 3, borderRadius: 10, background: palette.card2, border: `1px solid ${palette.border}` }}>
+                        <button
+                          onClick={() => setQuestionMode('manual')}
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: 8,
+                            border: 'none',
+                            background: questionMode === 'manual' ? 'linear-gradient(135deg, #2563EB, #8B5CF6)' : 'transparent',
+                            color: questionMode === 'manual' ? '#fff' : palette.muted,
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          ✍️ Write Question
+                        </button>
+                        <button
+                          onClick={() => setQuestionMode('upload')}
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: 8,
+                            border: 'none',
+                            background: questionMode === 'upload' ? 'linear-gradient(135deg, #2563EB, #8B5CF6)' : 'transparent',
+                            color: questionMode === 'upload' ? '#fff' : palette.muted,
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          📄 Upload PDF / DOCX / Excel
+                        </button>
+                      </div>
+                    </div>
+
+                    {questionMode === 'upload' ? (
+                      <label style={{ padding: 18, borderRadius: 12, border: `1px dashed ${palette.border}`, background: palette.card2, display: 'grid', gap: 8, justifyItems: 'center', textAlign: 'center', cursor: 'pointer' }}>
+                        <strong style={{ fontSize: 13 }}>📄 Select .pdf, .docx, or .xlsx to bulk-import questions into "{activeTest.title}"</strong>
+                        <span style={{ fontSize: 11.5, color: palette.muted }}>Default topic below will be tagged if not specified in the file.</span>
+                        <input
+                          type="file"
+                          accept=".pdf,.docx,.xlsx"
+                          disabled={busy}
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file) return;
+                            try {
+                              const parsed = await importDocument(file);
+                              const items = parsed.map((q) => ({
+                                topic: newQTopic.trim() || 'General',
+                                prompt: q.prompt,
+                                options: q.options.length === 4 ? q.options : ['Option A', 'Option B', 'Option C', 'Option D'],
+                                correct: typeof q.correct === 'number' && q.correct >= 0 && q.correct <= 3 ? q.correct : 0,
+                                explanation: '',
+                              }));
+                              await save({ kind: 'bulkQuestions', test: activeTest.id, items });
+                              flash(`Imported ${items.length} question(s) from ${file.name}`);
+                            } catch (err) {
+                              flash(err instanceof Error ? err.message : 'Could not import document.');
+                            }
+                          }}
+                        />
+                      </label>
+                    ) : (
+                      <div style={{ display: 'grid', gap: 8 }}>
+                        <input value={newQTopic} onChange={(e) => setNewQTopic(e.target.value)} placeholder="Topic / Chapter (e.g. Calculus, Algebra)" style={inputStyle} />
+                        <textarea rows={2} value={newQPrompt} onChange={(e) => setNewQPrompt(e.target.value)} placeholder="Write your question here..." style={inputStyle} />
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                          {[0, 1, 2, 3].map((i) => (
+                            <input
+                              key={i}
+                              value={newQOpts[i]}
+                              onChange={(e) => {
+                                const next = [...newQOpts] as [string, string, string, string];
+                                next[i] = e.target.value;
+                                setNewQOpts(next);
+                              }}
+                              placeholder={`Option ${['A', 'B', 'C', 'D'][i]}`}
+                              style={inputStyle}
+                            />
+                          ))}
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                          <span style={{ fontSize: 12, color: palette.muted }}>Correct:</span>
+                          <select value={newQCorrect} onChange={(e) => setNewQCorrect(Number(e.target.value))} style={inputStyle}>
+                            <option value={0}>Option A</option>
+                            <option value={1}>Option B</option>
+                            <option value={2}>Option C</option>
+                            <option value={3}>Option D</option>
+                          </select>
+                          <input value={newQExp} onChange={(e) => setNewQExp(e.target.value)} placeholder="Solution / explanation (shown when solutions are released)..." style={{ ...inputStyle, flex: 1, minWidth: 180 }} />
+                        </div>
+                        <button onClick={addQuestion} style={gradBtn}>+ Save Question to "{activeTest.title}"</button>
+                      </div>
+                    )}
+
+                    {/* Questions List */}
+                    <div style={{ display: 'grid', gap: 8, marginTop: 4 }}>
+                      {selectedTestQuestions.map((q, idx) => (
+                        <div key={q.id} style={{ padding: 12, borderRadius: 12, background: dark ? '#081120' : '#F8FAFF', border: `1px solid ${palette.border}`, fontSize: 12 }}>
                   {editingQ && editingQ.id===q.id ? (
                     <div style={{display:'grid',gap:6}}>
                       <input value={editingQ.topic} onChange={e=>setEditingQ(p=>p?{...p,topic:e.target.value}:null)} placeholder="Topic" style={inputStyle} />
@@ -794,6 +1096,10 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                   )}
                 </div>
               ))}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </section>
