@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Diamond
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
@@ -336,6 +337,7 @@ fun SbSideDrawerContent(
             DrawerRow(Icons.Outlined.CreditCard, "Payments & UPI Status") { onNavigate(AppScreen.PAYMENTS) }
             DrawerRow(Icons.Outlined.Assessment, "Result & Analytics") { onNavigate(AppScreen.RESULT) }
             if ("leaderboard" !in hiddenSections) DrawerRow(Icons.Outlined.EmojiEvents, "Test Leaderboard") { onNavigate(AppScreen.LEADERBOARD) }
+            DrawerRow(Icons.Outlined.PlayCircle, "Video Classes") { onNavigate(AppScreen.VIDEOS) }
             if ("announcements_banner" !in hiddenSections) DrawerRow(Icons.Outlined.Notifications, "Announcements") { onNavigate(AppScreen.ANNOUNCEMENTS) }
             if ("support_faq" !in hiddenSections) DrawerRow(Icons.AutoMirrored.Outlined.HelpOutline, "Help & Support / FAQ") { onNavigate(AppScreen.SUPPORT) }
             DrawerRow(Icons.Outlined.Person, "Contact Developer") { onContactDeveloper() }

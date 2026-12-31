@@ -189,7 +189,7 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
                     val showTopBar = state.screen !in listOf(AppScreen.LOGIN, AppScreen.EXAM)
                     val showBack = state.screen in listOf(
                         AppScreen.DETAIL, AppScreen.PAYMENT_QR, AppScreen.RESULT,
-                        AppScreen.LEADERBOARD, AppScreen.ANNOUNCEMENTS, AppScreen.SUPPORT
+                        AppScreen.LEADERBOARD, AppScreen.ANNOUNCEMENTS, AppScreen.SUPPORT, AppScreen.VIDEOS
                     )
                     val topTitle = when (state.screen) {
                         AppScreen.HOME -> "SΣB Academy"
@@ -202,6 +202,7 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
                         AppScreen.LEADERBOARD -> "Leaderboard"
                         AppScreen.ANNOUNCEMENTS -> "Announcements"
                         AppScreen.SUPPORT -> "Help & Support"
+                        AppScreen.VIDEOS -> "Video Classes"
                         else -> "SΣB Academy"
                     }
 
@@ -248,6 +249,7 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
                                 AppScreen.LEADERBOARD -> LeaderboardScreen(state, vm)
                                 AppScreen.ANNOUNCEMENTS -> AnnouncementsScreen(state)
                                 AppScreen.SUPPORT -> SupportScreen(vm)
+                                AppScreen.VIDEOS -> VideoLibraryScreen(state)
                             }
                         }
                     }

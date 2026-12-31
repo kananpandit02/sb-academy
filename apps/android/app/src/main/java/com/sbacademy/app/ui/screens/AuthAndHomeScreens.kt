@@ -187,11 +187,7 @@ private fun StudyLink(label: String, icon: ImageVector, tint: Color, modifier: M
 
 @Composable
 private fun StudyLinks(state: SbUiState, vm: AppViewModel) {
-    val videosOpen = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val available = state.lessons
-    if (videosOpen.value && available.isNotEmpty()) {
-        LessonDialog(available, state.language) { videosOpen.value = false }
-    }
     val labels = when (state.language) {
         "বাংলা" -> listOf("আমার পরীক্ষা", "লিডারবোর্ড", "নোটিশ")
         "हिन्दी" -> listOf("मेरे टेस्ट", "लीडरबोर्ड", "सूचना")
@@ -212,7 +208,7 @@ private fun StudyLinks(state: SbUiState, vm: AppViewModel) {
             }
             if (available.isNotEmpty()) {
                 StudyLink("YouTube", Icons.Outlined.PlayCircle, Color(0xFFBF2344), Modifier.weight(1f)) {
-                    videosOpen.value = true
+                    vm.navigate(AppScreen.VIDEOS)
                 }
             } else if ("support_faq" !in state.hiddenSections) {
                 StudyLink("Help", Icons.Outlined.HelpOutline, Color(0xFF4338A8), Modifier.weight(1f)) {

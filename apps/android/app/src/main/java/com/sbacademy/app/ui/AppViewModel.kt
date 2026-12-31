@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 
 enum class AppScreen {
     LOGIN, HOME, MY_TESTS, PAYMENTS, PROFILE,
-    DETAIL, PAYMENT_QR, EXAM, RESULT, LEADERBOARD, ANNOUNCEMENTS, SUPPORT
+    DETAIL, PAYMENT_QR, EXAM, RESULT, LEADERBOARD, ANNOUNCEMENTS, SUPPORT, VIDEOS
 }
 
 data class AcademyLesson(val id: String, val title: String, val group: String, val packages: List<String>)
