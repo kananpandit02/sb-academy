@@ -9,22 +9,25 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "next": "16.5.0",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
     "@sb/design-tokens": "*",
     "@sb/i18n": "*",
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.90.0",
-    "read-excel-file": "^5.8.8",
+    "jsqr": "1.4.0",
     "jszip": "3.10.2",
+    "lucide-react": "0.468.0",
     "mammoth": "^1.11.0",
-    "pdfjs-dist": "^4.10.38"
+    "next": "16.5.0",
+    "pdfjs-dist": "^4.10.38",
+    "qrcode.react": "4.2.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "read-excel-file": "^5.8.8"
   },
   "devDependencies": {
-    "typescript": "^5.9.3",
     "@types/node": "^22",
     "@types/react": "^19",
-    "@types/react-dom": "^19"
+    "@types/react-dom": "^19",
+    "typescript": "^5.9.3"
   }
 }

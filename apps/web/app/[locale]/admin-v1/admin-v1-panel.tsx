@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import {QRCodeSVG} from 'qrcode.react';
 import Students from './students';
 import {changeAdmin,loadAdmin,proofUrl} from './actions';
 type HealthState =
@@ -105,7 +106,7 @@ interface AuditEntry {
 }
 
 type Snapshot = NonNullable<Awaited<ReturnType<typeof loadAdmin>>>;
-export default function AdminV1Panel({initial}:{initial:Snapshot}) {
+export default function AdminV1Panel({initial,locale}:{initial:Snapshot;locale:string}) {
   const [snapshot,setSnapshot] = useState(initial);
   const {series,tests,questions,students,tickets,categories,notices,payments,auditLog,days} = snapshot;
   const [health, setHealth] = useState<HealthState>({ state: 'checking' });
@@ -141,6 +142,26 @@ export default function AdminV1Panel({initial}:{initial:Snapshot}) {
   const [newQExp, setNewQExp] = useState('');
 
   // Settings (UPI + App Version)
+  async function importQr(file?:File){
+    if(!file)return;
+    try{
+      if(file.size>5*1024*1024||!['image/png','image/jpeg'].includes(file.type))throw Error();
+      const bitmap=await createImageBitmap(file);
+      const k=Math.min(1,1200/Math.max(bitmap.width,bitmap.height));
+      const canvas=document.createElement('canvas');
+      canvas.width=bitmap.width*k;canvas.height=bitmap.height*k;
+      const ctx=canvas.getContext('2d')!;
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      bitmap.close();
+      const {default:decode}=await import('jsqr');
+      const result=decode(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height);
+      const uri=new URL(result?.data??'');
+      const id=uri.searchParams.get('pa')?.trim();
+      if(uri.protocol!=='upi:'||uri.host!=='pay'||!id)throw Error();
+      setUpiId(id);setPayeeName(uri.searchParams.get('pn')??'');
+      flash('Check the payee before saving. QR codes use the series price.');
+    }catch{flash('Select a readable UPI QR in a JPG or PNG under 5 MB.');}
+  }
   const [upiId,setUpiId]=useState<string>(initial.settings?.upi_id??'');
   const [payeeName,setPayeeName]=useState<string>(initial.settings?.payee_name??'');
   const [windowLabel,setWindowLabel]=useState<string>(initial.settings?.verification_window??'');
@@ -308,7 +329,7 @@ export default function AdminV1Panel({initial}:{initial:Snapshot}) {
   const selectedTestQuestions = questions.filter((q) => q.testId === selectedTestId);
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexWrap: 'wrap', background: palette.bg, color: palette.text }}>
+    <div className="aurora-admin" data-dark={dark} data-small={collapsed} style={{ minHeight: '100vh', display: 'flex', flexWrap: 'wrap', background: palette.bg, color: palette.text }}>
       {/* Collapsible Left Side Navigation Bar */}
       <aside
         style={{
@@ -343,7 +364,7 @@ export default function AdminV1Panel({initial}:{initial:Snapshot}) {
             {!collapsed && (
               <div>
                 <div style={{ fontWeight: 800, fontSize: 14, lineHeight: 1.15 }}>SΣB Academy</div>
-                <div style={{ fontSize: 11, color: palette.muted }}>Admin v1.0</div>
+                <div style={{ fontSize: 11, color: palette.muted }}>Control Center</div>
               </div>
             )}
           </div>
@@ -357,6 +378,7 @@ export default function AdminV1Panel({initial}:{initial:Snapshot}) {
           </div>
         </div>
 
+        <a className="admin-account" href={'/'+locale+'/account'}>{collapsed?'↗':'↖ Account & operations'}</a>
         <nav style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {navItems.map((it) => {
             const active = tab === it.id;
@@ -422,7 +444,7 @@ export default function AdminV1Panel({initial}:{initial:Snapshot}) {
       </aside>
 
       {/* Main Content Area */}
-      <main style={{ flex: 1, minWidth: 280, padding: '20px 20px 48px' }}>
+      <main id="main" style={{ flex: 1, minWidth: 280, padding: '20px 20px 48px' }}>
       {/* Header */}
       <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
         <div>
@@ -585,6 +607,7 @@ export default function AdminV1Panel({initial}:{initial:Snapshot}) {
                       <button style={inputStyle} onClick={()=>save({kind:'publish',id:t.id,published:!t.isPublished,demo:t.isFreeDemo,leaderboard:t.leaderboardReleased})}>{t.isPublished?'Unpublish':'Publish'}</button>
                       <button style={inputStyle} onClick={()=>save({kind:'publish',id:t.id,published:t.isPublished,demo:!t.isFreeDemo,leaderboard:t.leaderboardReleased})}>{t.isFreeDemo?'Remove demo':'Make free demo'}</button>
                       <button style={inputStyle} onClick={()=>save({kind:'publish',id:t.id,published:t.isPublished,demo:t.isFreeDemo,leaderboard:!t.leaderboardReleased})}>Toggle leaderboard</button>
+                      <button style={inputStyle} onClick={()=>{if(t.solutions||confirm('Release correct answers and explanations to students who have submitted this paper?'))void save({kind:'solutions',id:t.id,enabled:!t.solutions});}}>{t.solutions?'Hide solutions':'Release solutions'}</button>
                     </div>
               </div>
             ))}
@@ -704,6 +727,8 @@ export default function AdminV1Panel({initial}:{initial:Snapshot}) {
         <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14 }}>
           <div style={{ ...card, display: 'grid', gap: 10 }}>
             <div style={{ fontWeight: 700, fontSize: 14 }}>Dynamic UPI & QR Settings</div>
+            <label>Import UPI QR <input type="file" accept="image/png,image/jpeg" onChange={e=>void importQr(e.target.files?.[0])}/></label>
+            {upiId.includes('@')&&payeeName&&<QRCodeSVG size={156} marginSize={4} value={'upi://pay?'+new URLSearchParams({pa:upiId,pn:payeeName,cu:'INR'}).toString().replaceAll('+','%20')}/>}
             <input value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="UPI ID" style={inputStyle} />
             <input value={payeeName} onChange={(e) => setPayeeName(e.target.value)} placeholder="Payee Name" style={inputStyle} />
             <input value={windowLabel} onChange={(e) => setWindowLabel(e.target.value)} placeholder="Verification Window" style={inputStyle} />

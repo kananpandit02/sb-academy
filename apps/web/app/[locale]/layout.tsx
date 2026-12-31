@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { copy, isLocale, locales } from '@sb/i18n';
 import '@sb/design-tokens/aurora.css';
 import '../globals.css';
+import '../aurora.css';
 import DeveloperFooter from '../../components/developer-footer';
 import CmsAnnouncement from '../../components/cms-announcement';
 import PublicHeader from '../../components/public-header';
