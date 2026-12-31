@@ -106,7 +106,7 @@ interface AuditEntry {
 }
 
 type Snapshot = NonNullable<Awaited<ReturnType<typeof loadAdmin>>>;
-export default function AdminV1Panel({initial,locale}:{initial:Snapshot;locale:string}) {
+export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Snapshot;locale:string;canManageTeam:boolean}) {
   const [snapshot,setSnapshot] = useState(initial);
   const {series,tests,questions,students,tickets,categories,notices,payments,auditLog,days} = snapshot;
   const [health, setHealth] = useState<HealthState>({ state: 'checking' });
@@ -378,6 +378,7 @@ export default function AdminV1Panel({initial,locale}:{initial:Snapshot;locale:s
           </div>
         </div>
 
+        {canManageTeam&&<a className="admin-account" aria-label="Manage admins" href={'/'+locale+'/admin-v1/team'}>{collapsed?'+':locale==='bn'?'অ্যাডমিন ম্যানেজ করুন':locale==='hi'?'एडमिन प्रबंधन':'Manage admins'}</a>}
         <a className="admin-account" href={'/'+locale+'/account'}>{collapsed?'↗':'↖ Account & operations'}</a>
         <nav style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {navItems.map((it) => {

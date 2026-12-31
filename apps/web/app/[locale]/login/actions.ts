@@ -23,7 +23,10 @@ export async function login(locale:string,form:FormData){
  const {data:{user}}=await client.auth.getUser();
  if(user&&!deviceManagementEnabled()){
    const {data}=await client.from('profiles').select('role').eq('id',user.id).single();
-   if(data?.role==='student') redirect('/'+locale+'/student');
+   if(data?.role==='student'){
+    const {data:team}=await client.rpc('sb_admin_team',{op:'mine'});
+    if(team!=='invited'&&team!=='member')redirect('/'+locale+'/student');
+   }
  }
  redirect('/'+locale+'/account');
 }

@@ -5,7 +5,10 @@ import {admitCurrentDevice} from '../../../lib/auth/device-session';
 const roles=['educator','admin','developer','super_admin'];
 async function staff(){
  const a=await primaryAccount();
- return a&&a.profile.status==='active'&&roles.includes(a.profile.role)?a:null;
+ if(!a||a.profile.status!=='active')return null;
+ if(roles.includes(a.profile.role))return a;
+ const {data}=await a.client.rpc('sb_admin_team',{op:'mine'});
+ return data==='invited'||data==='member'?a:null;
 }
 export async function enrollStaffAuthenticator(){
  try{

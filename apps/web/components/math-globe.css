@@ -1,0 +1,15 @@
+.math-sky{display:block;width:100%;overflow:visible;filter:drop-shadow(0 10px 50px #7350ff45)}
+.math-sky .sky-moon{transform:translate(-179px,31px)}
+.math-sky .sky-moon.pink{transform:translate(182px,30px)}
+@media(prefers-reduced-motion:no-preference){
+ .math-sky .sky-trace{animation:sky-trace 36s linear infinite}
+ .math-sky .sky-grid{animation:sky-grid 32s linear infinite;transform-origin:0 0}
+ .math-sky .sky-moon{animation:sky-orbit 14s linear infinite}
+ .math-sky .sky-moon.pink{animation-delay:-7s}
+ @keyframes sky-trace{to{stroke-dashoffset:-550}}
+ @keyframes sky-grid{to{transform:rotate(360deg)}}
+ @keyframes sky-orbit{
+  from{transform:scaleY(.292) rotate(0deg) translateX(209px) rotate(0deg) scaleY(3.426)}
+  to{transform:scaleY(.292) rotate(360deg) translateX(209px) rotate(-360deg) scaleY(3.426)}
+ }
+}
