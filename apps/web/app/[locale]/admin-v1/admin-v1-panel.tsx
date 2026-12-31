@@ -302,23 +302,29 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
     background: palette.card,
     border: `1px solid ${palette.border}`,
     borderRadius: 16,
-    padding: 16,
+    padding: 18,
+    fontSize: 14,
+    minWidth: 0,
+    boxSizing: 'border-box',
   };
   const inputStyle: React.CSSProperties = {
-    padding: '8px 12px',
-    borderRadius: 10,
+    padding: '10px 14px',
+    borderRadius: 11,
     border: `1px solid ${palette.border}`,
     background: dark ? '#081120' : '#F8FAFF',
     color: palette.text,
-    fontSize: 12,
+    fontSize: 14,
+    minWidth: 0,
+    maxWidth: '100%',
+    boxSizing: 'border-box',
   };
   const gradBtn: React.CSSProperties = {
-    padding: '8px 14px',
-    borderRadius: 10,
+    padding: '10px 16px',
+    borderRadius: 11,
     border: 'none',
     background: 'linear-gradient(135deg, #2563EB, #8B5CF6, #EC4899)',
     color: '#fff',
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: 700,
     cursor: 'pointer',
   };
@@ -418,7 +424,7 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                   border: 'none',
                   background: active ? 'linear-gradient(135deg, #2563EB, #8B5CF6, #EC4899)' : 'transparent',
                   color: active ? '#fff' : palette.muted,
-                  fontSize: 12,
+                  fontSize: 13.5,
                   fontWeight: 700,
                   cursor: 'pointer',
                   display: 'flex',
@@ -468,7 +474,7 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
           )}
         </nav>
 
-        <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: `1px solid ${palette.border}` }}>
+        <div style={{ marginTop: 'auto', paddingTop: 12, paddingBottom: 68, borderTop: `1px solid ${palette.border}` }}>
           <button
             onClick={() => setDevModalOpen(true)}
             title="Contact Developer"
@@ -499,8 +505,8 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
       {/* Clean Context-Aware Header with Compact Live Pill */}
       <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 18, paddingBottom: 14, borderBottom: `1px solid ${palette.border}` }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 23, fontWeight: 800, letterSpacing: '-0.02em' }}>{navItems.find((n) => n.id === tab)?.label}</h1>
-          <p style={{ margin: '4px 0 0', fontSize: 12.5, color: palette.muted }}>
+          <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: '-0.02em' }}>{navItems.find((n) => n.id === tab)?.label}</h1>
+          <p style={{ margin: '5px 0 0', fontSize: 14, color: palette.muted }}>
             {tabDescriptions[tab]}
           </p>
         </div>
@@ -659,25 +665,98 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
           </div>
           {series.map((s) => {
             const count = tests.filter((t) => t.seriesId === s.id).length;
+            const currentPrice = prices[s.id] ?? s.priceInr;
+            const isPaid = s.accessType === 'paid';
             return (
-              <div key={s.id} style={{ ...card, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>{s.title}</div>
-                  <div style={{ fontSize: 12, color: '#9AA6C4' }}>{s.category} • {count} Tests</div>
+              <div key={s.id} style={{ ...card, display: 'grid', gap: 14 }}>
+                {/* Row 1: Series Info + Clear Status & Price Badges */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <div style={{ display: 'grid', gap: 4 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontWeight: 800, fontSize: 16 }}>{s.title}</span>
+                      <span style={{ padding: '3px 10px', borderRadius: 999, fontSize: 11.5, fontWeight: 700, background: palette.card2, border: `1px solid ${palette.border}`, color: palette.text }}>
+                        {s.category}
+                      </span>
+                      <span style={{ padding: '3px 10px', borderRadius: 999, fontSize: 11.5, fontWeight: 800, background: isPaid ? 'rgba(236,72,153,0.16)' : 'rgba(16,185,129,0.16)', color: isPaid ? '#F472B6' : '#34D399' }}>
+                        {isPaid ? `PAID • ₹${s.priceInr}` : 'FREE'}
+                      </span>
+                      <span style={{ padding: '3px 10px', borderRadius: 999, fontSize: 11.5, fontWeight: 800, background: s.isPublished ? palette.okBg : palette.warnBg, color: s.isPublished ? palette.okFg : palette.warnFg }}>
+                        {s.isPublished ? '● LIVE' : 'DRAFT'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 13, color: palette.muted }}>{count} Test Paper(s) inside this series</div>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <button style={gradBtn} onClick={() => { setNewTestSeriesId(s.id); const first = tests.find((t) => t.seriesId === s.id); if (first) setSelectedTestId(first.id); setTab('tests'); }}>
+                      Open in Test Studio →
+                    </button>
+                  </div>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                  <button onClick={() => updateSeries(s,s.accessType==='free',s.isPublished)} style={{ padding: '6px 12px', borderRadius: 999, border: 'none', background: s.accessType === 'free' ? 'rgba(52,211,153,0.18)' : 'rgba(244,114,182,0.18)', color: s.accessType === 'free' ? '#34D399' : '#F472B6', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>
-                    {s.accessType==='free'?'Free • Make paid':'Paid • Make free'}
-                  </button>
-                    <input aria-label="Price in rupees" type="number" min={0} value={prices[s.id]??s.priceInr} onChange={e=>setPrices(p=>({...p,[s.id]:Number(e.target.value)}))} style={{...inputStyle,width:82}}/>
-                    {s.accessType==='paid' && <button style={inputStyle} onClick={()=>updateSeries(s,true,s.isPublished)}>Save price</button>}
-                    <button style={gradBtn} onClick={()=>{setNewTestSeriesId(s.id);const first=tests.find(t=>t.seriesId===s.id);if(first)setSelectedTestId(first.id);setTab('tests');}}>Tests & Questions →</button>
-                    <button style={inputStyle} onClick={()=>updateSeries(s,s.accessType==='paid',!s.isPublished)}>{s.isPublished?'Unpublish':'Publish'}</button>
-                    <button style={inputStyle} onClick={()=>setEditingSeries({id:s.id,title:s.title,category:s.category})}>Edit</button>
-                    <button style={{...inputStyle,color:'#F472B6'}} onClick={()=>{if(confirm(`Delete series "${s.title}" and all its tests?`)) void save({kind:'deleteSeries',id:s.id})}}>Delete</button>
+
+                {/* Row 2: Clean Pricing & Publish Controls (No Cramming, No Overlap) */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: 12, borderTop: `1px solid ${palette.border}` }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                    <div style={{ display: 'inline-flex', padding: 3, borderRadius: 11, background: palette.card2, border: `1px solid ${palette.border}`, gap: 4 }}>
+                      <button
+                        onClick={() => updateSeries(s, false, s.isPublished)}
+                        style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: !isPaid ? '#10B981' : 'transparent', color: !isPaid ? '#06281E' : palette.muted, fontSize: 12.5, fontWeight: 800, cursor: 'pointer' }}
+                      >
+                        Free
+                      </button>
+                      <button
+                        onClick={() => {
+                          const nextPrice = currentPrice > 0 ? currentPrice : 99;
+                          setPrices((p) => ({ ...p, [s.id]: nextPrice }));
+                          void save({ kind: 'access', id: s.id, price: nextPrice, paid: true, published: s.isPublished });
+                        }}
+                        style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: isPaid ? 'linear-gradient(135deg, #9333EA, #EC4899)' : 'transparent', color: isPaid ? '#fff' : palette.muted, fontSize: 12.5, fontWeight: 800, cursor: 'pointer' }}
+                      >
+                        Paid (₹)
+                      </button>
+                    </div>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: palette.muted }}>
+                      ₹
+                      <input
+                        aria-label="Price in rupees"
+                        type="number"
+                        min={1}
+                        value={currentPrice}
+                        onChange={(e) => setPrices((p) => ({ ...p, [s.id]: Number(e.target.value) }))}
+                        style={{ ...inputStyle, width: 96 }}
+                      />
+                    </label>
+                    <button
+                      style={{ ...inputStyle, fontWeight: 700, cursor: 'pointer', background: palette.card2 }}
+                      onClick={() => {
+                        const safePrice = currentPrice > 0 ? currentPrice : 99;
+                        void save({ kind: 'access', id: s.id, price: safePrice, paid: true, published: s.isPublished });
+                      }}
+                    >
+                      Save ₹ Price
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <button
+                      style={s.isPublished ? inputStyle : { ...inputStyle, background: '#10B981', color: '#06281E', borderColor: 'transparent', fontWeight: 800, cursor: 'pointer' }}
+                      onClick={() => updateSeries(s, isPaid, !s.isPublished)}
+                    >
+                      {s.isPublished ? 'Unpublish' : 'Publish Live'}
+                    </button>
+                    <button style={{ ...inputStyle, cursor: 'pointer' }} onClick={() => setEditingSeries({ id: s.id, title: s.title, category: s.category })}>
+                      ✏️ Edit
+                    </button>
+                    <button
+                      style={{ ...inputStyle, color: '#F472B6', borderColor: 'rgba(244,114,182,0.35)', cursor: 'pointer' }}
+                      onClick={() => { if (confirm(`Delete series "${s.title}" and all its tests?`)) void save({ kind: 'deleteSeries', id: s.id }); }}
+                    >
+                      🗑 Delete
+                    </button>
+                  </div>
                 </div>
+
                 {editingSeries && editingSeries.id===s.id && (
-                  <div style={{width:'100%',display:'flex',flexWrap:'wrap',gap:8,marginTop:8,paddingTop:8,borderTop:`1px solid ${palette.border}`}}>
+                  <div style={{width:'100%',display:'flex',flexWrap:'wrap',gap:8,marginTop:4,paddingTop:10,borderTop:`1px solid ${palette.border}`}}>
                     <input value={editingSeries.title} onChange={e=>setEditingSeries(p=>p?{...p,title:e.target.value}:null)} placeholder="Series title..." style={{...inputStyle,flex:1,minWidth:180}} />
                     <select value={editingSeries.category} onChange={e=>setEditingSeries(p=>p?{...p,category:e.target.value}:null)} style={inputStyle}>
                       {categories.map(c=><option key={c} value={c}>{c}</option>)}
@@ -695,46 +774,54 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
       {/* Tab 4: Pro Test Studio (Category -> Series -> Test -> Questions -> Publish & Results) */}
       {tab === 'tests' && (
         <section style={{ display: 'grid', gap: 14 }}>
-          {/* Category Filter + Quick New Series Strip */}
-          <div style={{ ...card, display: 'grid', gap: 10 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: palette.muted, marginRight: 4 }}>Category:</span>
-                {['All', ...categories].map((cat) => {
-                  const activeCat = studioCategory === cat;
-                  return (
-                    <button
-                      key={cat}
-                      onClick={() => {
-                        setStudioCategory(cat);
-                        if (cat !== 'All') {
-                          setNewSeriesCat(cat);
-                          const match = series.find((s) => s.category === cat);
-                          if (match) setNewTestSeriesId(match.id);
-                        }
-                      }}
-                      style={{
-                        padding: '6px 12px',
-                        borderRadius: 999,
-                        border: `1px solid ${activeCat ? 'transparent' : palette.border}`,
-                        background: activeCat ? 'linear-gradient(135deg, #2563EB, #8B5CF6, #EC4899)' : palette.card2,
-                        color: activeCat ? '#fff' : palette.text,
-                        fontSize: 12,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {cat}
-                    </button>
-                  );
-                })}
+          {/* Clean 3-Step Visual Guide + Category Filter */}
+          <div style={{ ...card, display: 'grid', gap: 12 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between', paddingBottom: 10, borderBottom: `1px solid ${palette.border}` }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', fontSize: 12.5 }}>
+                <span style={{ padding: '5px 12px', borderRadius: 999, background: palette.card2, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>1. Pick Class / Category</span>
+                <span style={{ color: palette.muted }}>→</span>
+                <span style={{ padding: '5px 12px', borderRadius: 999, background: palette.card2, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>2. Create or Click Exam</span>
+                <span style={{ color: palette.muted }}>→</span>
+                <span style={{ padding: '5px 12px', borderRadius: 999, background: palette.card2, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>3. Add Questions & Publish</span>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button style={inputStyle} onClick={() => setQuickSeriesOpen((o) => !o)}>
-                  {quickSeriesOpen ? '✕ Close' : '+ Quick New Series'}
+                  {quickSeriesOpen ? '✕ Close' : '+ New Series / Batch'}
                 </button>
-                <button style={inputStyle} onClick={() => setTab('series')}>Series & Pricing →</button>
+                <button style={inputStyle} onClick={() => setTab('series')}>Manage Pricing →</button>
               </div>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: palette.muted, marginRight: 4 }}>Class / Category:</span>
+              {['All', ...categories].map((cat) => {
+                const activeCat = studioCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    onClick={() => {
+                      setStudioCategory(cat);
+                      if (cat !== 'All') {
+                        setNewSeriesCat(cat);
+                        const match = series.find((s) => s.category === cat);
+                        if (match) setNewTestSeriesId(match.id);
+                      }
+                    }}
+                    style={{
+                      padding: '6px 13px',
+                      borderRadius: 999,
+                      border: `1px solid ${activeCat ? 'transparent' : palette.border}`,
+                      background: activeCat ? 'linear-gradient(135deg, #2563EB, #8B5CF6, #EC4899)' : palette.card2,
+                      color: activeCat ? '#fff' : palette.text,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
             </div>
 
             {quickSeriesOpen && (
@@ -742,46 +829,46 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                 <select value={newSeriesCat} onChange={(e) => setNewSeriesCat(e.target.value)} style={inputStyle}>
                   {categories.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
-                <input value={newSeriesTitle} onChange={(e) => setNewSeriesTitle(e.target.value)} placeholder="New Series name (e.g. Class 11 Mock Series)..." style={{ ...inputStyle, flex: 1, minWidth: 200 }} />
-                <button onClick={() => { createSeries(); setQuickSeriesOpen(false); }} style={gradBtn}>+ Save Series</button>
+                <input value={newSeriesTitle} onChange={(e) => setNewSeriesTitle(e.target.value)} placeholder="Batch / Series name (e.g. Class 12 Full Mock)..." style={{ ...inputStyle, flex: 1, minWidth: 200 }} />
+                <button onClick={() => { createSeries(); setQuickSeriesOpen(false); }} style={gradBtn}>+ Create Series</button>
               </div>
             )}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))', gap: 14, alignItems: 'start' }}>
-            {/* Left Column: Create Test + Test List */}
-            <div style={{ display: 'grid', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', gap: 18, alignItems: 'start' }}>
+            {/* Left Column: Create Exam + Clean Exam List */}
+            <div style={{ display: 'grid', gap: 12, minWidth: 0 }}>
               <div style={{ ...card, display: 'grid', gap: 10 }}>
-                <div style={{ fontWeight: 800, fontSize: 14 }}>1. Create Test Paper</div>
-                <label style={{ display: 'grid', gap: 4, fontSize: 11, color: palette.muted }}>
-                  Category & Series
+                <div style={{ fontWeight: 800, fontSize: 15 }}>+ Create New Exam</div>
+                <label style={{ display: 'grid', gap: 4, fontSize: 11.5, color: palette.muted }}>
+                  Batch / Series
                   <select
                     value={(filteredStudioSeries.some((s) => s.id === newTestSeriesId) ? newTestSeriesId : filteredStudioSeries[0]?.id) || ''}
                     onChange={(e) => setNewTestSeriesId(e.target.value)}
                     style={inputStyle}
                   >
                     {filteredStudioSeries.length === 0 ? (
-                      <option value="">No series in {studioCategory} — click "+ Quick New Series" above</option>
+                      <option value="">No series in {studioCategory} — click "+ New Series / Batch" above</option>
                     ) : (
-                      filteredStudioSeries.map((s) => <option key={s.id} value={s.id}>[{s.category}] {s.title} ({s.accessType.toUpperCase()})</option>)
+                      filteredStudioSeries.map((s) => <option key={s.id} value={s.id}>{s.category} • {s.title} ({s.accessType.toUpperCase()})</option>)
                     )}
                   </select>
                 </label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 64px 58px 58px', gap: 8, alignItems: 'end' }}>
+                <label style={{ display: 'grid', gap: 4, fontSize: 11.5, color: palette.muted }}>
+                  Exam Title
+                  <input value={newTestTitle} onChange={(e) => setNewTestTitle(e.target.value)} placeholder="e.g. Chapter 1: Calculus Mock Test" style={inputStyle} />
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
                   <label style={{ display: 'grid', gap: 4, fontSize: 11, color: palette.muted }}>
-                    Test Name
-                    <input value={newTestTitle} onChange={(e) => setNewTestTitle(e.target.value)} placeholder="e.g. Test #1" style={inputStyle} />
-                  </label>
-                  <label style={{ display: 'grid', gap: 4, fontSize: 11, color: palette.muted }}>
-                    Min
+                    Time (Min)
                     <input type="number" min={1} value={newTestMins} onChange={(e) => setNewTestMins(e.target.value)} style={inputStyle} />
                   </label>
                   <label style={{ display: 'grid', gap: 4, fontSize: 11, color: palette.muted }}>
-                    +Marks
+                    Right (+Marks)
                     <input type="number" step="0.5" min={0} value={newTestPos} onChange={(e) => setNewTestPos(e.target.value)} style={inputStyle} />
                   </label>
                   <label style={{ display: 'grid', gap: 4, fontSize: 11, color: palette.muted }}>
-                    −Neg
+                    Wrong (−Neg)
                     <input type="number" step="0.25" min={0} value={newTestNeg} onChange={(e) => setNewTestNeg(e.target.value)} style={inputStyle} />
                   </label>
                 </div>
@@ -794,17 +881,17 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                   }}
                   style={gradBtn}
                 >
-                  + Create Test Paper
+                  + Create Exam
                 </button>
               </div>
 
               <div style={{ fontSize: 12, fontWeight: 700, color: palette.muted, paddingLeft: 2 }}>
-                Select a Test ({filteredStudioTests.length})
+                Your Exams ({filteredStudioTests.length}) — click one to manage
               </div>
 
               {filteredStudioTests.length === 0 && (
                 <div style={{ ...card, fontSize: 12, color: palette.muted }}>
-                  No tests in <strong>{studioCategory}</strong> yet. Create one above to start adding questions.
+                  No exams in <strong>{studioCategory}</strong> yet. Create one above!
                 </div>
               )}
 
@@ -826,18 +913,16 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                       <div>
                         <div style={{ fontSize: 11, color: palette.muted }}>{parent?.category ?? 'Category'} • {parent?.title ?? 'Series'}</div>
-                        <div style={{ fontWeight: 800, fontSize: 14, marginTop: 2 }}>{t.title}</div>
+                        <div style={{ fontWeight: 800, fontSize: 14.5, marginTop: 2 }}>{t.title}</div>
                       </div>
-                      <span style={{ padding: '3px 9px', borderRadius: 999, fontSize: 10.5, fontWeight: 800, background: t.isPublished ? palette.okBg : palette.warnBg, color: t.isPublished ? palette.okFg : palette.warnFg }}>
+                      <span style={{ padding: '3px 10px', borderRadius: 999, fontSize: 10.5, fontWeight: 800, background: t.isPublished ? palette.okBg : palette.warnBg, color: t.isPublished ? palette.okFg : palette.warnFg }}>
                         {t.isPublished ? '● LIVE' : 'DRAFT'}
                       </span>
                     </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 11, color: palette.muted, marginTop: 8 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: 11.5, color: palette.muted, marginTop: 8 }}>
                       <span>⏱ {t.durationMinutes} min</span>
-                      <span>+{t.positiveMarks}/−{t.negativeMarks}</span>
-                      <span>❓ {qCount} Qs</span>
-                      <span>🏆 Result: {t.leaderboardReleased ? 'Published' : 'Hidden'}</span>
-                      <span>💡 Solutions: {t.solutions ? 'Published' : 'Hidden'}</span>
+                      <span>+{t.positiveMarks} / −{t.negativeMarks}</span>
+                      <span style={{ color: palette.text, fontWeight: 600 }}>{qCount} Questions</span>
                     </div>
                   </div>
                 );
@@ -845,7 +930,7 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
             </div>
 
             {/* Right Column: Selected Test Controls + Question Builder + Question List */}
-            <div style={{ display: 'grid', gap: 12 }}>
+            <div style={{ display: 'grid', gap: 12, minWidth: 0 }}>
               {!activeTest ? (
                 <div style={{ ...card, padding: 28, textAlign: 'center', color: palette.muted }}>
                   <div style={{ fontSize: 24, marginBottom: 6 }}>📝</div>
@@ -863,7 +948,7 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                       </div>
                       <div style={{ display: 'flex', gap: 6 }}>
                         <button style={inputStyle} onClick={() => setEditingTest({ id: activeTest.id, title: activeTest.title, minutes: String(activeTest.durationMinutes), positive: String(activeTest.positiveMarks), negative: String(activeTest.negativeMarks) })}>✏️ Edit Test</button>
-                        <button style={{ ...inputStyle, color: '#F472B6' }} onClick={() => { if (confirm(`Delete test "${activeTest.title}"?`)) void save({ kind: 'deleteTest', id: activeTest.id }); }}>🗑 Delete</button>
+                        <button style={{ ...inputStyle, color: '#F472B6' }} onClick={() => { if (confirm(`Delete test "${activeTest.title}"?`)) void save({ kind: 'deleteTest', id: activeTest.id }, () => setSelectedTestId('')); }}>🗑 Delete</button>
                       </div>
                     </div>
 
@@ -883,7 +968,7 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                     )}
 
                     {/* Clear 4-Switch Release Strip */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 8 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))', gap: 8 }}>
                       <button
                         onClick={() => save({ kind: 'publish', id: activeTest.id, published: !activeTest.isPublished, demo: activeTest.isFreeDemo, leaderboard: activeTest.leaderboardReleased })}
                         style={{
@@ -1059,9 +1144,9 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                     )}
 
                     {/* Questions List */}
-                    <div style={{ display: 'grid', gap: 8, marginTop: 4 }}>
+                    <div style={{ display: 'grid', gap: 10, marginTop: 6 }}>
                       {selectedTestQuestions.map((q, idx) => (
-                        <div key={q.id} style={{ padding: 12, borderRadius: 12, background: dark ? '#081120' : '#F8FAFF', border: `1px solid ${palette.border}`, fontSize: 12 }}>
+                        <div key={q.id} style={{ padding: 14, borderRadius: 12, background: dark ? '#081120' : '#F8FAFF', border: `1px solid ${palette.border}`, fontSize: 13.5 }}>
                   {editingQ && editingQ.id===q.id ? (
                     <div style={{display:'grid',gap:6}}>
                       <input value={editingQ.topic} onChange={e=>setEditingQ(p=>p?{...p,topic:e.target.value}:null)} placeholder="Topic" style={inputStyle} />
@@ -1142,10 +1227,10 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
       {tab === 'categories' && (
         <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14 }}>
           <div style={{ ...card, display: 'grid', gap: 12, alignContent: 'start' }}>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>Dynamic Categories (App Filter Chips)</div>
+            <div style={{ fontWeight: 800, fontSize: 15 }}>Dynamic Categories (App Filter Chips)</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {categories.map((c) => (
-                <span key={c} style={{ padding: '6px 12px', borderRadius: 999, background: '#172542', fontSize: 12, fontWeight: 600 }}>{c}</span>
+                <span key={c} style={{ padding: '6px 13px', borderRadius: 999, background: palette.card2, border: `1px solid ${palette.border}`, color: palette.text, fontSize: 13, fontWeight: 600 }}>{c}</span>
               ))}
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
@@ -1197,22 +1282,43 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
 
       {/* Tab 8: UPI / QR & App Force-Update Version Control */}
       {tab === 'settings' && (
-        <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14 }}>
-          <div style={{ ...card, display: 'grid', gap: 10 }}>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>Dynamic UPI & QR Settings</div>
-            <label>Import UPI QR <input type="file" accept="image/png,image/jpeg" onChange={e=>void importQr(e.target.files?.[0])}/></label>
+        <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: 14 }}>
+          <div style={{ ...card, display: 'grid', gap: 12 }}>
+            <div style={{ fontWeight: 800, fontSize: 15 }}>Dynamic UPI & QR Settings</div>
+            <label style={{ display: 'grid', gap: 6, fontSize: 12.5, color: palette.muted }}>
+              Import UPI QR Image (PNG / JPG)
+              <input type="file" accept="image/png,image/jpeg" onChange={e=>void importQr(e.target.files?.[0])}/>
+            </label>
             {upiId.includes('@')&&payeeName&&<QRCodeSVG size={156} marginSize={4} value={'upi://pay?'+new URLSearchParams({pa:upiId,pn:payeeName,cu:'INR'}).toString().replaceAll('+','%20')}/>}
-            <input value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="UPI ID" style={inputStyle} />
-            <input value={payeeName} onChange={(e) => setPayeeName(e.target.value)} placeholder="Payee Name" style={inputStyle} />
-            <input value={windowLabel} onChange={(e) => setWindowLabel(e.target.value)} placeholder="Verification Window" style={inputStyle} />
-              <button style={gradBtn} onClick={()=>{if(confirm('Use this verified payment destination for student QR codes?')) void save({kind:'upi',upi:upiId,name:payeeName,window:windowLabel})}}>Save UPI settings</button>
+            <label style={{ display: 'grid', gap: 4, fontSize: 12.5, color: palette.muted }}>
+              UPI ID
+              <input value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="e.g. name@okicici" style={inputStyle} />
+            </label>
+            <label style={{ display: 'grid', gap: 4, fontSize: 12.5, color: palette.muted }}>
+              Payee Name
+              <input value={payeeName} onChange={(e) => setPayeeName(e.target.value)} placeholder="e.g. Sourav Bayen" style={inputStyle} />
+            </label>
+            <label style={{ display: 'grid', gap: 4, fontSize: 12.5, color: palette.muted }}>
+              Verification Window
+              <input value={windowLabel} onChange={(e) => setWindowLabel(e.target.value)} placeholder="e.g. Within 24 hours" style={inputStyle} />
+            </label>
+            <button style={gradBtn} onClick={()=>{if(confirm('Use this verified payment destination for student QR codes?')) void save({kind:'upi',upi:upiId,name:payeeName,window:windowLabel})}}>Save UPI Settings</button>
           </div>
-          <div style={{ ...card, display: 'grid', gap: 10 }}>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>Android APK Version & Force-Update</div>
-            <input value={latestVersion} onChange={(e) => setLatestVersion(e.target.value)} placeholder="Latest version (e.g. 1.0.0)" style={inputStyle} />
-            <input type="number" value={minVersionCode} onChange={(e) => setMinVersionCode(e.target.value)} placeholder="Min version code" style={inputStyle} />
-            <input value={apkUrl} onChange={(e) => setApkUrl(e.target.value)} placeholder="APK download URL" style={inputStyle} />
-              <button style={gradBtn} onClick={()=>save({kind:'version',version:latestVersion,minimum:Number(minVersionCode),url:apkUrl})}>Save version config</button>
+          <div style={{ ...card, display: 'grid', gap: 12, alignContent: 'start' }}>
+            <div style={{ fontWeight: 800, fontSize: 15 }}>Android APK Version & Force-Update</div>
+            <label style={{ display: 'grid', gap: 4, fontSize: 12.5, color: palette.muted }}>
+              Latest Version Name
+              <input value={latestVersion} onChange={(e) => setLatestVersion(e.target.value)} placeholder="e.g. 1.0.2" style={inputStyle} />
+            </label>
+            <label style={{ display: 'grid', gap: 4, fontSize: 12.5, color: palette.muted }}>
+              Minimum Version Code (triggers update popup when higher than installed app)
+              <input type="number" value={minVersionCode} onChange={(e) => setMinVersionCode(e.target.value)} placeholder="e.g. 14" style={inputStyle} />
+            </label>
+            <label style={{ display: 'grid', gap: 4, fontSize: 12.5, color: palette.muted }}>
+              Direct APK Download URL
+              <input value={apkUrl} onChange={(e) => setApkUrl(e.target.value)} placeholder="https://github.com/.../SB-Academy.apk" style={inputStyle} />
+            </label>
+            <button style={gradBtn} onClick={()=>save({kind:'version',version:latestVersion,minimum:Number(minVersionCode),url:apkUrl})}>Save Version Config</button>
           </div>
         </section>
       )}
@@ -1223,10 +1329,10 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
           {auditLog.map((a) => (
             <div key={a.id} style={{ ...card, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
               <div>
-                <span style={{ padding: '2px 8px', borderRadius: 6, background: 'rgba(139,92,246,0.22)', color: '#E9D5FF', fontSize: 11, fontWeight: 700, marginRight: 8 }}>{a.action}</span>
-                <span style={{ fontSize: 12 }}>{a.detail}</span>
+                <span style={{ padding: '3px 9px', borderRadius: 8, background: palette.card2, border: `1px solid ${palette.border}`, color: palette.text, fontSize: 12, fontWeight: 700, marginRight: 8 }}>{a.action}</span>
+                <span style={{ fontSize: 13.5 }}>{a.detail}</span>
               </div>
-              <span style={{ fontSize: 11, color: '#9AA6C4' }}>{a.actor} • {a.at}</span>
+              <span style={{ fontSize: 12, color: palette.muted }}>{a.actor} • {a.at}</span>
             </div>
           ))}
         </section>
