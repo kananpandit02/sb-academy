@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -374,9 +376,9 @@ fun ProfileScreen(state: SbUiState, vm: AppViewModel) {
         }
 
         item { ProfileNavRow("📊 Latest result") { vm.navigate(AppScreen.RESULT) } }
-        item { ProfileNavRow("🏆 Test Leaderboard") { vm.navigate(AppScreen.LEADERBOARD) } }
+        if ("leaderboard" !in state.hiddenSections) item { ProfileNavRow("🏆 Test Leaderboard") { vm.navigate(AppScreen.LEADERBOARD) } }
         item { ProfileNavRow("💳 Payment History") { vm.navigate(AppScreen.PAYMENTS) } }
-        item { ProfileNavRow("❓ Help & Support / FAQ") { vm.navigate(AppScreen.SUPPORT) } }
+        if ("support_faq" !in state.hiddenSections) item { ProfileNavRow("❓ Help & Support / FAQ") { vm.navigate(AppScreen.SUPPORT) } }
         item {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             ProfileNavRow("📤 Share App (Direct APK Link)") { vm.shareApp(ctx) }
@@ -436,13 +438,22 @@ private fun ProfileNavRow(label: String, onClick: () -> Unit) {
 @Composable
 fun SupportScreen(vm: AppViewModel) {
     val state by vm.state.collectAsState()
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
+    fun openContact(url: String) {
+        try {
+            links.openUri(url)
+        } catch (_: IllegalArgumentException) {
+            vm.showToast("No app available. Please use the support form below.")
+        }
+    }
     val p = LocalSbPalette.current
     var openFaq by remember { mutableIntStateOf(0) }
-    var category by remember { mutableStateOf("Payment Issue") }
-    var message by remember { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("Payment Issue") }
+    var message by rememberSaveable { mutableStateOf("") }
+    val ready = message.isNotBlank() && message.length <= 2000 && state.busyMessage == null
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+        modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { Spacer(Modifier.height(2.dp)) }
@@ -452,31 +463,31 @@ fun SupportScreen(vm: AppViewModel) {
 
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(
+                if (state.supportPhone.isNotEmpty()) Column(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(18.dp))
                         .background(p.surface)
                         .border(1.dp, p.border, RoundedCornerShape(18.dp))
-                        .clickable { vm.showToast("Opening WhatsApp Help (9 AM – 10 PM)") }
+                        .clickable { openContact("https://wa.me/${state.supportPhone}") }
                         .padding(14.dp)
                 ) {
                     Text("💬", fontSize = 18.sp)
                     Text("WhatsApp Help", color = p.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("9 AM – 10 PM", color = p.muted, fontSize = 11.sp)
+                    Text("+${state.supportPhone}", color = p.muted, fontSize = 11.sp)
                 }
-                Column(
+                if (state.supportEmail.isNotEmpty()) Column(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(18.dp))
                         .background(p.surface)
                         .border(1.dp, p.border, RoundedCornerShape(18.dp))
-                        .clickable { vm.showToast("Email copied: support@sbacademy.in") }
+                        .clickable { openContact("mailto:${state.supportEmail}") }
                         .padding(14.dp)
                 ) {
                     Text("📧", fontSize = 18.sp)
                     Text("Email Support", color = p.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("support@sbacademy.in", color = p.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(state.supportEmail, color = p.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -539,6 +550,11 @@ fun SupportScreen(vm: AppViewModel) {
                 OutlinedTextField(
                     value = message,
                     onValueChange = { message = it },
+                    enabled = state.busyMessage == null,
+                    label = { Text("Message") },
+                    supportingText = { Text("${message.length}/2000", color = if (message.length > 2000) p.danger else p.muted) },
+                    isError = message.length > 2000,
+                    maxLines = 6,
                     placeholder = { Text("Write your issue briefly...", color = p.muted, fontSize = 12.sp) },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
@@ -554,14 +570,14 @@ fun SupportScreen(vm: AppViewModel) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(p.gradient)
-                        .clickable {
+                        .then(if (ready) Modifier.background(p.gradient) else Modifier.background(p.surface2))
+                        .clickable(enabled = ready) {
                             vm.submitSupportTicket(category, message) { message = "" }
                         }
                         .padding(vertical = 11.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Send to Support", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Send to Support", color = if (ready) Color.White else p.muted, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
         }
@@ -572,7 +588,7 @@ fun SupportScreen(vm: AppViewModel) {
                     .clip(RoundedCornerShape(16.dp))
                     .background(p.surface)
                     .border(1.dp, p.border, RoundedCornerShape(16.dp))
-                    .clickable { vm.showToast("Developer email copied: kananpandit02@gmail.com") }
+                    .clickable { openContact("mailto:kananpandit02@gmail.com") }
                     .padding(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp)

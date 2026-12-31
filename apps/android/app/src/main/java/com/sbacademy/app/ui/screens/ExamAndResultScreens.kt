@@ -370,7 +370,7 @@ fun ResultScreen(state: SbUiState, vm: AppViewModel) {
             }
         }
 
-        item {
+        if ("leaderboard" !in state.hiddenSections) item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

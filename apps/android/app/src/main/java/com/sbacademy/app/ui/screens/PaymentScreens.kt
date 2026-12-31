@@ -15,6 +15,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -53,23 +57,31 @@ import com.sbacademy.app.ui.theme.LocalSbPalette
 fun PaymentQrScreen(state: SbUiState, vm: AppViewModel) {
     val p = LocalSbPalette.current
     val clipboard = LocalClipboardManager.current
-    val series = state.seriesList.find { it.id == state.selectedSeriesId } ?: return
-    var utr by remember { mutableStateOf("") }
-    var screenshotLabel by remember { mutableStateOf("") }
-    var proof by remember { mutableStateOf<android.net.Uri?>(null) }
+    val series = state.seriesList.find { it.id == state.selectedSeriesId }
+    if (series == null || state.paymentSettings.upiId.isBlank()) {
+        Text("Payment unavailable. Refresh the catalog before paying.", color = p.text, modifier = Modifier.padding(20.dp))
+        return
+    }
+    var utr by rememberSaveable(series.id) { mutableStateOf("") }
+    var proof by rememberSaveable(series.id) { mutableStateOf<android.net.Uri?>(null) }
+    var proofError by remember { mutableStateOf(false) }
+    val resolver = androidx.compose.ui.platform.LocalContext.current.contentResolver
+    val ready = utr.length == 12 && proof != null && !proofError && state.busyMessage == null
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            proof = uri
-            screenshotLabel = "Image selected"
+            proofError = runCatching { resolver.getType(uri) }.getOrNull() !in
+                listOf("image/jpeg", "image/png", "image/webp")
+            proof = uri.takeUnless { proofError }
         }
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -127,7 +139,7 @@ fun PaymentQrScreen(state: SbUiState, vm: AppViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(state.paymentSettings.upiId, color = p.text, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(state.paymentSettings.upiId, modifier = Modifier.weight(1f), color = p.text, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text(
                     "Copy",
                     color = p.pillText,
@@ -154,7 +166,14 @@ fun PaymentQrScreen(state: SbUiState, vm: AppViewModel) {
             Text("2. UTR / Reference Number (12 digits)", color = p.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             OutlinedTextField(
                 value = utr,
-                onValueChange = { if (it.length <= 12 && it.all { c -> c in '0'..'9' }) utr = it },
+                onValueChange = { raw ->
+                    val digits = raw.filterNot { it.isWhitespace() }
+                    if (digits.length <= 12 && digits.all { it in '0'..'9' }) utr = digits
+                },
+                label = { Text("UTR") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                supportingText = { Text("${utr.length}/12 digits", color = p.muted) },
+                enabled = state.busyMessage == null,
                 placeholder = { Text("e.g. 436512908411", color = p.muted, fontSize = 13.sp) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -174,30 +193,31 @@ fun PaymentQrScreen(state: SbUiState, vm: AppViewModel) {
                     .clip(RoundedCornerShape(12.dp))
                     .background(p.surface2)
                     .border(1.dp, p.border, RoundedCornerShape(12.dp))
-                    .clickable {
+                    .clickable(enabled = state.busyMessage == null) {
                         photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }
                     .padding(14.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    if (screenshotLabel.isNotBlank()) "📎 $screenshotLabel" else "📎 Tap to attach screenshot (JPG/PNG)",
-                    color = if (screenshotLabel.isNotBlank()) p.success else p.muted,
+                    if (proof != null) "Image selected · Tap to replace" else "Attach JPG, PNG or WebP · Up to 5 MB",
+                    color = if (proof != null) p.success else p.muted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )
             }
 
+            if (proofError) Text("Unsupported image. Choose a JPG, PNG or WebP.", color = p.danger)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(p.gradient)
-                    .clickable { vm.submitPaymentProof(series.id, utr, proof) }
+                    .then(if (ready) Modifier.background(p.gradient) else Modifier.background(p.surface2))
+                    .clickable(enabled = ready) { vm.submitPaymentProof(series.id, utr, proof) }
                     .padding(vertical = 13.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Submit for Verification", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Submit for Verification", color = if (ready) Color.White else p.muted, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
 
             Text(

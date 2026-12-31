@@ -1,0 +1,27 @@
+.sb-series .sb-cover{margin:-14px -14px 2px}
+.sb-cover{
+ position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;
+ padding:20px 18px;min-height:146px;color:#fff;
+ background:linear-gradient(115deg,#102950,#086d73);
+}
+.sb-cover[data-paid=true]{background:linear-gradient(115deg,#211952,#5945ad)}
+.sb-cover:before{content:"";position:absolute;inset:0;z-index:-1;opacity:.16;
+ background-image:linear-gradient(#fff5 1px,transparent 1px),linear-gradient(90deg,#fff5 1px,transparent 1px);background-size:20px 20px}
+.sb-cover>div{width:64%;overflow-wrap:anywhere}
+.sb-cover>svg{position:absolute;width:36%;max-width:160px;right:0;top:50%;transform:translateY(-50%);z-index:-1}
+.sb-cover span:first-child{font-size:10px;letter-spacing:.16em;font-weight:800;color:#aef6ee}
+.sb-cover[data-paid=true] span:first-child{color:#ffe3a1}
+.sb-cover span:last-child{font-size:13px;font-weight:650}
+:is(.sb-app,.sb-thumbnail-editor) .sb-cover h2{color:white;line-height:1.25;margin:6px 0 9px;font-size:21px}
+.sb-cover.sb-cover-custom{display:block;padding:0;min-height:0}
+.sb-cover-custom img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.sb-cover.sb-cover-custom>div{padding:12px 16px;width:100%}
+.sb-thumbnail-editor{min-width:0;border-top:1px solid #8794b54d;padding-top:12px}
+.sb-thumbnail-editor summary{cursor:pointer;font-weight:700}
+.sb-thumbnail-layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));align-items:center;gap:18px;margin-top:14px}
+.sb-thumbnail-layout .sb-cover{width:100%;max-width:420px;border-radius:14px;box-sizing:border-box}
+.sb-thumbnail-tools{display:grid;gap:10px;font-size:14px}
+.sb-thumbnail-tools button{border:1px solid #8794b57a;border-radius:10px;padding:10px 14px;color:inherit;background:transparent;font:inherit;cursor:pointer}
+.sb-thumbnail-tools button:first-of-type{background:#4938bd;color:white;border-color:transparent;font-weight:700}
+.sb-thumbnail-tools small{line-height:1.6;opacity:.9}
+.sb-thumbnail-tools [role=alert]{color:#cc5265}

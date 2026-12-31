@@ -43,7 +43,17 @@ enum class AppScreen {
     DETAIL, PAYMENT_QR, EXAM, RESULT, LEADERBOARD, ANNOUNCEMENTS, SUPPORT
 }
 
+data class AcademyLesson(val id: String, val title: String, val group: String, val packages: List<String>)
+data class VideoPackage(val count: Int, val days: Int, val owned: Boolean, val expiresAt: String)
+
 data class SbUiState(
+    val hiddenSections: Set<String> = emptySet(),
+    val studyStreak: Int? = null,
+    val boardOrigin: AppScreen = AppScreen.HOME,
+    val supportPhone: String = "",
+    val supportEmail: String = "",
+    val lessons: List<AcademyLesson> = emptyList(),
+    val videoPackages: Map<String, VideoPackage> = emptyMap(),
     val screen: AppScreen = AppScreen.LOGIN,
     val activeTab: AppScreen = AppScreen.HOME,
     val themeMode: SbThemeMode = SbThemeMode.AURORA_DARK,
@@ -148,6 +158,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun navigate(screen: AppScreen) {
         if (screen == AppScreen.LOGIN) return signOut()
         if (session == null) return
+        if (screen == AppScreen.ANNOUNCEMENTS) return openAnnouncements()
         if (screen == AppScreen.LEADERBOARD) loadBoard()
         if (screen in listOf(AppScreen.HOME, AppScreen.PAYMENTS, AppScreen.MY_TESTS, AppScreen.SUPPORT)) refresh()
         if (screen != AppScreen.EXAM) stopTimer()
@@ -157,7 +168,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 cur.activeTab
             }
-            cur.copy(screen = screen, activeTab = tab)
+            val origin = when {
+                screen != AppScreen.LEADERBOARD || cur.screen == AppScreen.LEADERBOARD -> cur.boardOrigin
+                cur.screen == AppScreen.RESULT -> AppScreen.RESULT
+                else -> cur.activeTab
+            }
+            cur.copy(screen = screen, activeTab = tab, boardOrigin = origin)
         }
     }
 
@@ -313,6 +329,46 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val active = session ?: return
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
+            launch {
+                val display = runCatching {
+                    JSONObject(active.post("rpc/sb_student_display", JSONObject()))
+                }.getOrNull()
+                if (display != null && isActive && session === active) {
+                    val phone = display.value("support_whatsapp").filter { it in '0'..'9' }
+                    val email = display.value("support_email").trim()
+                    _state.update { it.copy(
+                        hiddenSections = display.optJSONArray("hidden")?.strings().orEmpty().toSet(),
+                        studyStreak = display.optInt("streak"),
+                        supportPhone = phone.takeIf { number -> number.matches(Regex("[1-9][0-9]{7,14}")) }.orEmpty(),
+                        supportEmail = email.takeIf { address -> android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches() }.orEmpty()
+                    ) }
+                }
+            }
+            launch {
+                val videos = runCatching {
+                    val raw = active.post("rpc/sb_video_home", JSONObject())
+                    withContext(Dispatchers.Default) {
+                        val validId = Regex("[A-Za-z0-9_-]{11}")
+                        val home = JSONObject(raw)
+                        val access = home.rows("access").associateBy { it.getString("package_id") }
+                        val offers = home.rows("catalog").associate { item ->
+                            val id = item.getString("id")
+                            id to VideoPackage(item.getInt("count"), item.getInt("days"), id in access,
+                                access[id]?.value("expires_at").orEmpty())
+                        }
+                        val lessons = home.rows("videos").filter { validId.matches(it.optString("id")) }.flatMap { video ->
+                            video.rows("placements").map { path ->
+                                val group = listOf("grade", "category", "chapter").joinToString(" › ") { path.getString(it) }
+                                AcademyLesson(video.getString("id"), video.getString("title"), group, video.getJSONArray("packages").strings())
+                            }
+                        }.distinct()
+                        lessons to offers
+                    }
+                }.getOrNull()
+                if (isActive && session === active) _state.update {
+                    it.copy(lessons = videos?.first.orEmpty(), videoPackages = videos?.second.orEmpty())
+                }
+            }
             _state.update { it.copy(loading = true) }
             val data = runCatching {
                 val json = active.post("rpc/sb_v1_student_home", JSONObject())
@@ -479,6 +535,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun submitSupportTicket(category: String, message: String, sent: () -> Unit) {
         if (message.isBlank()) return showToast("Describe your issue first")
+        if (message.length > 2000) return showToast("Use up to 2,000 characters.")
         request("ticket") { active ->
             active.post("sb_v1_support_tickets", JSONObject().put("student_id", active.uid)
                 .put("category", category).put("message", message.trim()))
