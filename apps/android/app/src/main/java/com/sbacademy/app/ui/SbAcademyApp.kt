@@ -336,7 +336,7 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
                             }
                             vm.dismissUpdateDialog()
                         }) {
-                            Text("Download Update")
+                            Text("Update Now")
                         }
                     },
                     dismissButton = if (!state.isForceUpdate) {
