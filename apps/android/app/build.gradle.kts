@@ -25,7 +25,7 @@ android {
         minSdk = 24
         targetSdk = 35
         versionCode = propOrEnv("SB_VERSION_CODE", "2").toInt()
-        versionName = propOrEnv("SB_VERSION_NAME", "2.0.1")
+        versionName = propOrEnv("SB_VERSION_NAME", "2.0.2")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
