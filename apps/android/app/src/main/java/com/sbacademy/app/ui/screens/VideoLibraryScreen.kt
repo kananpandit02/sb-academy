@@ -203,10 +203,10 @@ private fun VideoMaterialCard(lesson: AcademyLesson, onClick: () -> Unit) {
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .background(p.accent.copy(alpha = 0.16f))
+                    .background(p.pillBg)
                     .padding(horizontal = 7.dp, vertical = 2.dp)
             ) {
-                Text(className, color = p.accent, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                Text(className, color = p.pillText, fontWeight = FontWeight.Bold, fontSize = 10.sp)
             }
             Text(
                 lesson.title,

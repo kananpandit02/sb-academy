@@ -168,7 +168,7 @@ internal fun LessonDialog(
                     ) {
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(current.group, color = p.accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(current.group, color = p.pillText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Text(current.title, color = p.text, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, lineHeight = 22.sp)
                             }
                         }
