@@ -17,7 +17,10 @@ export default async function StaffLogin({params,searchParams}:{params:Promise<{
  const {locale}=await params;
  if(!isLocale(locale))notFound();
  const account=await currentAccount();
- if(account)redirect('/'+locale+(account.claims.aal==='aal2'&&['admin','super_admin'].includes(account.profile.role)?'/admin-v1':'/account'));
+ if(account){
+  if(account.profile.role==='student')redirect('/'+locale+'/student');
+  redirect('/'+locale+(account.claims.aal==='aal2'&&['admin','super_admin'].includes(account.profile.role)?'/admin-v1':'/admin-v1/mfa'));
+ }
  const w=words[locale],q=await searchParams;
  return <Portal locale={locale} admin>
   <p>{w[0]}</p>

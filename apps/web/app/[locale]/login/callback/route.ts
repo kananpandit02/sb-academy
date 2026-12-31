@@ -1,5 +1,4 @@
 import {NextResponse,type NextRequest} from 'next/server';
-import {deviceManagementEnabled} from '../../../../lib/auth/device-release-gate';
 import {setWorkspaceSelection} from '../../../../lib/auth/workspace-cookie';
 import {isLocale} from '@sb/i18n';
 import {authClient,authConfigured} from '../../../../lib/auth/server';
@@ -13,6 +12,6 @@ export async function GET(request:NextRequest,{params}:{params:Promise<{locale:s
  if(error)return failure();
  await setWorkspaceSelection(null);
  const {data:profile}=await client.from('profiles').select('role').eq('id',data.user.id).single();
- const destination=profile?.role==='student'&&!deviceManagementEnabled()?'/student':'/account';
+ const destination=profile?.role==='student'?'/student':'/admin-v1/mfa';
  return NextResponse.redirect(new URL('/'+locale+destination,origin),{headers:{'Cache-Control':'private, no-store'}});
 }
