@@ -4,15 +4,23 @@ import {ArrowLeft,ArrowRight,Bell,BookOpen,Bookmark,ChartColumn,CheckCircle2,Cir
 import {QRCodeSVG} from 'qrcode.react';
 import type {Locale} from '@sb/i18n';
 import {available,accuracy,canStart,formatTime,type Home,type Paper,type Rank,type Result,type Series,type Attempt,type Solution} from '../../../lib/v1/student';
-import {begin,bookmark,checkIn,help,ranks,reloadHome,solutions,submitProof} from './actions';
+import {begin,bookmark,checkIn,help,ranks,reloadHome,solutions,submitProof,trackClick} from './actions';
 import {logout} from '../login/actions';
 import Exam from './exam';
+import SeriesCover from './series-cover';
 import './student.css';
+import {PlayCircle,Video,Files} from 'lucide-react';
+import {groupLessons,type VideoHome} from '../../../lib/video-library';
 
 const menus=['home','tests','payments','profile','results','ranks','saved','news','help'] as const;
 type Tab=typeof menus[number];
 type View=Tab|'series'|'pay'|'review';
 const icons=[House,ClipboardList,Wallet,CircleUserRound,ChartColumn,Trophy,Bookmark,Bell,Headphones];
+const studyLabels = {
+ en: ['Study resources', 'Courses', 'Live classes', 'Materials', 'Assignments', 'Clear filters'],
+ bn: ['পড়াশোনা', 'কোর্স', 'লাইভ ক্লাস', 'পাঠ্যসামগ্রী', 'অ্যাসাইনমেন্ট', 'ফিল্টার মুছুন'],
+ hi: ['पढ़ाई', 'कोर्स', 'लाइव क्लास', 'अध्ययन सामग्री', 'असाइनमेंट', 'फ़िल्टर हटाएँ']
+};
 const labels={
  en:['Home','My tests','Payments','Profile','Results','Leaderboard','Saved questions','Notices','Help & support','Welcome','Free tests','Paid series','Search tests','Open series','Sign in','Start test','Continue','All','No matching series.','Your practice','Academy','Download app'],
  bn:['হোম','আমার পরীক্ষা','পেমেন্ট','প্রোফাইল','ফলাফল','লিডারবোর্ড','সংরক্ষিত প্রশ্ন','নোটিশ','সাহায্য','স্বাগতম','ফ্রি পরীক্ষা','পেইড সিরিজ','পরীক্ষা খুঁজুন','সিরিজ দেখুন','লগ ইন','শুরু করুন','চালিয়ে যান','সব','কোনো সিরিজ পাওয়া যায়নি।','অনুশীলন','অ্যাকাডেমি','অ্যাপ ডাউনলোড'],
@@ -34,18 +42,39 @@ async function compress(file:File){
   return blob;
  }finally{img.close();}
 }
-export default function Student({home,profile,locale,apk,online}:{
+export default function Student({home,profile,locale,apk,online,videos,sections,contacts}:{
+ contacts:{phone:string;email:string};
+ sections:Record<string,boolean>;
+ videos:VideoHome;
  home:Home;profile:Profile|null;locale:Locale;apk:string|null;online:boolean;
 }){
  const [data,setData]=useState(home),[user,setUser]=useState(profile),[download,setDownload]=useState(apk);
  const [view,setView]=useState<View>('home'),[drawer,setDrawer]=useState(false);
  const [busy,setBusy]=useState(false),[message,tell]=useState(''),[theme,setTheme]=useState(0);
- const [paid,setPaid]=useState(false),[query,setQuery]=useState(''),[category,setCategory]=useState('');
+ const [visibility,setVisibility]=useState(sections);
+ const [support,setSupport]=useState(contacts);
+ const enabled=(id:string)=>visibility[id]!==false;
+ const [preferredPaid,setPaid]=useState(false),[query,setQuery]=useState(''),[category,setCategory]=useState('');
+ const modes=[false,true].filter(p=>enabled(p?'paid_series':'free_tests'));
+ const paid=modes.includes(preferredPaid)?preferredPaid:modes[0];
+ const menuEnabled=(v:Tab)=>v==='news'?enabled('announcements_banner'):v==='ranks'?enabled('leaderboard'):v==='help'?enabled('support_faq'):true;
  const [sid,setSid]=useState(''),[paper,setPaper]=useState<Paper|null>(null);
  const [live,setLive]=useState<{attempt:Attempt;deadline:number}|null>(null);
  const [scores,setScores]=useState<Rank[]>([]),[review,setReview]=useState<Solution[]>([]);
  const [result,setResult]=useState<Result|null>(null);
  const t=labels[locale],path='/'+locale,login=path+'/login?next=student';
+ const [watching,watch]=useState('');
+ const [library,setLibrary]=useState(videos);
+ const [group,setGroup]=useState('');
+ const groups=groupLessons(library.videos);
+ const selectedGroup=groups.has(group)?group:groups.keys().next().value??'';
+ const lessons=groups.get(selectedGroup)??[];
+ const lesson=lessons.find(p=>p.id===watching);
+ const videoText={
+  bn:['ভিডিও ক্লাস','বন্ধ করুন','YouTube-এ দেখুন'],
+  hi:['वीडियो कक्षाएँ','बंद करें','YouTube पर देखें'],
+  en:['Video lessons','Close','Watch on YouTube']
+ }[locale];
  const row=data.series.find(s=>s.id===sid);
  const eligible=data.tests.filter(x=>x.leaderboard_released);
  const running=useRef(false);
@@ -73,13 +102,21 @@ export default function Student({home,profile,locale,apk,online}:{
   try{await fn();}catch{tell('Could not connect. Check sign-in and retry.');}
   finally{setBusy(false);running.current=false;}
  }
- function go(v:View){setView(v);setDrawer(false);window.scrollTo(0,0);}
+ function go(v:View){
+  const event=({series:'open_series',pay:'open_payment',news:'open_announcements'} as Record<string,string>)[v];
+  if(user&&event)void trackClick(event).catch(()=>{});
+  setView(v);setDrawer(false);window.scrollTo(0,0);
+ }
  function open(s:Series){setSid(s.id);go('series');}
  async function refresh(){
   if(!user){location.reload();return;}
   const next=await reloadHome();
   if(!next||next.profile.id!==user.id){location.reload();return;}
-  setUser(next.profile);setData(next.home);setDownload(next.apk);
+   setUser(next.profile);setData(next.home);setDownload(next.apk);
+   setLibrary(next.videos);
+   setVisibility(next.sections);
+   setSupport(next.contacts);
+   if(!next.videos.videos.some(v=>v.id===watching))watch('');
  }
  function board(x:Paper){
   if(!user)return location.assign(login);
@@ -106,6 +143,7 @@ export default function Student({home,profile,locale,apk,online}:{
   void run(async()=>{
    const at=Date.now(),attempt=await begin(x.id);
    if(!attempt?.questions.length){tell('Test unavailable. Check schedule and access.');return;}
+   void trackClick('start_exam').catch(()=>{});
    setPaper(x);setLive({attempt,deadline:at+attempt.seconds_left*1000});window.scrollTo(0,0);
   });
  }
@@ -136,19 +174,50 @@ export default function Student({home,profile,locale,apk,online}:{
    if(id && home.series.some(s=>s.id===id)){setSid(id);setView('series');}
  },[home.series]);
  const mainNav=menus.map((v,i)=>{
+  if(!menuEnabled(v))return null;
   const Icon=icons[i];
   return <button key={v} aria-current={view===v?'page':undefined} onClick={()=>tab(v)}><Icon size={19}/>{t[i]}{v==='payments'&&data.payments.some(p=>p.status==='pending')&&<i/>}</button>;
  });
  const profileLink=user?path+'/account':login;
+ const study=studyLabels[locale];
  const title=(id:string)=>data.series.find(s=>s.id===id)?.title??'Archived series';
+ function videoTerms(id:string){
+  const offer=library.catalog.find(o=>o.id===id);
+  if(!offer)return null;
+  const access=library.access.find(a=>a.package_id===id);
+  const text={en:['videos','Lifetime','days','Until','Expired'],bn:['ভিডিও','আজীবন','দিন','মেয়াদ','মেয়াদ শেষ'],hi:['वीडियो','आजीवन','दिन','अंतिम तिथि','समाप्त']}[locale];
+  const expiry=access?.expires_at;
+  const duration=expiry?(Date.parse(expiry)<=Date.now()?text[4]:text[3])+' '+new Date(expiry).toLocaleDateString(locale,{timeZone:'Asia/Kolkata'}):
+   access||!offer.days?text[1]:offer.days+' '+text[2];
+  return <strong>{offer.count} {text[0]} · {duration}</strong>;
+ }
  function seriesCard(s:Series){
   const access=available(data,s),tests=data.tests.filter(x=>x.series_id===s.id);
+  const labels={
+   en:['Free','Unlocked','Verification pending','Free preview','View status','Buy','Submitted','tests'],
+   bn:['ফ্রি','আনলক করা','যাচাই চলছে','ফ্রি ডেমো','স্ট্যাটাস দেখুন','কিনুন','জমা হয়েছে','পরীক্ষা'],
+   hi:['मुफ़्त','अनलॉक','जाँच जारी है','मुफ़्त डेमो','स्थिति देखें','खरीदें','जमा हुए','टेस्ट']
+  }[locale];
+  const waiting=!access&&pending(s);
+  const amount='₹'+s.price_inr.toLocaleString('en-IN');
+  const done=completed(s);
   return <article className="sb-card sb-series" key={s.id}>
-    <div className="sb-line"><span className="sb-tag">{s.category_name}</span><b>{s.access_type==='free'?'FREE':access?'Unlocked':pending(s)?'Pending':'₹'+s.price_inr}</b></div>
-    <h2>{s.title}</h2><p>{s.description}</p>
-    <small>{tests.length} {locale==='bn'?'পরীক্ষা':locale==='hi'?'टेस्ट':tests.length===1?'test':'tests'} · {s.duration_minutes} min {s.access_type==='paid'&&tests.some(x=>x.is_free_demo)?' · Free demo':''}</small>
-    {user&&access&&<><progress value={completed(s)} max={Math.max(1,tests.length)}/><small>{completed(s)} / {tests.length} submitted</small></>}
-    <button className="sb-main" onClick={()=>open(s)}>{t[13]} <ArrowRight size={17}/></button>
+    <SeriesCover series={s} caption={s.access_type==='free'?labels[0]:access?labels[1]:waiting?labels[2]:amount}/>
+    {s.description&&<p>{s.description}</p>}
+    {tests.length>0&&<div className="sb-line">
+      <strong><ClipboardList size={17}/> {tests.length} {labels[7]}</strong>
+      {!access&&tests.some(x=>x.is_free_demo)&&<span className="sb-tag">{labels[3]}</span>}
+    </div>}
+    {videoTerms(s.id)}
+    {user&&access&&tests.length>0&&<div><progress aria-label={labels[6]} value={done} max={tests.length}/><small>{done} / {tests.length} {labels[6]}</small></div>}
+    <div className="sb-series-actions">
+     <button className={access?'sb-main':''} onClick={()=>open(s)}>{t[13]} <ArrowRight size={17}/></button>
+     {!access&&<button className="sb-main" onClick={()=>{
+       if(!user)return location.assign(login);
+       if(waiting)return tab('payments');
+       setSid(s.id);go('pay');
+     }}>{waiting?labels[4]:labels[5]+' '+amount}</button>}
+    </div>
   </article>;
  }
  const notes=review.filter(q=>view!=='saved'||data.bookmarks.includes(q.id)).map((q,i)=><article className="sb-card" key={q.id}>
@@ -179,28 +248,66 @@ export default function Student({home,profile,locale,apk,online}:{
      <button onClick={()=>setDrawer(true)} className="sb-menu" aria-label="Open menu"><Menu/></button>}
     <h1>{view==='home'?'SΣB Academy':view==='series'?row?.title:view==='pay'?'UPI':view==='review'?t[4]:t[menus.indexOf(view as Tab)]}</h1>
     <button onClick={()=>void run(refresh)} aria-label="Refresh" disabled={busy}><RefreshCw size={17}/></button>
-    <button onClick={()=>tab('news')} aria-label="Notices"><Bell size={19}/></button>
+    {menuEnabled('news')&&<button onClick={()=>tab('news')} aria-label="Notices"><Bell size={19}/></button>}
     <button className="sb-avatar" aria-label="Profile" onClick={()=>go('profile')}>{user?.name.slice(0,2).toUpperCase()||'Σ'}</button>
    </header>
    {busy&&<progress aria-label="Loading"/>}
    {!online&&<p role="alert">Catalog connection unavailable. Please refresh.</p>}
    {view==='home'&&<>
-    <div className="sb-hero">
+    <div className="sb-hero sb-study">
      <div><small>{user?t[19]:'SΣB ACADEMY · STUDENT'}</small>
      <h2>{user?t[9]+', '+user.name.split(' ')[0]:t[19]}</h2>
-     <span><Flame size={17}/>{user?user.streak+' day streak · '+data.results.length+' tests submitted':t[10]+' · '+t[11]}</span></div>
+     <span>{user?<>{enabled('daily_streak')&&<><Flame size={17}/>{user.streak} day streak · </>}{data.results.length} tests submitted</>:t[10]+' · '+t[11]}</span></div>
      {user?<button onClick={()=>first?start(first):tab('tests')}>{first?t[16]:t[1]} <ArrowRight size={16}/></button>:<a href={login}>{t[14]} →</a>}
     </div>
     {first&&<button className="sb-resume" onClick={()=>start(first)}>● {t[16]} · {first.title}<ArrowRight size={16}/></button>}
+    <div className="sb-shortcuts">
+     <button onClick={()=>tab('tests')}><ClipboardList/>{t[1]}</button>
+     {menuEnabled('ranks')&&<button onClick={()=>tab('ranks')}><Trophy/>{t[5]}</button>}
+     {menuEnabled('news')&&<button onClick={()=>tab('news')}><Bell/>{t[7]}</button>}
+     {lessons.length?<button aria-expanded={!!lesson} onClick={()=>watch(lesson?'':lessons[0].id)}><PlayCircle/>YouTube</button>
+      :menuEnabled('help')&&<button onClick={()=>tab('help')}><Headphones/>{t[8]}</button>}
+    </div>
+    {lessons.length>0&&<section className="sb-lessons">
+     <div className="sb-line"><strong>{videoText[0]}</strong>
+      {lesson&&<button onClick={()=>watch('')}><X size={16}/>{videoText[1]}</button>}
+     </div>
+     <select aria-label={videoText[0]} value={selectedGroup} onChange={e=>{setGroup(e.target.value);watch('')}}>
+      {Array.from(groups.keys(),name=><option key={name}>{name}</option>)}
+     </select>
+     <div className="sb-line">{lessons.map(p=><button key={p.id} aria-pressed={p===lesson}
+       onClick={()=>watch(p.id)}><PlayCircle size={18}/>{p.title}</button>)}</div>
+     {lesson&&<>
+      <iframe key={lesson.id} title={lesson.title} allowFullScreen
+       referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture"
+       src={'https://www.youtube-nocookie.com/embed/'+lesson.id}/>
+      <a href={'https://www.youtube.com/watch?v='+lesson.id} target="_blank" rel="noopener noreferrer">{videoText[2]} ↗</a>
+     </>}
+    </section>}
+    {user&&<nav className="sb-resources" aria-label={study[0]}>
+     <a href={profileLink+'#student-catalog'}><BookOpen size={18}/>{study[1]}</a>
+     <a href={profileLink+'#student-classes'}><Video size={18}/>{study[2]}</a>
+     <a href={profileLink+'#student-materials'}><Files size={18}/>{study[3]}</a>
+     <a href={profileLink+'#student-assignments'}><GraduationCap size={18}/>{study[4]}</a>
+    </nav>}
+    {modes.length>0&&<><div className="sb-line"><h2>{{bn:'টেস্ট সিরিজ ও প্যাকেজ',hi:'टेस्ट सीरीज़ और पैकेज',en:'Test series & packages'}[locale]}</h2><span className="sb-tag">{filter.length}</span></div>
     <label className="sb-find"><Search size={20}/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t[12]} aria-label={t[12]}/></label>
     <div className="sb-chips">{['',...data.categories].map(c=><button key={c} aria-pressed={category===c} onClick={()=>setCategory(c)}>{c||t[17]}</button>)}</div>
-    <div className="sb-tabs">{[false,true].map(v=><button key={String(v)} aria-pressed={v===paid} onClick={()=>setPaid(v)}>{t[v?11:10]}</button>)}</div>
-    <div className="sb-cards">{filter.length?filter.map(seriesCard):<p>{t[18]}</p>}</div>
+    <div className="sb-tabs">{modes.map(v=><button key={String(v)} aria-pressed={v===paid} onClick={()=>setPaid(v)}>{t[v?11:10]}</button>)}</div>
+    {(category||query)&&<button onClick={()=>{setQuery('');setCategory('')}}><X size={16}/>{study[5]}</button>}
+    <div className="sb-cards">{filter.length?filter.map(seriesCard):<p>{t[18]}</p>}</div></>}
    </>}
    {view==='tests'&&<><div className="sb-hero"><div><small>{t[1]}</small><h2>{data.results.length} submitted</h2></div><button onClick={()=>tab('results')}>{t[4]} →</button></div>
      <div className="sb-cards">{data.series.filter(s=>available(data,s)).map(seriesCard)}</div></>}
    {view==='series'&&row&&<>
     <div className="sb-hero"><div><small>{row.category_name}</small><h2>{row.title}</h2><span>{row.description}</span></div></div>
+    {videoTerms(row.id)}
+    {library.videos.filter(v=>v.packages.includes(row.id)).map(v=>
+     <button key={v.id} onClick={()=>{
+       const p=v.placements[0];setGroup([p.grade,p.category,p.chapter].join(' › '));
+       watch(v.id);go('home');
+       requestAnimationFrame(()=>document.querySelector('.sb-lessons')?.scrollIntoView());
+     }}><PlayCircle size={18}/>{v.title}</button>)}
     {data.tests.filter(x=>x.series_id===row.id).map(x=>{
      const r=data.results.find(item=>item.test_id===x.id);
      return <div className="sb-card sb-line" key={x.id}>
@@ -223,7 +330,7 @@ export default function Student({home,profile,locale,apk,online}:{
       <label>Screenshot · JPG, PNG, WebP, up to 5 MB<input type="file" required name="proof" accept="image/png,image/jpeg,image/webp"/></label>
       <button className="sb-main" disabled={busy}>Submit for verification</button>
      </form>
-    </div>:<div className="sb-card"><h2>Payments unavailable</h2><button onClick={()=>tab('help')}>{t[8]}</button></div>)}
+    </div>:<div className="sb-card"><h2>Payments unavailable</h2>{menuEnabled('help')&&<button onClick={()=>tab('help')}>{t[8]}</button>}</div>)}
    {view==='payments'&&(data.payments.length?data.payments.map(p=><article className="sb-card" key={p.id}>
     <div className="sb-line"><h3>{title(p.series_id)} · ₹{p.amount_inr}</h3><span className="sb-tag">{p.status}</span></div>
     <small>{p.created_at?.slice(0,10)} · UTR {p.utr_number}</small><p>{p.admin_note}</p>
@@ -233,7 +340,7 @@ export default function Student({home,profile,locale,apk,online}:{
     <span>{r.score} marks · {accuracy(r)}% →</span></button>):<p>No submitted tests yet.</p>)}
    {view==='review'&&result&&<>
      <div className="sb-hero"><div><small>{paper?.title}</small><h2>{result.score} marks · {accuracy(result)}%</h2><span>{formatTime(result.duration_seconds)} · {result.correct_count} correct · {result.wrong_count} wrong · {result.skipped_count} skipped</span></div>
-     {paper?.leaderboard_released&&<button onClick={()=>board(paper)}>{t[5]} →</button>}</div>
+     {menuEnabled('ranks')&&paper?.leaderboard_released&&<button onClick={()=>board(paper)}>{t[5]} →</button>}</div>
      <h2>Review</h2>{!busy&&!notes.length&&<p>Solutions appear after the academy releases them.</p>}{notes}
    </>}
    {view==='saved'&&(notes.length?notes:<p>Bookmarked questions appear here after solutions are released.</p>)}
@@ -245,6 +352,8 @@ export default function Student({home,profile,locale,apk,online}:{
    </>}
    {view==='news'&&(data.notices.length?data.notices.map(n=><article key={n.id} className="sb-card"><small>{n.created_at.slice(0,10)}</small><h2>{n.title}</h2><p>{n.body}</p></article>):<p>No notices yet.</p>)}
    {view==='help'&&<>
+    {support.phone&&<a href={'https://wa.me/'+support.phone} target="_blank" rel="noreferrer">WhatsApp · +{support.phone}</a>}
+    {support.email&&<a href={'mailto:'+support.email}>{support.email}</a>}
     <form className="sb-card" onSubmit={e=>{
      e.preventDefault();const form=e.currentTarget,fields=new FormData(form);
      void run(async()=>{if(!await help(String(fields.get('category')),String(fields.get('message'))))return tell('Message not sent. Please retry.');

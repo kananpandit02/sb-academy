@@ -21,3 +21,5 @@ test-results/
 .netlify/
 *.tsbuildinfo
 supabase/.temp/
+apps/android/.gradle/
+apps/android/app/build/

@@ -96,7 +96,7 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
             !state.updateVersionName.isNullOrBlank() -> vm.dismissUpdateDialog()
             state.screen == AppScreen.EXAM -> exitExamDialogOpen = true
             state.screen == AppScreen.PAYMENT_QR -> vm.navigate(AppScreen.DETAIL)
-            state.screen == AppScreen.LEADERBOARD -> vm.navigate(AppScreen.RESULT)
+            state.screen == AppScreen.LEADERBOARD -> vm.navigate(state.boardOrigin)
             state.screen in listOf(
                 AppScreen.DETAIL, AppScreen.RESULT, AppScreen.ANNOUNCEMENTS, AppScreen.SUPPORT
             ) -> vm.navigate(state.activeTab)
@@ -141,6 +141,7 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
             gesturesEnabled = state.screen !in listOf(AppScreen.LOGIN, AppScreen.EXAM),
             drawerContent = {
                 SbSideDrawerContent(
+                    hiddenSections = state.hiddenSections,
                     user = state.user,
                     onNavigate = { target ->
                         scope.launch { drawerState.close() }
@@ -209,11 +210,12 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
                             title = topTitle,
                             user = state.user,
                             unreadCount = unreadAnnouncements,
+                            showAnnouncements = "announcements_banner" !in state.hiddenSections,
                             showBack = showBack,
                             onBack = {
                                 val dest = when (state.screen) {
                                     AppScreen.PAYMENT_QR -> AppScreen.DETAIL
-                                    AppScreen.LEADERBOARD -> AppScreen.RESULT
+                                    AppScreen.LEADERBOARD -> state.boardOrigin
                                     else -> state.activeTab
                                 }
                                 vm.navigate(dest)

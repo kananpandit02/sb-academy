@@ -107,6 +107,7 @@ fun SbTopBar(
     title: String,
     user: StudentUser,
     unreadCount: Int,
+    showAnnouncements: Boolean,
     showBack: Boolean = false,
     onBack: () -> Unit = {},
     onOpenDrawer: () -> Unit = {},
@@ -158,7 +159,7 @@ fun SbTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(
+            if (showAnnouncements) Box(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(RoundedCornerShape(12.dp))
@@ -282,6 +283,7 @@ fun FloatingGlassBottomNav(
 
 @Composable
 fun SbSideDrawerContent(
+    hiddenSections: Set<String>,
     user: StudentUser,
     onNavigate: (AppScreen) -> Unit,
     onFilterAccess: (AccessType) -> Unit,
@@ -328,14 +330,14 @@ fun SbSideDrawerContent(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             DrawerRow(Icons.Outlined.Home, "Home Catalog") { onNavigate(AppScreen.HOME) }
-            DrawerRow(Icons.Outlined.CheckCircle, "Free Test Series") { onFilterAccess(AccessType.FREE) }
-            DrawerRow(Icons.Outlined.Diamond, "Paid Test Series") { onFilterAccess(AccessType.PAID) }
+            if ("free_tests" !in hiddenSections) DrawerRow(Icons.Outlined.CheckCircle, "Free Test Series") { onFilterAccess(AccessType.FREE) }
+            if ("paid_series" !in hiddenSections) DrawerRow(Icons.Outlined.Diamond, "Paid Test Series") { onFilterAccess(AccessType.PAID) }
             DrawerRow(Icons.Outlined.Quiz, "My Tests & Progress") { onNavigate(AppScreen.MY_TESTS) }
             DrawerRow(Icons.Outlined.CreditCard, "Payments & UPI Status") { onNavigate(AppScreen.PAYMENTS) }
             DrawerRow(Icons.Outlined.Assessment, "Result & Analytics") { onNavigate(AppScreen.RESULT) }
-            DrawerRow(Icons.Outlined.EmojiEvents, "Test Leaderboard") { onNavigate(AppScreen.LEADERBOARD) }
-            DrawerRow(Icons.Outlined.Notifications, "Announcements") { onNavigate(AppScreen.ANNOUNCEMENTS) }
-            DrawerRow(Icons.AutoMirrored.Outlined.HelpOutline, "Help & Support / FAQ") { onNavigate(AppScreen.SUPPORT) }
+            if ("leaderboard" !in hiddenSections) DrawerRow(Icons.Outlined.EmojiEvents, "Test Leaderboard") { onNavigate(AppScreen.LEADERBOARD) }
+            if ("announcements_banner" !in hiddenSections) DrawerRow(Icons.Outlined.Notifications, "Announcements") { onNavigate(AppScreen.ANNOUNCEMENTS) }
+            if ("support_faq" !in hiddenSections) DrawerRow(Icons.AutoMirrored.Outlined.HelpOutline, "Help & Support / FAQ") { onNavigate(AppScreen.SUPPORT) }
             DrawerRow(Icons.Outlined.Person, "Contact Developer") { onContactDeveloper() }
             DrawerRow(Icons.Outlined.Settings, "Share App (Direct APK)") { onShareApp() }
             DrawerRow(Icons.Outlined.Settings, "Check for Update (v1.0.0)") { onCheckForUpdate() }

@@ -23,6 +23,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -53,7 +59,17 @@ import com.sbacademy.app.data.model.TestSeriesItem
 import com.sbacademy.app.ui.AppScreen
 import com.sbacademy.app.ui.AppViewModel
 import com.sbacademy.app.ui.SbUiState
+import com.sbacademy.app.ui.VideoPackage
 import com.sbacademy.app.ui.theme.LocalSbPalette
+
+private fun VideoPackage.summary(): String {
+    val term = when {
+        expiresAt.isNotBlank() -> "Access until " + expiresAt.take(10) + " (UTC)"
+        owned || days == 0 -> "Lifetime access"
+        else -> "$days days"
+    }
+    return "$count videos · $term"
+}
 
 @Composable
 fun LoginScreen(vm: AppViewModel, signingIn: Boolean = false) {
@@ -154,12 +170,73 @@ fun LoginScreen(vm: AppViewModel, signingIn: Boolean = false) {
 }
 
 @Composable
+private fun StudyLink(label: String, icon: ImageVector, tint: Color, modifier: Modifier, action: () -> Unit) {
+    val p = LocalSbPalette.current
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier.clip(shape).background(p.surface).border(1.dp, p.border, shape)
+            .clickable(onClick = action).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = Color.White,
+            modifier = Modifier.background(tint, RoundedCornerShape(12.dp)).padding(8.dp).size(20.dp))
+        Text(label, color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun StudyLinks(state: SbUiState, vm: AppViewModel) {
+    val videosOpen = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val available = state.lessons
+    if (videosOpen.value && available.isNotEmpty()) {
+        LessonDialog(available, state.language) { videosOpen.value = false }
+    }
+    val labels = when (state.language) {
+        "বাংলা" -> listOf("আমার পরীক্ষা", "লিডারবোর্ড", "নোটিশ")
+        "हिन्दी" -> listOf("मेरे टेस्ट", "लीडरबोर्ड", "सूचना")
+        else -> listOf("My tests", "Leaderboard", "Notices")
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StudyLink(labels[0], Icons.Outlined.Assignment, Color(0xFF4338A8), Modifier.weight(1f)) {
+                vm.navigate(AppScreen.MY_TESTS)
+            }
+            if ("leaderboard" !in state.hiddenSections) StudyLink(labels[1], Icons.Outlined.EmojiEvents, Color(0xFFA35307), Modifier.weight(1f)) {
+                vm.navigate(AppScreen.LEADERBOARD)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if ("announcements_banner" !in state.hiddenSections) StudyLink(labels[2], Icons.Outlined.Notifications, Color(0xFF087469), Modifier.weight(1f)) {
+                vm.navigate(AppScreen.ANNOUNCEMENTS)
+            }
+            if (available.isNotEmpty()) {
+                StudyLink("YouTube", Icons.Outlined.PlayCircle, Color(0xFFBF2344), Modifier.weight(1f)) {
+                    videosOpen.value = true
+                }
+            } else if ("support_faq" !in state.hiddenSections) {
+                StudyLink("Help", Icons.Outlined.HelpOutline, Color(0xFF4338A8), Modifier.weight(1f)) {
+                    vm.navigate(AppScreen.SUPPORT)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun HomeScreen(state: SbUiState, vm: AppViewModel) {
     val p = LocalSbPalette.current
+    val modes = listOfNotNull(
+        if ("free_tests" !in state.hiddenSections) AccessType.FREE to "Free Tests" else null,
+        if ("paid_series" !in state.hiddenSections) AccessType.PAID to "Paid Series" else null
+    )
+    val current = modes.find { it.first == state.accessFilter }?.first ?: modes.firstOrNull()?.first
     val filtered = state.seriesList.filter { s ->
-        val matchAccess = s.accessType == state.accessFilter
-        val matchCat = state.selectedCategory == "All" || state.selectedCategory in s.tags
-        val matchSearch = state.searchQuery.isBlank() || s.title.contains(state.searchQuery, ignoreCase = true)
+        val matchAccess = s.accessType == current
+        val matchCat = state.selectedCategory == "All" || state.selectedCategory == s.category || state.selectedCategory in s.tags
+        val query = state.searchQuery.trim()
+        val matchSearch = query.isEmpty() || s.title.contains(query, ignoreCase = true) ||
+            s.category.contains(query, ignoreCase = true) || s.tags.any { it.contains(query, ignoreCase = true) }
         matchAccess && matchCat && matchSearch
     }
 
@@ -174,11 +251,32 @@ fun HomeScreen(state: SbUiState, vm: AppViewModel) {
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(p.gradient).padding(18.dp)) {
                 Text("Welcome, ${state.user.fullName.substringBefore(" ")}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                if ("daily_streak" !in state.hiddenSections) state.studyStreak?.let { days ->
+                    Text(when (state.language) {
+                        "বাংলা" -> "একটানা $days দিন অনুশীলন"
+                        "हिन्दी" -> "लगातार $days दिन अभ्यास"
+                        else -> "$days day streak"
+                    }, color = Color.White, fontSize = 13.sp)
+                }
                 Text(when {
                     state.loading -> "Refreshing…"
                     !state.isLiveConnected -> "Could not sync • Tap to retry"
                     else -> "${state.results.size} tests completed • Refresh"
                 }, color = Color.White, modifier = Modifier.clickable { vm.refresh() }.padding(vertical = 10.dp))
+            }
+        }
+
+        item { StudyLinks(state, vm) }
+        if (current == null) return@LazyColumn
+
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(when (state.language) {
+                    "বাংলা" -> "টেস্ট সিরিজ ও প্যাকেজ"
+                    "हिन्दी" -> "टेस्ट सीरीज़ और पैकेज"
+                    else -> "Test series & packages"
+                }, color = p.text, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                Text(filtered.size.toString(), color = p.muted, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -250,8 +348,8 @@ fun HomeScreen(state: SbUiState, vm: AppViewModel) {
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                listOf(AccessType.FREE to "Free Tests", AccessType.PAID to "Paid Series").forEach { (type, label) ->
-                    val active = state.accessFilter == type
+                modes.forEach { (type, label) ->
+                    val active = current == type
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -267,6 +365,20 @@ fun HomeScreen(state: SbUiState, vm: AppViewModel) {
             }
         }
 
+        if (state.searchQuery.isNotEmpty() || state.selectedCategory != "All") {
+            item {
+                androidx.compose.material3.TextButton(onClick = {
+                    vm.setSearch("")
+                    vm.setCategory("All")
+                }) {
+                    Text(when (state.language) {
+                        "বাংলা" -> "ফিল্টার মুছুন"
+                        "हिन्दी" -> "फ़िल्टर हटाएँ"
+                        else -> "Clear filters"
+                    }, color = p.text)
+                }
+            }
+        }
         if (state.loading && filtered.isEmpty()) {
             item { SbShimmerSeriesList() }
         } else if (filtered.isEmpty()) {
@@ -281,7 +393,7 @@ fun HomeScreen(state: SbUiState, vm: AppViewModel) {
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "No ${state.accessFilter.name.lowercase()} test series found for \"${state.selectedCategory}\".",
+                        "No ${current.name.lowercase()} test series found for \"${state.selectedCategory}\".",
                         color = p.muted,
                         fontSize = 12.sp
                     )
@@ -293,6 +405,7 @@ fun HomeScreen(state: SbUiState, vm: AppViewModel) {
                     item = item,
                     onOpenDetail = { vm.openSeriesDetail(item.id) },
                     onUnlock = { vm.openPaymentScreen(item.id) },
+                    videoPackage = state.videoPackages[item.id],
                     onViewStatus = { vm.navigate(AppScreen.PAYMENTS) }
                 )
             }
@@ -305,6 +418,7 @@ fun HomeScreen(state: SbUiState, vm: AppViewModel) {
 @Composable
 fun TestSeriesCard(
     item: TestSeriesItem,
+    videoPackage: VideoPackage? = null,
     onOpenDetail: () -> Unit,
     onUnlock: () -> Unit,
     onViewStatus: () -> Unit
@@ -317,45 +431,27 @@ fun TestSeriesCard(
             .background(p.surface)
             .border(1.dp, p.border, RoundedCornerShape(20.dp))
             .clickable { onOpenDetail() }
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            val (badgeText, badgeBg, badgeFg) = when {
-                item.accessType == AccessType.FREE -> Triple("FREE", p.success.copy(alpha = 0.16f), p.success)
-                item.unlockStatus == SeriesUnlockStatus.UNLOCKED -> Triple("UNLOCKED", Color(0xFF14B8A6).copy(alpha = 0.16f), Color(0xFF2DD4BF))
-                item.unlockStatus == SeriesUnlockStatus.PENDING -> Triple("PENDING", p.warning.copy(alpha = 0.16f), p.warning)
-                else -> Triple("₹${item.priceInr}", p.danger.copy(alpha = 0.16f), p.danger)
-            }
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(badgeBg)
-                    .padding(horizontal = 9.dp, vertical = 3.dp)
-            ) {
-                Text(badgeText, color = badgeFg, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            }
-            item.tags.forEach { t ->
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(p.surface2)
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    Text(t, color = p.muted, fontSize = 11.sp)
+        SeriesCover(item)
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val extraTags = item.tags.filterNot { it == item.category }
+        if (extraTags.isNotEmpty()) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                extraTags.forEach { tag ->
+                    Text(tag, Modifier.background(p.surface2, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+                        color = p.muted, fontSize = 11.sp)
                 }
             }
         }
-
-        Text(item.title, color = p.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        Text(
+        videoPackage?.let { Text(it.summary(), color = p.text, fontSize = 13.sp) }
+        if (item.testsCount > 0 || videoPackage == null) Text(
             "${item.testsCount} Tests • ${item.durationMinutes} min each" +
                 if (item.accessType == AccessType.PAID && item.unlockStatus != SeriesUnlockStatus.UNLOCKED && item.hasFreeDemo) " • Free demo" else "",
             color = p.muted,
             fontSize = 12.sp
         )
 
-        if (item.accessType == AccessType.FREE || item.unlockStatus == SeriesUnlockStatus.UNLOCKED) {
+        if (item.testsCount > 0 && (item.accessType == AccessType.FREE || item.unlockStatus == SeriesUnlockStatus.UNLOCKED)) {
             val pct = (item.completedCount.toFloat() / item.testsCount.coerceAtLeast(1)).coerceIn(0f, 1f)
             Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(p.surface2)) {
                 Box(modifier = Modifier.fillMaxWidth(pct).height(6.dp).clip(CircleShape).background(p.gradient))
@@ -368,7 +464,8 @@ fun TestSeriesCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("View syllabus", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text("View details →", color = p.text, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f).padding(vertical = 10.dp))
             when {
                 item.accessType == AccessType.FREE -> SmallGradButton("Open →", onOpenDetail)
                 item.unlockStatus == SeriesUnlockStatus.UNLOCKED -> SmallGradButton("Continue →", onOpenDetail)
@@ -383,6 +480,7 @@ fun TestSeriesCard(
                 }
                 else -> SmallGradButton("Unlock ₹${item.priceInr}", onUnlock)
             }
+        }
         }
     }
 }
@@ -424,6 +522,7 @@ fun MyTestsScreen(state: SbUiState, vm: AppViewModel) {
                 item = s,
                 onOpenDetail = { vm.openSeriesDetail(s.id) },
                 onUnlock = { vm.openPaymentScreen(s.id) },
+                videoPackage = state.videoPackages[s.id],
                 onViewStatus = { vm.navigate(AppScreen.PAYMENTS) }
             )
         }
@@ -451,6 +550,11 @@ fun SeriesDetailScreen(state: SbUiState, vm: AppViewModel) {
     val p = LocalSbPalette.current
     val series = state.seriesList.find { it.id == state.selectedSeriesId } ?: return
     val locked = series.accessType == AccessType.PAID && series.unlockStatus != SeriesUnlockStatus.UNLOCKED
+    val lessons = state.lessons.filter { series.id in it.packages }
+    val showLessons = androidx.compose.runtime.remember(series.id) { androidx.compose.runtime.mutableStateOf(false) }
+    if (showLessons.value && lessons.isNotEmpty()) {
+        LessonDialog(lessons, state.language) { showLessons.value = false }
+    }
     val tests = state.papers.filter { it.seriesId == series.id }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -471,6 +575,8 @@ fun SeriesDetailScreen(state: SbUiState, vm: AppViewModel) {
                     Text(series.tags.joinToString(" • "), color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
                     Text(series.title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
                     Text(series.description, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+                    state.videoPackages[series.id]?.let { Text(it.summary(), color = Color.White) }
+                    if (lessons.isNotEmpty()) Button(onClick = { showLessons.value = true }) { Text("Watch lessons") }
                 }
             }
             item {

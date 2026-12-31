@@ -1,4 +1,7 @@
 'use client';
+import {academyChannel} from '../../../lib/academy-channel';
+import VideoManager from './video-manager';
+import ThumbnailPreview from './thumbnail-preview';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {QRCodeSVG} from 'qrcode.react';
@@ -12,6 +15,7 @@ type HealthState =
   | { state: 'paused'; message: string };
 
 type AdminTab =
+  | 'videos'
   | 'overview'
   | 'payments'
   | 'series'
@@ -141,6 +145,14 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
   const [studioCategory, setStudioCategory] = useState('All');
   const [questionMode, setQuestionMode] = useState<'manual' | 'upload'>('manual');
   const [quickSeriesOpen, setQuickSeriesOpen] = useState(false);
+  const [previewExam, setPreviewExam] = useState<{
+    test: TestPaperRow;
+    questions: QuestionRow[];
+    idx: number;
+    answers: Record<string, number>;
+    submitted: boolean;
+    secondsLeft: number;
+  } | null>(null);
   const [editingSeries, setEditingSeries] = useState<{id:string;title:string;category:string}|null>(null);
   const [editingTest, setEditingTest] = useState<{id:string;title:string;minutes:string;positive:string;negative:string}|null>(null);
   const [editingQ, setEditingQ] = useState<{id:string;topic:string;prompt:string;options:[string,string,string,string];correct:number;explanation:string}|null>(null);
@@ -177,6 +189,8 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
   const [latestVersion,setLatestVersion]=useState<string>(initial.config?.latest_version_name??'');
   const [minVersionCode,setMinVersionCode]=useState(String(initial.config?.min_version_code??1));
   const [apkUrl,setApkUrl]=useState<string>(initial.config?.apk_download_url??'');
+  const [supportEmail,setSupportEmail]=useState<string>(initial.config?.support_email??'');
+  const [supportPhone,setSupportPhone]=useState<string>(initial.config?.support_whatsapp??'');
 
   const flash = useCallback((msg: string) => {
     setToast(msg);
@@ -206,6 +220,18 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
     void checkHealth();
   }, [checkHealth]);
 
+  useEffect(() => {
+    if (!previewExam || previewExam.submitted) return;
+    const id = setInterval(() => {
+      setPreviewExam((prev) => {
+        if (!prev || prev.submitted) return prev;
+        if (prev.secondsLeft <= 1) return { ...prev, secondsLeft: 0, submitted: true };
+        return { ...prev, secondsLeft: prev.secondsLeft - 1 };
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [previewExam?.submitted, Boolean(previewExam)]);
+
   // Derived connected KPIs
   const pendingCount = useMemo(() => payments.filter((p) => p.status === 'pending').length, [payments]);
   const totalRevenue = useMemo(
@@ -216,7 +242,9 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
 
   const [busy,setBusy] = useState(false);
   const [proof,setProof] = useState('');
-  const [prices,setPrices] = useState<Record<string,number>>({});
+  const [pricing,setPricing] = useState<Record<string,{paid:boolean;amount:string}>>({});
+  const [seriesQuery,setSeriesQuery] = useState('');
+  const [memberQuery,setMemberQuery] = useState('');
   async function refresh() {
     const next = await loadAdmin();
     if (!next) { window.location.reload(); return; }
@@ -229,7 +257,6 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
       const error = await changeAdmin(change);
       if (error) return flash(error);
       clear?.();
-      if (change.kind === "access") setPrices({});
       await refresh();
       flash('Saved to Supabase');
     } catch { flash('Could not confirm changes. Refresh before retrying.'); }
@@ -248,7 +275,7 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
     void save({kind:'payment',id:row.id,approve,note:approve?'':rejectDraft[row.id]??''});
   }
   const updateSeries = (s:SeriesRow,paid:boolean,published:boolean) =>
-    save({kind:'access',id:s.id,price:prices[s.id]??s.priceInr,paid,published});
+    save({kind:'access',id:s.id,price:s.priceInr,paid,published});
   const createSeries = () => save({kind:'series',title:newSeriesTitle,category:newSeriesCat || categories[0] || ''},()=>setNewSeriesTitle(''));
   const createTestPaper = () => save({kind:'test',series:newTestSeriesId||series[0]?.id,title:newTestTitle,minutes:Number(newTestMins),positive:Number(newTestPos),negative:Number(newTestNeg)},()=>setNewTestTitle(''));
   const addQuestion = () => save({kind:'question',test:selectedTestId,prompt:newQPrompt,topic:newQTopic,options:newQOpts,correct:newQCorrect,explanation:newQExp},()=>{
@@ -331,8 +358,9 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
 
   const navItems: Array<{ id: AdminTab; icon: string; label: string; badge?: number }> = [
     { id: 'overview', icon: '📊', label: 'Overview & Analytics' },
+    { id: 'videos', icon: '▶', label: 'Video Management' },
     { id: 'tests', icon: '📝', label: 'Test Studio (Create & Publish)' },
-    { id: 'series', icon: '📚', label: 'Series & Pricing' },
+    { id: 'series', icon: '📚', label: 'Packages & Series' },
     { id: 'payments', icon: '💳', label: 'Payment Queue', badge: pendingCount },
     { id: 'students', icon: '👥', label: 'Students & Access' },
     { id: 'support', icon: '🎧', label: 'Support Tickets', badge: openTicketsCount },
@@ -350,6 +378,7 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
 
   const tabDescriptions: Record<AdminTab, string> = {
     overview: 'Your live academy snapshot, quick actions, and 7-day click analytics.',
+    videos: 'Review YouTube uploads and publish lessons by class, category and chapter.',
     payments: 'Review student UPI receipts, match UTR against bank credit, then approve to unlock.',
     series: 'Create Free or Paid test series, set ₹ price, publish, or jump straight to Test Studio.',
     tests: 'Pick a Category (e.g. Class 11) → Create Test → Add/Upload Questions → Publish Test, Result & Solutions.',
@@ -545,12 +574,13 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
       )}
 
       {/* Tab 1: Overview & Quick Actions */}
+      {tab==='videos'&&<VideoManager series={series.filter(s=>s.accessType==='paid')} students={students} pricing={()=>setTab('series')}/>}
       {tab === 'overview' && (
         <section style={{ display: 'grid', gap: 16 }}>
           {/* Quick Action Cards */}
           <div style={{ ...card, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, background: dark ? 'linear-gradient(125deg, rgba(37,99,235,0.22), rgba(139,92,246,0.22), rgba(236,72,153,0.16))' : 'linear-gradient(125deg, #EEF2FF, #F5F3FF, #FDF2F8)' }}>
             <div>
-              <div style={{ fontWeight: 800, fontSize: 15 }}>Quick Actions</div>
+              <div style={{ fontWeight: 800, fontSize: 15 }}>SΣB Academy · Quick Actions</div>
               <div style={{ fontSize: 12, color: palette.muted, marginTop: 2 }}>Jump straight to creating tests, adding questions, or reviewing payments.</div>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -560,6 +590,10 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                 Payments {pendingCount > 0 ? `(${pendingCount})` : ''}
               </button>
               <button style={{ ...inputStyle, fontWeight: 700, cursor: 'pointer' }} onClick={() => setTab('categories')}>Post Notice</button>
+              <a href={academyChannel} target="_blank" rel="noopener noreferrer"
+                style={{ ...gradBtn, background: '#bf2344', color: 'white', textDecoration: 'none' }}>
+                View YouTube channel ↗
+              </a>
             </div>
           </div>
 
@@ -656,6 +690,7 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
       {/* Tab 3: Test Series (Create + Free/Paid) */}
       {tab === 'series' && (
         <section style={{ display: 'grid', gap: 12 }}>
+          <div style={card}>Create a paid series to sell a package. Attach lessons in Video Management and grant or revoke access in Students. Tests are optional.</div>
           <div style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             <input value={newSeriesTitle} onChange={(e) => setNewSeriesTitle(e.target.value)} placeholder="New Test Series title..." style={{ ...inputStyle, flex: 1, minWidth: 200 }} />
             <select value={newSeriesCat} onChange={(e) => setNewSeriesCat(e.target.value)} style={inputStyle}>
@@ -663,10 +698,16 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
             </select>
             <button onClick={createSeries} style={gradBtn}>+ Create Series</button>
           </div>
-          {series.map((s) => {
-            const count = tests.filter((t) => t.seriesId === s.id).length;
-            const currentPrice = prices[s.id] ?? s.priceInr;
+          <input type="search" style={inputStyle} aria-label="Find series" placeholder="Search series or category" value={seriesQuery} onChange={e=>setSeriesQuery(e.target.value)}/>
+          {series.filter(s=>(s.title+' '+s.category).toLowerCase().includes(seriesQuery.trim().toLowerCase())).map((s) => {
+            const papers = tests.filter(t=>t.seriesId===s.id);
+            const count = papers.length;
             const isPaid = s.accessType === 'paid';
+            const draftPaid=pricing[s.id]?.paid??isPaid;
+            const amount=pricing[s.id]?.amount??(s.priceInr?String(s.priceInr):'');
+            const valid=!draftPaid||(/^[0-9]+$/.test(amount)&&Number(amount)>0&&Number(amount)<=2147483647);
+            const dirty=draftPaid!==isPaid||(draftPaid&&(!valid||Number(amount)!==s.priceInr));
+            const members=students.filter(u=>u.unlockedSeriesIds.includes(s.id));
             return (
               <div key={s.id} style={{ ...card, display: 'grid', gap: 14 }}>
                 {/* Row 1: Series Info + Clear Status & Price Badges */}
@@ -693,52 +734,26 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                   </div>
                 </div>
 
-                {/* Row 2: Clean Pricing & Publish Controls (No Cramming, No Overlap) */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: 12, borderTop: `1px solid ${palette.border}` }}>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                    <div style={{ display: 'inline-flex', padding: 3, borderRadius: 11, background: palette.card2, border: `1px solid ${palette.border}`, gap: 4 }}>
-                      <button
-                        onClick={() => updateSeries(s, false, s.isPublished)}
-                        style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: !isPaid ? '#10B981' : 'transparent', color: !isPaid ? '#06281E' : palette.muted, fontSize: 12.5, fontWeight: 800, cursor: 'pointer' }}
-                      >
-                        Free
-                      </button>
-                      <button
-                        onClick={() => {
-                          const nextPrice = currentPrice > 0 ? currentPrice : 99;
-                          setPrices((p) => ({ ...p, [s.id]: nextPrice }));
-                          void save({ kind: 'access', id: s.id, price: nextPrice, paid: true, published: s.isPublished });
-                        }}
-                        style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: isPaid ? 'linear-gradient(135deg, #9333EA, #EC4899)' : 'transparent', color: isPaid ? '#fff' : palette.muted, fontSize: 12.5, fontWeight: 800, cursor: 'pointer' }}
-                      >
-                        Paid (₹)
-                      </button>
-                    </div>
-                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: palette.muted }}>
-                      ₹
-                      <input
-                        aria-label="Price in rupees"
-                        type="number"
-                        min={1}
-                        value={currentPrice}
-                        onChange={(e) => setPrices((p) => ({ ...p, [s.id]: Number(e.target.value) }))}
-                        style={{ ...inputStyle, width: 96 }}
-                      />
-                    </label>
-                    <button
-                      style={{ ...inputStyle, fontWeight: 700, cursor: 'pointer', background: palette.card2 }}
-                      onClick={() => {
-                        const safePrice = currentPrice > 0 ? currentPrice : 99;
-                        void save({ kind: 'access', id: s.id, price: safePrice, paid: true, published: s.isPublished });
-                      }}
-                    >
-                      Save ₹ Price
-                    </button>
+                <div style={{display:'flex',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:12,paddingTop:12,borderTop:`1px solid ${palette.border}`}}>
+                  <div style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center'}}>
+                    <select aria-label={s.title+' access'} style={inputStyle} disabled={busy}
+                      value={draftPaid?'paid':'free'} onChange={e=>setPricing(old=>({...old,[s.id]:{paid:e.target.value==='paid',amount}}))}>
+                      <option value="free">Free</option><option value="paid">Paid</option>
+                    </select>
+                    {draftPaid&&<label>₹ <input aria-label={s.title+' price in rupees'} style={{...inputStyle,width:110}}
+                      value={amount} type="number" min={1} step={1} disabled={busy} placeholder="Price"
+                      onChange={e=>setPricing(old=>({...old,[s.id]:{paid:true,amount:e.target.value}}))}/></label>}
+                    <button style={{...gradBtn,opacity:(busy||!dirty||!valid) ? 0.5 : 1}} disabled={busy||!dirty||!valid}
+                      onClick={()=>void save({kind:'access',id:s.id,paid:draftPaid,price:draftPaid?Number(amount):0,published:s.isPublished},()=>{
+                        setPricing(old=>{const next={...old};delete next[s.id];return next;});
+                      })}>Save pricing</button>
+                    {dirty&&<button disabled={busy} style={inputStyle} onClick={()=>setPricing(old=>{const next={...old};delete next[s.id];return next;})}>Cancel</button>}
+                    {!valid&&<small role="alert">Enter a whole rupee amount above zero.</small>}
                   </div>
-
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
                     <button
                       style={s.isPublished ? inputStyle : { ...inputStyle, background: '#10B981', color: '#06281E', borderColor: 'transparent', fontWeight: 800, cursor: 'pointer' }}
+                      disabled={busy||dirty} title={dirty?'Save or cancel the pricing change first':undefined}
                       onClick={() => updateSeries(s, isPaid, !s.isPublished)}
                     >
                       {s.isPublished ? 'Unpublish' : 'Publish Live'}
@@ -755,6 +770,26 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                   </div>
                 </div>
 
+                <details>
+                  <summary style={{cursor:'pointer',fontWeight:700}}>Included tests ({count}) · {isPaid?members.length+' active grants':'Free access'}</summary>
+                  <ul>{papers.map(t=><li key={t.id}>{t.title} · {t.isPublished?'Live':'Draft'}{isPaid&&t.isFreeDemo?' · Free demo':''}</li>)}</ul>
+                  {isPaid&&<>
+                    <input type="search" style={{...inputStyle,width:'100%'}} placeholder="Find student by name or email" aria-label={'Student access for '+s.title}
+                      value={memberQuery} onChange={e=>setMemberQuery(e.target.value)}/>
+                    <div style={{maxHeight:255,overflowY:'auto'}}>
+                     {(memberQuery.trim()?students.filter(u=>(u.name+' '+u.email).toLowerCase().includes(memberQuery.trim().toLowerCase())):members).map(u=>{
+                       const active=u.unlockedSeriesIds.includes(s.id);
+                       const payment=payments.find(p=>p.studentId===u.id&&p.seriesId===s.id);
+                       return <div key={u.id} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,flexWrap:'wrap',paddingBlock:8}}>
+                        <span>{u.name} · {u.email}{u.blocked?' · Blocked':''}
+                          {payment&&<small> · ₹{payment.amountInr} {payment.status}</small>}</span>
+                        <button style={inputStyle} disabled={busy} onClick={()=>toggleStudentEntitlement(u.id,s.id)}>{active?'Revoke':'Grant'} access</button>
+                       </div>;
+                     })}
+                    </div>
+                  </>}
+                </details>
+                <ThumbnailPreview series={s}/>
                 {editingSeries && editingSeries.id===s.id && (
                   <div style={{width:'100%',display:'flex',flexWrap:'wrap',gap:8,marginTop:4,paddingTop:10,borderTop:`1px solid ${palette.border}`}}>
                     <input value={editingSeries.title} onChange={e=>setEditingSeries(p=>p?{...p,title:e.target.value}:null)} placeholder="Series title..." style={{...inputStyle,flex:1,minWidth:180}} />
@@ -946,7 +981,23 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                         <div style={{ fontSize: 11, color: palette.muted }}>{activeTestSeries?.category} • {activeTestSeries?.title}</div>
                         <h2 style={{ margin: '2px 0 0', fontSize: 18, fontWeight: 800 }}>{activeTest.title}</h2>
                       </div>
-                      <div style={{ display: 'flex', gap: 6 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        <button
+                          style={{ ...inputStyle, cursor: 'pointer', fontWeight: 700, background: palette.card2, borderColor: '#38BDF8', color: '#38BDF8' }}
+                          onClick={() => {
+                            if (selectedTestQuestions.length === 0) return flash('Add at least 1 question before previewing.');
+                            setPreviewExam({
+                              test: activeTest,
+                              questions: selectedTestQuestions,
+                              idx: 0,
+                              answers: {},
+                              submitted: false,
+                              secondsLeft: Math.max(60, activeTest.durationMinutes * 60),
+                            });
+                          }}
+                        >
+                          👁️ Test Myself
+                        </button>
                         <button style={inputStyle} onClick={() => setEditingTest({ id: activeTest.id, title: activeTest.title, minutes: String(activeTest.durationMinutes), positive: String(activeTest.positiveMarks), negative: String(activeTest.negativeMarks) })}>✏️ Edit Test</button>
                         <button style={{ ...inputStyle, color: '#F472B6' }} onClick={() => { if (confirm(`Delete test "${activeTest.title}"?`)) void save({ kind: 'deleteTest', id: activeTest.id }, () => setSelectedTestId('')); }}>🗑 Delete</button>
                       </div>
@@ -1257,7 +1308,8 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
 
           <div style={{ ...card, display: 'grid', gap: 10, alignContent: 'start' }}>
             <div style={{ fontWeight: 700, fontSize: 14 }}>App & Web Sections (ON / OFF)</div>
-            <p style={{ fontSize: 12, color: palette.muted, margin: 0 }}>Hide or show sections across both the Web App and Android App.</p>
+            <p style={{ fontSize: 12, color: palette.muted, margin: 0 }}>Student menus and catalog visibility update on refresh. Hiding a section keeps purchases and existing access intact.</p>
+            {!sections.length&&<p role="alert">No visibility settings loaded. Check section permissions and migrations.</p>}
             {sections.map((sec) => (
               <div key={sec.key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: 12, background: dark ? '#081120' : '#F3F5FB', fontSize: 12 }}>
                 <span style={{ fontWeight: 600 }}>{sec.label}</span>
@@ -1279,6 +1331,14 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
           </div>
         </section>
       )}
+
+      {tab==='categories'&&<div style={{...card,display:'grid',gap:10,marginTop:16}}>
+        <strong>Student support contacts</strong>
+        <small>These contacts are public. Leave a field empty to hide its button.</small>
+        <label>Email <input type="email" style={inputStyle} value={supportEmail} onChange={e=>setSupportEmail(e.target.value)}/></label>
+        <label>WhatsApp with country code <input type="tel" style={inputStyle} value={supportPhone} onChange={e=>setSupportPhone(e.target.value)}/></label>
+        <button disabled={busy} style={gradBtn} onClick={()=>save({kind:'supportContacts',email:supportEmail,phone:supportPhone})}>Save support contacts</button>
+      </div>}
 
       {/* Tab 8: UPI / QR & App Force-Update Version Control */}
       {tab === 'settings' && (
@@ -1336,6 +1396,147 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
             </div>
           ))}
         </section>
+      )}
+
+      {/* Admin Preview / Test Myself Modal (Zero DB writes — safe for Draft verification) */}
+      {previewExam && (
+        <div onClick={() => setPreviewExam(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(4,9,20,0.82)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, zIndex: 80 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ ...card, maxWidth: 760, width: '100%', maxHeight: '90vh', overflowY: 'auto', display: 'grid', gap: 14 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingBottom: 10, borderBottom: `1px solid ${palette.border}` }}>
+              <div>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: '#38BDF8', textTransform: 'uppercase' }}>Admin Preview Mode (Not Saved to Student Leaderboard)</div>
+                <strong style={{ fontSize: 18 }}>{previewExam.test.title}</strong>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                {!previewExam.submitted && (
+                  <span style={{ padding: '6px 12px', borderRadius: 999, background: palette.card2, border: `1px solid ${palette.border}`, fontFamily: 'monospace', fontWeight: 800 }}>
+                    ⏱ {String(Math.floor(previewExam.secondsLeft / 60)).padStart(2, '0')}:{String(previewExam.secondsLeft % 60).padStart(2, '0')}
+                  </span>
+                )}
+                <button style={inputStyle} onClick={() => setPreviewExam(null)}>Close ✕</button>
+              </div>
+            </div>
+
+            {!previewExam.submitted ? (() => {
+              const q = previewExam.questions[previewExam.idx];
+              const chosen = previewExam.answers[q.id];
+              return (
+                <>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {previewExam.questions.map((item, i) => {
+                      const answered = typeof previewExam.answers[item.id] === 'number';
+                      const activeQ = i === previewExam.idx;
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => setPreviewExam((p) => (p ? { ...p, idx: i } : null))}
+                          style={{
+                            width: 34,
+                            height: 34,
+                            borderRadius: 9,
+                            border: `1px solid ${activeQ ? '#8B5CF6' : palette.border}`,
+                            background: activeQ ? 'linear-gradient(135deg, #2563EB, #8B5CF6)' : answered ? palette.okBg : palette.card2,
+                            color: activeQ ? '#fff' : answered ? palette.okFg : palette.text,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {i + 1}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div style={{ padding: 16, borderRadius: 14, background: palette.card2, border: `1px solid ${palette.border}`, display: 'grid', gap: 12 }}>
+                    <div style={{ fontSize: 12, color: palette.muted }}>Question {previewExam.idx + 1} of {previewExam.questions.length} • Topic: {q.topic}</div>
+                    <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.45 }}>{q.prompt}</div>
+                    <div style={{ display: 'grid', gap: 8 }}>
+                      {q.options.map((opt, optIdx) => {
+                        const selected = chosen === optIdx;
+                        return (
+                          <button
+                            key={optIdx}
+                            onClick={() => setPreviewExam((p) => (p ? { ...p, answers: { ...p.answers, [q.id]: optIdx } } : null))}
+                            style={{
+                              ...inputStyle,
+                              textAlign: 'left',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 10,
+                              cursor: 'pointer',
+                              borderColor: selected ? '#8B5CF6' : palette.border,
+                              background: selected ? 'rgba(139,92,246,0.22)' : palette.card,
+                            }}
+                          >
+                            <strong style={{ width: 26, height: 26, borderRadius: 8, display: 'inline-grid', placeItems: 'center', background: selected ? '#8B5CF6' : palette.card2, color: selected ? '#fff' : palette.text, flexShrink: 0 }}>
+                              {['A', 'B', 'C', 'D'][optIdx]}
+                            </strong>
+                            <span>{opt}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button style={inputStyle} disabled={previewExam.idx === 0} onClick={() => setPreviewExam((p) => (p ? { ...p, idx: Math.max(0, p.idx - 1) } : null))}>← Previous</button>
+                      <button style={inputStyle} disabled={previewExam.idx >= previewExam.questions.length - 1} onClick={() => setPreviewExam((p) => (p ? { ...p, idx: Math.min(p.questions.length - 1, p.idx + 1) } : null))}>Next →</button>
+                    </div>
+                    <button style={gradBtn} onClick={() => setPreviewExam((p) => (p ? { ...p, submitted: true } : null))}>
+                      Submit & Verify Answers →
+                    </button>
+                  </div>
+                </>
+              );
+            })() : (() => {
+              let correct = 0, wrong = 0, skipped = 0;
+              for (const q of previewExam.questions) {
+                const a = previewExam.answers[q.id];
+                if (typeof a !== 'number') skipped++;
+                else if (a === q.correctIndex) correct++;
+                else wrong++;
+              }
+              const score = Number((correct * previewExam.test.positiveMarks - wrong * previewExam.test.negativeMarks).toFixed(2));
+              const maxScore = Number((previewExam.questions.length * previewExam.test.positiveMarks).toFixed(2));
+              return (
+                <div style={{ display: 'grid', gap: 12 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10 }}>
+                    <div style={{ ...card, background: palette.okBg, borderColor: palette.okBorder }}>
+                      <div style={{ fontSize: 12, color: palette.muted }}>Preview Score</div>
+                      <strong style={{ fontSize: 22, color: palette.okFg }}>{score} / {maxScore}</strong>
+                    </div>
+                    <div style={card}><div style={{ fontSize: 12, color: palette.muted }}>Correct</div><strong style={{ fontSize: 22, color: '#34D399' }}>{correct}</strong></div>
+                    <div style={card}><div style={{ fontSize: 12, color: palette.muted }}>Wrong</div><strong style={{ fontSize: 22, color: '#F472B6' }}>{wrong}</strong></div>
+                    <div style={card}><div style={{ fontSize: 12, color: palette.muted }}>Skipped</div><strong style={{ fontSize: 22 }}>{skipped}</strong></div>
+                  </div>
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    {previewExam.questions.map((q, i) => {
+                      const chosen = previewExam.answers[q.id];
+                      const ok = chosen === q.correctIndex;
+                      return (
+                        <div key={q.id} style={{ padding: 12, borderRadius: 12, background: palette.card2, border: `1px solid ${typeof chosen !== 'number' ? palette.border : ok ? palette.okBorder : palette.pausedBorder}`, fontSize: 13 }}>
+                          <div style={{ fontWeight: 700 }}>Q{i + 1}. {q.prompt}</div>
+                          <div style={{ marginTop: 4, color: typeof chosen !== 'number' ? palette.muted : ok ? '#34D399' : '#F472B6' }}>
+                            Your Answer: {typeof chosen === 'number' ? `${['A', 'B', 'C', 'D'][chosen]}. ${q.options[chosen]}` : 'Skipped'}
+                          </div>
+                          <div style={{ marginTop: 2, color: '#34D399', fontWeight: 600 }}>
+                            Saved Key: {['A', 'B', 'C', 'D'][q.correctIndex]}. {q.options[q.correctIndex]}
+                          </div>
+                          {q.explanation && <div style={{ marginTop: 4, color: palette.muted }}>Explanation: {q.explanation}</div>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                    <button style={inputStyle} onClick={() => setPreviewExam((p) => (p ? { ...p, idx: 0, answers: {}, submitted: false, secondsLeft: Math.max(60, p.test.durationMinutes * 60) } : null))}>↻ Retake Preview</button>
+                    <button style={gradBtn} onClick={() => setPreviewExam(null)}>Done</button>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
       )}
 
       {/* Zoomable Screenshot Modal */}

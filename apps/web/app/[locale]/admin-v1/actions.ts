@@ -2,6 +2,8 @@
 
 import type {Progress, Student} from '../../../lib/v1/student-reports';
 import {currentAccount} from '../../../lib/auth/server';
+import {channelId,parseFeed} from '../../../lib/video-feed';
+import {validVideo,youtubeId,type VideoRow} from '../../../lib/video-library';
 import {SB_V1_TABLES as tables} from '../../../lib/v1/sb-v1-contract';
 
 async function staff() {
@@ -9,6 +11,91 @@ async function staff() {
   if (!account || account.claims.aal !== 'aal2') return null;
   const {data, error} = await account.client.rpc('sb_v1_is_admin');
   return !error && data === true ? account.client : null;
+}
+
+export async function manageVideos(command:
+  | {kind:'load'|'auto'|'sync'}
+  | {kind:'toggle';enabled:boolean}
+  | {kind:'playlist';id:string}
+  | {kind:'terms';id:string;days:number}
+  | {kind:'extend';id:string;student:string;until:string}
+  | {kind:'save';row:VideoRow;create:boolean}) {
+  const db=await staff();
+  if(!db)throw Error('Admin access required');
+  const table='sb_video_library';
+  const setting=await db.from('sb_video_sync').select('enabled').eq('id',true).single();
+  if(setting.error)throw Error('Video settings unavailable');
+  let enabled=Boolean(setting.data.enabled);
+  let message='';
+  if(command.kind==='terms'||command.kind==='extend'){
+    const pkg=await db.from(tables.testSeries).select('id').eq('id',command.id).eq('access_type','paid').single();
+    if(pkg.error)throw Error('Invalid package');
+    if(command.kind==='terms'){
+      if(![0,30,90,365].includes(command.days))throw Error('Invalid term');
+      const saved=await db.from('sb_video_terms').insert({series_id:command.id,days:command.days});
+      if(saved.error)throw Error('Could not save package duration');
+      message='Video duration saved for future purchases and grants.';
+    }else{
+      if(!(Date.parse(command.until)>Date.now()))throw Error('Choose a future date');
+      const saved=await db.from('sb_video_extensions').upsert({
+        series_id:command.id,student_id:command.student,until_at:command.until
+      });
+      if(saved.error)throw Error('Could not extend access');
+      message='Extension saved. This only affects active, time-limited video access.';
+    }
+  }
+  if(command.kind==='toggle'&&typeof command.enabled==='boolean'){
+    const result=await db.from('sb_video_sync').update({enabled:command.enabled}).eq('id',true).select().single();
+    if(result.error)throw Error('Settings unavailable');
+    enabled=command.enabled;
+  }
+  if(command.kind==='save'){
+    const v=command.row;
+    if(!validVideo(v))throw Error('Invalid video');
+    if(v.package_ids.length){
+      const series=await db.from(tables.testSeries).select('id').in('id',v.package_ids).eq('access_type','paid');
+      if(series.error||series.data.length!==v.package_ids.length)throw Error('Invalid package');
+    }
+    const fields={title:v.title.trim(),placements:v.placements.map(p=>({
+      grade:p.grade.trim(),category:p.category.trim(),chapter:p.chapter.trim()
+    })),position:v.position,status:v.status,publish_at:v.publish_at,package_ids:v.package_ids};
+    const result=await (command.create
+      ? db.from(table).insert({...fields,video_id:v.video_id})
+      : db.from(table).update(fields).eq('video_id',v.video_id)).select('video_id').single();
+    if(result.error)throw Error('Could not save video');
+    message='Video saved.';
+  }
+  if(command.kind==='sync'||(command.kind==='auto'&&enabled)||command.kind==='playlist'){
+    try {
+      const list=command.kind==='playlist'?youtubeId(command.id,true):'';
+      if(command.kind==='playlist'&&!list)throw Error('Invalid playlist');
+      const query=list?'playlist_id='+list:'channel_id='+channelId;
+      const res=await fetch('https://www.youtube.com/feeds/videos.xml?'+query,
+        {cache:'no-store',signal:AbortSignal.timeout(10000)});
+      if(!res.ok)throw Error('Feed unavailable');
+      const videos=parseFeed(await res.text(),list);
+      let added=0;
+      for(let i=0;i<videos.length;i+=200){
+        const result=await db.from(table).upsert(videos.slice(i,i+200),
+          {onConflict:'video_id',ignoreDuplicates:true,defaultToNull:false}).select('video_id');
+        if(result.error)throw Error('Import failed');
+        added+=result.data.length;
+      }
+      message=added+' new videos added to Pending.';
+    }catch{
+      message=command.kind==='playlist'?'Check that this is a public playlist on the academy channel. You can also add individual links.':'Channel sync failed. Try again later.';
+    }
+  }
+  const rows:VideoRow[]=[];
+  for(let i=0;;i+=500){
+    const page=await db.from(table).select('*').order('created_at',{ascending:false}).order('video_id').range(i,i+499);
+    if(page.error)throw Error('Library unavailable');
+    rows.push(...page.data);
+    if(page.data.length<500)break;
+  }
+  const terms=await db.from('sb_video_terms').select('series_id,days').order('starts_at',{ascending:false});
+  if(terms.error)throw Error('Terms unavailable');
+  return {rows,enabled,message,terms:terms.data as {series_id:string;days:number}[]};
 }
 
 export async function loadAdmin() {
@@ -144,6 +231,7 @@ type Change =
  | {kind:'notice',title:string,body:string}
  | {kind:'deleteNotice',id:string}
  | {kind:'toggleSection',key:string,enabled:boolean}
+ | {kind:'supportContacts',email:string,phone:string}
  | {kind:'grant',student:string,series:string,active:boolean}
  | {kind:'upi',upi:string,name:string,window:string}
  | {kind:'version',version:string,minimum:number,url:string};
@@ -232,6 +320,11 @@ export async function changeAdmin(c:Change) {
       return saved(await db.from(tables.announcements).insert({title:c.title,body:c.body}).select('id').single());
     case 'deleteNotice':
       return saved(await db.from(tables.announcements).delete().eq('id',c.id).select('id').single());
+    case 'supportContacts': {
+      const email=c.email.trim(),phone=c.phone.trim().replace(/^\+/,'');
+      if((email&&!/^[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(email))||(phone&&!/^[1-9][0-9]{7,14}$/.test(phone))) return invalid;
+      return saved(await db.from(tables.appConfig).update({support_whatsapp:phone||null,support_email:email||null}).eq('id',1).select('id').single());
+    }
     case 'toggleSection':
       if (!c.key.trim() || typeof c.enabled !== 'boolean') return invalid;
       return saved(await db.from(tables.sectionControls).update({enabled:c.enabled,updated_at:new Date().toISOString()}).eq('section_key',c.key).select('section_key').single());
