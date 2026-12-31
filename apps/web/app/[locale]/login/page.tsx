@@ -2,6 +2,8 @@ import {notFound,redirect} from 'next/navigation';
 import {isLocale} from '@sb/i18n';
 import {LockKeyhole} from 'lucide-react';
 import {authConfigured,currentAccount} from '../../../lib/auth/server';
+import {WEB_STUDENT_APP_ENABLED} from '../../../lib/feature-flags';
+import AndroidAppGate from '../../../components/android-app-gate';
 import {googleLogin} from './actions';
 import GoogleButton from './google-button';
 import Portal from './portal';
@@ -16,7 +18,11 @@ export default async function Login({params,searchParams}:{params:Promise<{local
  const {locale}=await params;
  if(!isLocale(locale))notFound();
  const account=await currentAccount();
- if(account)redirect('/'+locale+(account.profile.role==='student'?'/student':'/account'));
+ if(account){
+  if(['admin','super_admin'].includes(account.profile.role))redirect('/'+locale+'/admin-v1');
+  if(WEB_STUDENT_APP_ENABLED)redirect('/'+locale+(account.profile.role==='student'?'/student':'/account'));
+ }
+ if(!WEB_STUDENT_APP_ENABLED)return <AndroidAppGate locale={locale}/>;
  const w=words[locale],q=await searchParams;
  return <Portal locale={locale}>
   <p>{w[0]}</p>

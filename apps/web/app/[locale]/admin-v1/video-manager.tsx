@@ -40,7 +40,7 @@ export default function VideoManager({series,students,pricing}:{
    }catch{notify('Could not complete this action. Check video settings, duplicate IDs and admin access.');}
    finally{lock.current=false;setBusy(false);}
  }
- useEffect(()=>{void run({kind:'auto'});},[]);
+ useEffect(()=>{void run({kind:'load'});},[]);
  useEffect(()=>{
    if(!library?.enabled||draft)return;
    const timer=setInterval(()=>void run({kind:'auto'}),900000);
