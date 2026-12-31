@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.sbacademy.app.data.local.PreferencesManager
 import com.sbacademy.app.data.local.SavedAnswerEntity
 import com.sbacademy.app.data.local.SbLocalDatabase
+import com.sbacademy.app.data.local.SecureSessionStore
 import com.sbacademy.app.data.model.AccessType
 import com.sbacademy.app.data.model.AnnouncementItem
 import com.sbacademy.app.data.model.ExamResultSummary
@@ -98,11 +99,14 @@ data class SbUiState(
     // In-app update state (powered by sb_v1_app_config)
     val updateVersionName: String? = null,
     val updateDownloadUrl: String? = null,
-    val isForceUpdate: Boolean = false
+    val isForceUpdate: Boolean = false,
+    val latestVersionName: String? = null,
+    val latestApkUrl: String? = null
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = PreferencesManager(app)
+    private val sessionStore = SecureSessionStore(app)
     private val localDao = SbLocalDatabase.getInstance(app).examLocalDao()
     private val supabase = SupabaseClient()
 
@@ -133,6 +137,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch {
+            restoreSavedSession()
             delay(850L)
             _state.update { it.copy(showSplash = false) }
         }
@@ -273,14 +278,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val google = GoogleAuthHelper.signIn(context).getOrThrow()
                 _state.update { it.copy(busyMessage = "Connecting to SΣB Academy…") }
                 val auth = supabase.signInWithGoogleIdToken(google.idToken).getOrThrow()
-                val active = StudentSession(supabase, auth)
+                val active = StudentSession(supabase, auth) { sessionStore.updateAuth(it) }
                 if (!allowed(active)) {
                     showToast("Student access is restricted. Contact the academy.")
                     runCatching { active.logout() }
                     return@launch
                 }
+                val resolvedUser = google.user.copy(id = active.uid)
+                sessionStore.saveSession(auth, resolvedUser)
                 session = active
-                _state.update { it.copy(user = google.user.copy(id = active.uid), screen = AppScreen.HOME, loading = true) }
+                _state.update { it.copy(user = resolvedUser, screen = AppScreen.HOME, loading = true) }
                 refresh()
             } catch (e: Exception) {
                 showToast("Google sign-in did not complete. Please retry.")
@@ -315,9 +322,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private suspend fun restoreSavedSession() {
+        val saved = withContext(Dispatchers.IO) { sessionStore.loadSession() } ?: return
+        val (auth, savedUser) = saved
+        val active = runCatching {
+            StudentSession(supabase, auth) { sessionStore.updateAuth(it) }
+        }.getOrNull() ?: run {
+            sessionStore.clearSession()
+            return
+        }
+        val access = try {
+            allowed(active)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (e: ApiFailure) {
+            if (e.status == 401 || e.status == 403) {
+                sessionStore.clearSession()
+                return
+            }
+            null
+        } catch (_: Exception) {
+            null
+        }
+        if (access == false) {
+            sessionStore.clearSession()
+            runCatching { active.logout() }
+            showToast("Student access is restricted. Contact the academy.")
+            return
+        }
+        session = active
+        _state.update { it.copy(user = savedUser.copy(id = active.uid), screen = AppScreen.HOME, loading = true) }
+        refresh()
+    }
+
     fun signOut() {
         val old = session
         session = null
+        sessionStore.clearSession()
         stopTimer()
         boardJob?.cancel()
         _state.update { SbUiState(themeMode = it.themeMode, fontSizeIdx = it.fontSizeIdx, language = it.language) }
@@ -556,10 +597,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun shareApp(context: Context) {
         trackClick("share_app")
-        val version = _state.value.updateVersionName ?: com.sbacademy.app.BuildConfig.VERSION_NAME
-        val downloadUrl = _state.value.updateDownloadUrl
+        val version = _state.value.updateVersionName
+            ?: _state.value.latestVersionName
+            ?: com.sbacademy.app.BuildConfig.VERSION_NAME
+        val downloadUrl = (_state.value.updateDownloadUrl ?: _state.value.latestApkUrl)
             ?.takeIf { it.isNotBlank() }
-            ?: "https://github.com/kananpandit02/sb-academy/releases/latest"
+            ?: "https://github.com/kananpandit02/sb-academy/releases/latest/download/SB-Academy.apk"
         val text = buildString {
             appendLine("🚀 Download SΣB Academy v$version")
             appendLine("Beyond the Blackboard. Beyond Boundaries.")
@@ -576,21 +619,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun checkForUpdate(manualCheck: Boolean = false) {
+        val currentVersionName = com.sbacademy.app.BuildConfig.VERSION_NAME
         viewModelScope.launch {
             if (!supabase.isConfigured) {
-                if (manualCheck) showToast("You are on the latest version (v1.0.0)")
+                if (manualCheck) showToast("You are on the latest version (v$currentVersionName)")
                 return@launch
             }
             supabase.fetchAppConfig()
                 .onSuccess { cfg ->
                     if (cfg == null) {
-                        if (manualCheck) showToast("You are on the latest version (v1.0.0)")
+                        if (manualCheck) showToast("You are on the latest version (v$currentVersionName)")
                         return@onSuccess
                     }
                     val minCode = cfg.optInt("min_version_code", 1)
-                    val latestName = cfg.optString("latest_version_name", "1.0.0")
+                    val latestName = cfg.optString("latest_version_name", currentVersionName)
                     val apkUrl = if (cfg.isNull("apk_download_url")) "" else cfg.optString("apk_download_url")
                     val currentCode = com.sbacademy.app.BuildConfig.VERSION_CODE
+                    _state.update {
+                        it.copy(
+                            latestVersionName = latestName.takeIf { v -> v.isNotBlank() } ?: currentVersionName,
+                            latestApkUrl = apkUrl.takeIf { u -> u.isNotBlank() }
+                        )
+                    }
                     if (minCode > currentCode && apkUrl.isNotBlank()) {
                         _state.update {
                             it.copy(
@@ -600,7 +650,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             )
                         }
                     } else if (manualCheck) {
-                        showToast("You are on the latest version (v$latestName)")
+                        showToast("You are on the latest version (v$currentVersionName)")
                     }
                 }
                 .onFailure {
