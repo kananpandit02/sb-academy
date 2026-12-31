@@ -1,8 +1,6 @@
 import 'server-only';
 import {cache} from 'react';
 import {currentAccount,authClient,authConfigured} from '../auth/server';
-import {deviceManagementEnabled} from '../auth/device-release-gate';
-import {validateCurrentDevice} from '../auth/device-session';
 import {normalizeHome,appDownload} from './student';
 import type {VideoHome} from '../video-library';
 
@@ -30,7 +28,6 @@ export const catalog=cache(async()=>{
 export async function studentAccount(){
  const account=await currentAccount();
  if(!account||account.profile.role!=='student'||!['pending','active'].includes(account.profile.status)) return null;
- if(deviceManagementEnabled() && !(await validateCurrentDevice()))return null;
  return account;
 }
 
