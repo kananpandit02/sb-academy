@@ -26,7 +26,10 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import com.sbacademy.app.ui.components.AnimatedAuroraLogo
+import com.sbacademy.app.ui.components.SbShimmerSeriesList
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,7 +54,7 @@ import com.sbacademy.app.ui.SbUiState
 import com.sbacademy.app.ui.theme.LocalSbPalette
 
 @Composable
-fun LoginScreen(vm: AppViewModel) {
+fun LoginScreen(vm: AppViewModel, signingIn: Boolean = false) {
     val p = LocalSbPalette.current
     val context = LocalContext.current
     Column(
@@ -66,14 +69,7 @@ fun LoginScreen(vm: AppViewModel) {
             modifier = Modifier.padding(top = 64.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(p.gradient)
-                    .padding(4.dp)
-            ) {
-                com.sbacademy.app.ui.components.SbLogo(size = 86.dp)
-            }
+            AnimatedAuroraLogo(size = 86.dp)
             Spacer(Modifier.height(20.dp))
             Text("SΣB Academy", color = p.text, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(4.dp))
@@ -118,7 +114,7 @@ fun LoginScreen(vm: AppViewModel) {
                 )
                 Spacer(Modifier.height(4.dp))
                 Button(
-                    enabled = vm.googleEnabled,
+                    enabled = vm.googleEnabled && !signingIn,
                     onClick = { vm.signInWithGoogle(context) },
                     colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF1F2937)),
                     shape = RoundedCornerShape(14.dp),
@@ -126,7 +122,17 @@ fun LoginScreen(vm: AppViewModel) {
                         .fillMaxWidth()
                         .height(50.dp)
                 ) {
-                    Text("Continue with Google", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    if (signingIn) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.2.dp,
+                            color = Color(0xFF5334C8)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text("Signing in…", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    } else {
+                        Text("Continue with Google", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
                 }
             }
             Text("English • বাংলা • हिन्दी", color = p.muted, fontSize = 12.sp)
@@ -248,7 +254,9 @@ fun HomeScreen(state: SbUiState, vm: AppViewModel) {
             }
         }
 
-        if (filtered.isEmpty()) {
+        if (state.loading && filtered.isEmpty()) {
+            item { SbShimmerSeriesList() }
+        } else if (filtered.isEmpty()) {
             item {
                 Box(
                     modifier = Modifier

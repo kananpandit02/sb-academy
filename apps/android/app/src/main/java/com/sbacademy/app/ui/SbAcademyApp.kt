@@ -40,7 +40,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.sbacademy.app.data.model.PaymentStatus
 import com.sbacademy.app.ui.components.FloatingGlassBottomNav
+import com.sbacademy.app.ui.components.SbLoadingOverlay
 import com.sbacademy.app.ui.components.SbSideDrawerContent
+import com.sbacademy.app.ui.components.SbSplashScreen
 import com.sbacademy.app.ui.components.SbTopBar
 import com.sbacademy.app.ui.screens.AnnouncementsScreen
 import com.sbacademy.app.ui.screens.ExamScreen
@@ -218,7 +220,7 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
 
                     Box(modifier = Modifier.weight(1f)) {
                         when (state.screen) {
-                            AppScreen.LOGIN -> LoginScreen(vm)
+                            AppScreen.LOGIN -> LoginScreen(vm, signingIn = state.signingIn)
                             AppScreen.HOME -> HomeScreen(state, vm)
                             AppScreen.MY_TESTS -> MyTestsScreen(state, vm)
                             AppScreen.PAYMENTS -> PaymentsStatusScreen(state, vm)
@@ -321,6 +323,17 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
                         { TextButton(onClick = { vm.dismissUpdateDialog() }) { Text("Later") } }
                     } else null
                 )
+            }
+
+            // Global smooth loading overlay (Google Sign-In, Exam start/submit, Payment upload)
+            val busyMsg = state.busyMessage
+            if (!busyMsg.isNullOrBlank()) {
+                SbLoadingOverlay(message = busyMsg)
+            }
+
+            // Animated Aurora Splash Screen on launch
+            if (state.showSplash) {
+                SbSplashScreen()
             }
         }
     }
