@@ -136,6 +136,11 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
   const [newTestTitle, setNewTestTitle] = useState('');
   const [newTestSeriesId,setNewTestSeriesId]=useState('');
   const [newTestMins, setNewTestMins] = useState('60');
+  const [newTestPos, setNewTestPos] = useState('4');
+  const [newTestNeg, setNewTestNeg] = useState('1');
+  const [editingSeries, setEditingSeries] = useState<{id:string;title:string;category:string}|null>(null);
+  const [editingTest, setEditingTest] = useState<{id:string;title:string;minutes:string;positive:string;negative:string}|null>(null);
+  const [editingQ, setEditingQ] = useState<{id:string;topic:string;prompt:string;options:[string,string,string,string];correct:number;explanation:string}|null>(null);
   const [newQPrompt, setNewQPrompt] = useState('');
   const [newQTopic, setNewQTopic] = useState('Calculus');
   const [newQOpts, setNewQOpts] = useState<[string, string, string, string]>(['', '', '', '']);
@@ -242,7 +247,7 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
   const updateSeries = (s:SeriesRow,paid:boolean,published:boolean) =>
     save({kind:'access',id:s.id,price:prices[s.id]??s.priceInr,paid,published});
   const createSeries = () => save({kind:'series',title:newSeriesTitle,category:newSeriesCat || categories[0] || ''},()=>setNewSeriesTitle(''));
-  const createTestPaper = () => save({kind:'test',series:newTestSeriesId||series[0]?.id,title:newTestTitle,minutes:Number(newTestMins)},()=>setNewTestTitle(''));
+  const createTestPaper = () => save({kind:'test',series:newTestSeriesId||series[0]?.id,title:newTestTitle,minutes:Number(newTestMins),positive:Number(newTestPos),negative:Number(newTestNeg)},()=>setNewTestTitle(''));
   const addQuestion = () => save({kind:'question',test:selectedTestId,prompt:newQPrompt,topic:newQTopic,options:newQOpts,correct:newQCorrect,explanation:newQExp},()=>{
     setNewQPrompt('');setNewQOpts(['','','','']);setNewQExp('');
   });
@@ -627,8 +632,19 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                     <input aria-label="Price in rupees" type="number" min={0} value={prices[s.id]??s.priceInr} onChange={e=>setPrices(p=>({...p,[s.id]:Number(e.target.value)}))} style={{...inputStyle,width:82}}/>
                     {s.accessType==='paid' && <button style={inputStyle} onClick={()=>updateSeries(s,true,s.isPublished)}>Save price</button>}
                     <button style={inputStyle} onClick={()=>updateSeries(s,s.accessType==='paid',!s.isPublished)}>{s.isPublished?'Unpublish':'Publish'}</button>
+                    <button style={inputStyle} onClick={()=>setEditingSeries({id:s.id,title:s.title,category:s.category})}>Edit</button>
                     <button style={{...inputStyle,color:'#F472B6'}} onClick={()=>{if(confirm(`Delete series "${s.title}" and all its tests?`)) void save({kind:'deleteSeries',id:s.id})}}>Delete</button>
                 </div>
+                {editingSeries && editingSeries.id===s.id && (
+                  <div style={{width:'100%',display:'flex',flexWrap:'wrap',gap:8,marginTop:8,paddingTop:8,borderTop:`1px solid ${palette.border}`}}>
+                    <input value={editingSeries.title} onChange={e=>setEditingSeries(p=>p?{...p,title:e.target.value}:null)} placeholder="Series title..." style={{...inputStyle,flex:1,minWidth:180}} />
+                    <select value={editingSeries.category} onChange={e=>setEditingSeries(p=>p?{...p,category:e.target.value}:null)} style={inputStyle}>
+                      {categories.map(c=><option key={c} value={c}>{c}</option>)}
+                    </select>
+                    <button style={gradBtn} onClick={()=>save({kind:'editSeries',id:editingSeries.id,title:editingSeries.title,category:editingSeries.category},()=>setEditingSeries(null))}>Save Series</button>
+                    <button style={inputStyle} onClick={()=>setEditingSeries(null)}>Cancel</button>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -641,19 +657,21 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
           <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
             <div style={{ ...card, display: 'grid', gap: 8 }}>
               <div style={{ fontWeight: 700, fontSize: 14 }}>Add Test Paper to Series</div>
-              <select value={newTestSeriesId} onChange={(e) => setNewTestSeriesId(e.target.value)} style={inputStyle}>
+              <select value={newTestSeriesId||series[0]?.id||''} onChange={(e) => setNewTestSeriesId(e.target.value)} style={inputStyle}>
                 {series.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
               </select>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input value={newTestTitle} onChange={(e) => setNewTestTitle(e.target.value)} placeholder="Test title (e.g. Mock #2)" style={{ ...inputStyle, flex: 1 }} />
-                <input type="number" value={newTestMins} onChange={(e) => setNewTestMins(e.target.value)} style={{ ...inputStyle, width: 70 }} />
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <input value={newTestTitle} onChange={(e) => setNewTestTitle(e.target.value)} placeholder="Test title (e.g. Mock #2)" style={{ ...inputStyle, flex: 1, minWidth: 160 }} />
+                <input type="number" min={1} title="Duration (min)" placeholder="Min" value={newTestMins} onChange={(e) => setNewTestMins(e.target.value)} style={{ ...inputStyle, width: 64 }} />
+                <input type="number" step="0.5" min={0} title="+Marks" placeholder="+" value={newTestPos} onChange={(e) => setNewTestPos(e.target.value)} style={{ ...inputStyle, width: 54 }} />
+                <input type="number" step="0.25" min={0} title="−Negative" placeholder="−" value={newTestNeg} onChange={(e) => setNewTestNeg(e.target.value)} style={{ ...inputStyle, width: 54 }} />
               </div>
               <button onClick={createTestPaper} style={gradBtn}>+ Add Test</button>
             </div>
             {tests.map((t) => (
-              <div key={t.id} onClick={() => setSelectedTestId(t.id)} style={{ ...card, cursor: 'pointer', borderColor: selectedTestId === t.id ? '#8B5CF6' : 'rgba(196,181,253,0.16)' }}>
+              <div key={t.id} onClick={() => setSelectedTestId(t.id)} style={{ ...card, cursor: 'pointer', borderColor: selectedTestId === t.id ? '#8B5CF6' : palette.border }}>
                 <div style={{ fontWeight: 700, fontSize: 13 }}>{t.title}</div>
-                <div style={{ fontSize: 11, color: '#9AA6C4', marginTop: 3 }}>
+                <div style={{ fontSize: 11, color: palette.muted, marginTop: 3 }}>
                   {t.durationMinutes} min • +{t.positiveMarks}/−{t.negativeMarks} • {questions.filter((q) => q.testId === t.id).length} Qs • Leaderboard: {t.leaderboardReleased ? 'ON' : 'OFF'}
                 </div>
                     <div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}} onClick={e=>e.stopPropagation()}>
@@ -661,8 +679,23 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
                       <button style={inputStyle} onClick={()=>save({kind:'publish',id:t.id,published:t.isPublished,demo:!t.isFreeDemo,leaderboard:t.leaderboardReleased})}>{t.isFreeDemo?'Remove demo':'Make free demo'}</button>
                       <button style={inputStyle} onClick={()=>save({kind:'publish',id:t.id,published:t.isPublished,demo:t.isFreeDemo,leaderboard:!t.leaderboardReleased})}>Toggle leaderboard</button>
                       <button style={inputStyle} onClick={()=>{if(t.solutions||confirm('Release correct answers and explanations to students who have submitted this paper?'))void save({kind:'solutions',id:t.id,enabled:!t.solutions});}}>{t.solutions?'Hide solutions':'Release solutions'}</button>
+                      <button style={inputStyle} onClick={()=>setEditingTest({id:t.id,title:t.title,minutes:String(t.durationMinutes),positive:String(t.positiveMarks),negative:String(t.negativeMarks)})}>Edit</button>
                       <button style={{...inputStyle,color:'#F472B6'}} onClick={()=>{if(confirm(`Delete test "${t.title}"?`)) void save({kind:'deleteTest',id:t.id})}}>Delete</button>
                     </div>
+                    {editingTest && editingTest.id===t.id && (
+                      <div onClick={e=>e.stopPropagation()} style={{display:'grid',gap:8,marginTop:10,paddingTop:10,borderTop:`1px solid ${palette.border}`}}>
+                        <input value={editingTest.title} onChange={e=>setEditingTest(p=>p?{...p,title:e.target.value}:null)} placeholder="Test title" style={inputStyle} />
+                        <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
+                          <label style={{fontSize:11,color:palette.muted}}>Min <input type="number" min={1} value={editingTest.minutes} onChange={e=>setEditingTest(p=>p?{...p,minutes:e.target.value}:null)} style={{...inputStyle,width:68}} /></label>
+                          <label style={{fontSize:11,color:palette.muted}}>+Marks <input type="number" step="0.5" min={0} value={editingTest.positive} onChange={e=>setEditingTest(p=>p?{...p,positive:e.target.value}:null)} style={{...inputStyle,width:62}} /></label>
+                          <label style={{fontSize:11,color:palette.muted}}>−Neg <input type="number" step="0.25" min={0} value={editingTest.negative} onChange={e=>setEditingTest(p=>p?{...p,negative:e.target.value}:null)} style={{...inputStyle,width:62}} /></label>
+                        </div>
+                        <div style={{display:'flex',gap:6}}>
+                          <button style={gradBtn} onClick={()=>save({kind:'editTest',id:editingTest.id,title:editingTest.title,minutes:Number(editingTest.minutes),positive:Number(editingTest.positive),negative:Number(editingTest.negative)},()=>setEditingTest(null))}>Save Test</button>
+                          <button style={inputStyle} onClick={()=>setEditingTest(null)}>Cancel</button>
+                        </div>
+                      </div>
+                    )}
               </div>
             ))}
           </div>
@@ -726,12 +759,39 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
             <button onClick={addQuestion} style={gradBtn}>+ Add MCQ</button>
             <div style={{ display: 'grid', gap: 8, marginTop: 6 }}>
               {selectedTestQuestions.map((q, idx) => (
-                <div key={q.id} style={{ padding: 10, borderRadius: 12, background: '#081120', border: '1px solid rgba(196,181,253,0.14)', fontSize: 12 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <strong>Q{idx + 1}. {q.prompt}</strong>
-                    <button style={inputStyle} onClick={()=>{if(confirm('Delete draft question?')) void save({kind:'deleteQuestion',id:q.id})}}>Delete</button>
-                  </div>
-                  <div style={{ color: '#34D399', marginTop: 4 }}>Correct: {q.options[q.correctIndex]} ({q.topic})</div>
+                <div key={q.id} style={{ padding: 10, borderRadius: 12, background: dark ? '#081120' : '#F8FAFF', border: `1px solid ${palette.border}`, fontSize: 12 }}>
+                  {editingQ && editingQ.id===q.id ? (
+                    <div style={{display:'grid',gap:6}}>
+                      <input value={editingQ.topic} onChange={e=>setEditingQ(p=>p?{...p,topic:e.target.value}:null)} placeholder="Topic" style={inputStyle} />
+                      <textarea rows={2} value={editingQ.prompt} onChange={e=>setEditingQ(p=>p?{...p,prompt:e.target.value}:null)} placeholder="Question prompt" style={inputStyle} />
+                      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6}}>
+                        {[0,1,2,3].map(i=>(
+                          <input key={i} value={editingQ.options[i]} onChange={e=>setEditingQ(p=>{if(!p)return null;const next=[...p.options] as [string,string,string,string];next[i]=e.target.value;return {...p,options:next};})} placeholder={`Option ${['A','B','C','D'][i]}`} style={inputStyle} />
+                        ))}
+                      </div>
+                      <div style={{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}>
+                        <select value={editingQ.correct} onChange={e=>setEditingQ(p=>p?{...p,correct:Number(e.target.value)}:null)} style={inputStyle}>
+                          <option value={0}>Option A</option><option value={1}>Option B</option><option value={2}>Option C</option><option value={3}>Option D</option>
+                        </select>
+                        <input value={editingQ.explanation} onChange={e=>setEditingQ(p=>p?{...p,explanation:e.target.value}:null)} placeholder="Explanation" style={{...inputStyle,flex:1}} />
+                      </div>
+                      <div style={{display:'flex',gap:6}}>
+                        <button style={gradBtn} onClick={()=>save({kind:'editQuestion',id:editingQ.id,topic:editingQ.topic,prompt:editingQ.prompt,options:editingQ.options,correct:editingQ.correct,explanation:editingQ.explanation},()=>setEditingQ(null))}>Save Question</button>
+                        <button style={inputStyle} onClick={()=>setEditingQ(null)}>Cancel</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'start' }}>
+                        <strong>Q{idx + 1}. {q.prompt}</strong>
+                        <div style={{display:'flex',gap:4,flexShrink:0}}>
+                          <button style={inputStyle} onClick={()=>setEditingQ({id:q.id,topic:q.topic,prompt:q.prompt,options:[...q.options] as [string,string,string,string],correct:q.correctIndex,explanation:q.explanation||''})}>Edit</button>
+                          <button style={{...inputStyle,color:'#F472B6'}} onClick={()=>{if(confirm('Delete draft question?')) void save({kind:'deleteQuestion',id:q.id})}}>Delete</button>
+                        </div>
+                      </div>
+                      <div style={{ color: '#10B981', marginTop: 4 }}>Correct: {q.options[q.correctIndex]} ({q.topic})</div>
+                    </>
+                  )}
                 </div>
               ))}
             </div>
