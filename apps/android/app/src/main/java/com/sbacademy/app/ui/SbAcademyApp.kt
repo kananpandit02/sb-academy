@@ -12,6 +12,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -219,19 +225,28 @@ fun SbAcademyApp(vm: AppViewModel = viewModel()) {
                     }
 
                     Box(modifier = Modifier.weight(1f)) {
-                        when (state.screen) {
-                            AppScreen.LOGIN -> LoginScreen(vm, signingIn = state.signingIn)
-                            AppScreen.HOME -> HomeScreen(state, vm)
-                            AppScreen.MY_TESTS -> MyTestsScreen(state, vm)
-                            AppScreen.PAYMENTS -> PaymentsStatusScreen(state, vm)
-                            AppScreen.PROFILE -> ProfileScreen(state, vm)
-                            AppScreen.DETAIL -> SeriesDetailScreen(state, vm)
-                            AppScreen.PAYMENT_QR -> PaymentQrScreen(state, vm)
-                            AppScreen.EXAM -> ExamScreen(state, vm)
-                            AppScreen.RESULT -> ResultScreen(state, vm)
-                            AppScreen.LEADERBOARD -> LeaderboardScreen(state, vm)
-                            AppScreen.ANNOUNCEMENTS -> AnnouncementsScreen(state)
-                            AppScreen.SUPPORT -> SupportScreen(vm)
+                        AnimatedContent(
+                            targetState = state.screen,
+                            transitionSpec = {
+                                (fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 32 })
+                                    .togetherWith(fadeOut(tween(130)))
+                            },
+                            label = "screenTransition"
+                        ) { targetScreen ->
+                            when (targetScreen) {
+                                AppScreen.LOGIN -> LoginScreen(vm, signingIn = state.signingIn)
+                                AppScreen.HOME -> HomeScreen(state, vm)
+                                AppScreen.MY_TESTS -> MyTestsScreen(state, vm)
+                                AppScreen.PAYMENTS -> PaymentsStatusScreen(state, vm)
+                                AppScreen.PROFILE -> ProfileScreen(state, vm)
+                                AppScreen.DETAIL -> SeriesDetailScreen(state, vm)
+                                AppScreen.PAYMENT_QR -> PaymentQrScreen(state, vm)
+                                AppScreen.EXAM -> ExamScreen(state, vm)
+                                AppScreen.RESULT -> ResultScreen(state, vm)
+                                AppScreen.LEADERBOARD -> LeaderboardScreen(state, vm)
+                                AppScreen.ANNOUNCEMENTS -> AnnouncementsScreen(state)
+                                AppScreen.SUPPORT -> SupportScreen(vm)
+                            }
                         }
                     }
 

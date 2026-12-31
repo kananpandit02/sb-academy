@@ -29,6 +29,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import com.sbacademy.app.ui.components.AnimatedAuroraLogo
+import com.sbacademy.app.ui.components.AuroraMathGlobe
 import com.sbacademy.app.ui.components.SbShimmerSeriesList
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -57,20 +59,30 @@ import com.sbacademy.app.ui.theme.LocalSbPalette
 fun LoginScreen(vm: AppViewModel, signingIn: Boolean = false) {
     val p = LocalSbPalette.current
     val context = LocalContext.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(p.gradStart.copy(alpha = 0.22f), p.bg),
+                    center = androidx.compose.ui.geometry.Offset(900f, 180f),
+                    radius = 950f
+                )
+            )
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(p.bg)
             .padding(24.dp),
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
-            modifier = Modifier.padding(top = 64.dp),
+            modifier = Modifier.padding(top = 36.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            AnimatedAuroraLogo(size = 86.dp)
-            Spacer(Modifier.height(20.dp))
+            AuroraMathGlobe(size = 200.dp)
+            Spacer(Modifier.height(8.dp))
             Text("SΣB Academy", color = p.text, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(4.dp))
             Text("Beyond the Blackboard. Beyond Boundaries.", color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
@@ -137,6 +149,7 @@ fun LoginScreen(vm: AppViewModel, signingIn: Boolean = false) {
             }
             Text("English • বাংলা • हिन्दी", color = p.muted, fontSize = 12.sp)
         }
+    }
     }
 }
 

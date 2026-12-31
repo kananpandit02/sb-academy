@@ -9,6 +9,16 @@ async function verified(){
  return a;
 }
 export async function reloadHome(){return dashboard();}
+export async function trackClick(eventKey:string){
+ try{
+  const a=await studentAccount();
+  if(!a)return false;
+  const clean=String(eventKey||'').trim().toLowerCase().slice(0,80);
+  if(!clean)return false;
+  const {error}=await a.client.rpc('sb_v1_track_click',{p_event_key:clean,p_platform:'web'});
+  return !error;
+ }catch{return false;}
+}
 export async function checkIn(){
  const a=await studentAccount();
  if(!a)return false;

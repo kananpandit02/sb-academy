@@ -30,16 +30,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sbacademy.app.ui.theme.LocalSbPalette
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Zero-bloat animated Aurora SΣB logo using pure Compose Canvas & vector drawable.
@@ -102,6 +107,185 @@ fun AnimatedAuroraLogo(
     }
 }
 
+/**
+ * Pure Compose Canvas Aurora Math Globe (0 KB extra asset size, silky 60fps).
+ * Matches the web landing page MathSky globe with orbiting rings & floating math symbols.
+ */
+@Composable
+fun AuroraMathGlobe(
+    size: Dp = 188.dp,
+    modifier: Modifier = Modifier
+) {
+    val transition = rememberInfiniteTransition(label = "mathGlobe")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 9000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "globePhase"
+    )
+    val bob by transition.animateFloat(
+        initialValue = -4f,
+        targetValue = 4f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "symbolBob"
+    )
+
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = this.size.width
+            val h = this.size.height
+            val cx = w / 2f
+            val cy = h / 2f
+            val r = w * 0.29f
+
+            // Soft outer Aurora glow
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF9333EA).copy(alpha = 0.42f),
+                        Color(0xFF2563EB).copy(alpha = 0.20f),
+                        Color.Transparent
+                    ),
+                    center = Offset(cx, cy),
+                    radius = w * 0.48f
+                ),
+                radius = w * 0.48f,
+                center = Offset(cx, cy)
+            )
+
+            // Back half of orbiting tilted rings
+            rotate(degrees = -22f, pivot = Offset(cx, cy)) {
+                drawOval(
+                    brush = Brush.linearGradient(
+                        listOf(
+                            Color(0xFF38BDF8).copy(alpha = 0.55f),
+                            Color(0xFFA855F7).copy(alpha = 0.65f),
+                            Color(0xFFEC4899).copy(alpha = 0.55f)
+                        )
+                    ),
+                    topLeft = Offset(cx - r * 1.52f, cy - r * 0.54f),
+                    size = Size(r * 3.04f, r * 1.08f),
+                    style = Stroke(width = 2.dp.toPx())
+                )
+                val dotX = cx + (r * 1.52f) * cos(phase)
+                val dotY = cy + (r * 0.54f) * sin(phase)
+                drawCircle(Color(0xFF67E8F9), radius = 4.5.dp.toPx(), center = Offset(dotX, dotY))
+                drawCircle(Color.White, radius = 2.dp.toPx(), center = Offset(dotX, dotY))
+            }
+
+            rotate(degrees = 28f, pivot = Offset(cx, cy)) {
+                drawOval(
+                    color = Color(0xFFC084FC).copy(alpha = 0.35f),
+                    topLeft = Offset(cx - r * 1.38f, cy - r * 0.48f),
+                    size = Size(r * 2.76f, r * 0.96f),
+                    style = Stroke(width = 1.4.dp.toPx())
+                )
+                val dotX2 = cx + (r * 1.38f) * cos(-phase + 1.8f)
+                val dotY2 = cy + (r * 0.48f) * sin(-phase + 1.8f)
+                drawCircle(Color(0xFFF472B6), radius = 3.8.dp.toPx(), center = Offset(dotX2, dotY2))
+            }
+
+            // Glowing Aurora Sphere
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF93C5FD),
+                        Color(0xFF6366F1),
+                        Color(0xFF7E22CE),
+                        Color(0xFF31105A)
+                    ),
+                    center = Offset(cx - r * 0.3f, cy - r * 0.32f),
+                    radius = r * 1.35f
+                ),
+                radius = r,
+                center = Offset(cx, cy)
+            )
+
+            // Wireframe latitude lines
+            val latColor = Color.White.copy(alpha = 0.22f)
+            listOf(-0.48f, 0f, 0.48f).forEach { factor ->
+                val y = cy + r * factor
+                val rx = kotlin.math.sqrt((1f - factor * factor).coerceAtLeast(0f)) * r
+                drawOval(
+                    color = latColor,
+                    topLeft = Offset(cx - rx, y - rx * 0.26f),
+                    size = Size(rx * 2f, rx * 0.52f),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
+
+            // Rotating longitude meridian arcs
+            listOf(0f, 1.05f, 2.1f).forEach { offset ->
+                val lonW = (r * cos(phase * 0.5f + offset)).let { kotlin.math.abs(it) }.coerceAtLeast(4f)
+                drawOval(
+                    color = latColor,
+                    topLeft = Offset(cx - lonW, cy - r),
+                    size = Size(lonW * 2f, r * 2f),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
+
+            // Crisp sphere rim highlight
+            drawCircle(
+                brush = Brush.linearGradient(
+                    listOf(Color(0xFF67E8F9).copy(alpha = 0.7f), Color(0xFFEC4899).copy(alpha = 0.6f))
+                ),
+                radius = r,
+                center = Offset(cx, cy),
+                style = Stroke(width = 1.5.dp.toPx())
+            )
+        }
+
+        // Subtle floating math symbols around the globe
+        Text(
+            "π",
+            color = Color(0xFFE2E8F0).copy(alpha = 0.9f),
+            fontSize = 16.sp,
+            fontStyle = FontStyle.Italic,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = size * 0.08f, top = (size * 0.16f) + bob.dp)
+        )
+        Text(
+            "f(x)",
+            color = Color(0xFFC4B5FD).copy(alpha = 0.9f),
+            fontSize = 13.sp,
+            fontStyle = FontStyle.Italic,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(end = size * 0.06f, top = (size * 0.12f) - bob.dp)
+        )
+        Text(
+            "√x",
+            color = Color(0xFF67E8F9).copy(alpha = 0.9f),
+            fontSize = 14.sp,
+            fontStyle = FontStyle.Italic,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = size * 0.08f, bottom = (size * 0.18f) + bob.dp)
+        )
+        Text(
+            "∞",
+            color = Color(0xFFF472B6).copy(alpha = 0.9f),
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = size * 0.12f, bottom = (size * 0.14f) - bob.dp)
+        )
+    }
+}
+
 @Composable
 fun SbSplashScreen() {
     val p = LocalSbPalette.current
@@ -124,9 +308,9 @@ fun SbSplashScreen() {
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            AnimatedAuroraLogo(size = 86.dp)
+            AuroraMathGlobe(size = 180.dp)
             Text("SΣB Academy", color = p.text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
             Text("Beyond the Blackboard. Beyond Boundaries.", color = p.muted, fontSize = 12.sp)
             Spacer(Modifier.height(6.dp))
@@ -147,7 +331,7 @@ fun SbSplashScreen() {
                             endX = startX + barW
                         ),
                         topLeft = Offset(startX, 0f),
-                        size = androidx.compose.ui.geometry.Size(barW, size.height)
+                        size = Size(barW, size.height)
                     )
                 }
             }

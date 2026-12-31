@@ -357,7 +357,7 @@ fun ProfileScreen(state: SbUiState, vm: AppViewModel) {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             ProfileNavRow("📤 Share App (Direct APK Link)") { vm.shareApp(ctx) }
         }
-        item { ProfileNavRow("🔄 Check for Update (v1.0.0)") { vm.checkForUpdate(manualCheck = true) } }
+        item { ProfileNavRow("🔄 Check for Update (v${com.sbacademy.app.BuildConfig.VERSION_NAME})") { vm.checkForUpdate(manualCheck = true) } }
 
         item {
             Box(
