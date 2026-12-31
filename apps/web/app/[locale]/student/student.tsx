@@ -265,7 +265,7 @@ export default function Student({home,profile,locale,apk,online}:{
       <button onClick={()=>void run(async()=>{if(navigator.share)await navigator.share({title:'SB Academy',url:download});else{await navigator.clipboard.writeText(download);tell('Link copied');}})}><Share2 size={18}/> Share</button></div>}
     {user&&<form action={logout.bind(null,locale)}><button><LogOut size={16}/> Sign out</button></form>}
    </>}
-   {view==='home'&&<div className="sb-line sb-links"><a href={path}><BookOpen size={16}/> {t[20]}</a>{download&&<a href={download}><Download size={16}/> {t[21]}</a>}</div>}
+   {view==='home'&&<div className="sb-line sb-links">{download&&<a href={download}><Download size={16}/> {t[21]}</a>}<a href={path+'/admin-v1/login'} style={{opacity:0.72,fontSize:'0.82rem'}}>Admin</a></div>}
   </section>
   <nav className="sb-bottom">{mainNav.slice(0,4)}</nav>
   {message&&<div className="sb-toast" role="status">{message}</div>}

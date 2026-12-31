@@ -134,6 +134,7 @@ type Change =
  | {kind:'solutions',id:string,enabled:boolean}
  | {kind:'publish',id:string,published:boolean,demo:boolean,leaderboard:boolean}
  | {kind:'question',test:string,prompt:string,topic:string,options:string[],correct:number,explanation:string}
+ | {kind:'bulkQuestions',test:string,items:Array<{topic:string,prompt:string,options:string[],correct:number,explanation:string}>}
  | {kind:'deleteQuestion',id:string}
  | {kind:'ticket',id:string,reply:string}
  | {kind:'category',name:string}
@@ -185,6 +186,22 @@ export async function changeAdmin(c:Change) {
       if (!c.test || !c.prompt.trim() || c.options.length!==4 || c.options.some(o=>!o.trim())) return invalid;
       return saved(await db.from(tables.questions).insert({test_id:c.test,topic:c.topic,prompt:c.prompt,
         options:c.options,correct_index:c.correct,explanation:c.explanation}).select('id').single());
+    case 'bulkQuestions': {
+      if (!c.test || !Array.isArray(c.items) || !c.items.length || c.items.length > 100) return invalid;
+      const rows = c.items
+        .filter(q => q.prompt?.trim())
+        .map(q => ({
+          test_id: c.test,
+          topic: q.topic?.trim() || 'General',
+          prompt: q.prompt.trim(),
+          options: q.options?.length === 4 ? q.options : ['Option A','Option B','Option C','Option D'],
+          correct_index: Number.isInteger(q.correct) && q.correct >= 0 && q.correct <= 3 ? q.correct : 0,
+          explanation: q.explanation?.trim() || '',
+        }));
+      if (!rows.length) return invalid;
+      const res = await db.from(tables.questions).insert(rows).select('id');
+      return saved(res);
+    }
     case 'deleteQuestion':
       return saved(await db.from(tables.questions).delete().eq('id',c.id).select('id').single());
     case 'ticket':

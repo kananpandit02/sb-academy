@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {QRCodeSVG} from 'qrcode.react';
 import Students from './students';
 import {changeAdmin,loadAdmin,proofUrl} from './actions';
+import {importDocument} from '../account/document-import';
 type HealthState =
   | { state: 'checking' }
   | { state: 'healthy'; latencyMs: number; checkedAt: string }
@@ -668,6 +669,33 @@ export default function AdminV1Panel({initial,locale,canManageTeam}:{initial:Sna
 
           <div style={{ ...card, display: 'grid', gap: 10, alignContent: 'start' }}>
             <div style={{ fontWeight: 700, fontSize: 14 }}>Questions in Selected Test ({selectedTestQuestions.length}) • Edit unused drafts only</div>
+            <label style={{ ...inputStyle, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, cursor: 'pointer' }}>
+              <span style={{ fontWeight: 600 }}>📄 Import from PDF / DOCX / Excel (.xlsx)</span>
+              <input
+                type="file"
+                accept=".pdf,.docx,.xlsx"
+                disabled={busy || !selectedTestId}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file || !selectedTestId) return;
+                  try {
+                    const parsed = await importDocument(file);
+                    const items = parsed.map((q) => ({
+                      topic: newQTopic.trim() || 'General',
+                      prompt: q.prompt,
+                      options: q.options.length === 4 ? q.options : ['Option A', 'Option B', 'Option C', 'Option D'],
+                      correct: typeof q.correct === 'number' && q.correct >= 0 && q.correct <= 3 ? q.correct : 0,
+                      explanation: '',
+                    }));
+                    await save({ kind: 'bulkQuestions', test: selectedTestId, items });
+                    flash(`Imported ${items.length} question(s) from ${file.name}`);
+                  } catch (err) {
+                    flash(err instanceof Error ? err.message : 'Could not import document.');
+                  }
+                }}
+              />
+            </label>
             <input value={newQTopic} onChange={(e) => setNewQTopic(e.target.value)} placeholder="Topic (e.g. Calculus)" style={inputStyle} />
             <textarea rows={2} value={newQPrompt} onChange={(e) => setNewQPrompt(e.target.value)} placeholder="Question prompt..." style={inputStyle} />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
